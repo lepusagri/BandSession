@@ -217,11 +217,23 @@ jobs:
             fi
             cp "$file" "upload/$name"
           done
+          cp docs/manual/BandSession-Handbuch.pdf upload/
           ls -la upload
+          cat > notes.md <<NOTES
+          **Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band: zu Hause
+          am eigenen Part üben, in der Probe alle Geräte im selben Takt, online zusammenspielen.
+
+          - **Windows:** \`Light-Setup\` lädt die großen Analysemodelle bei Bedarf nach, \`Offline-Setup\` enthält sie.
+          - **Linux:** DEB für Ubuntu 24.04 oder AppImage, jeweils Light und Offline.
+          - **Handbuch:** \`BandSession-Handbuch.pdf\`, online in [MANUAL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/MANUAL.md).
+
+          Die Dateinamen tragen noch den früheren Namen LoopStudio. Prüfsummen stehen in den SHA256SUMS-Dateien.
+          NOTES
+          sed -i 's/^          //' notes.md
           flags=()
           [ "$KIND" = prerelease ] && flags+=(--prerelease)
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" upload/* --clobber
           else
-            gh release create "$tag" upload/* --target "$GITHUB_SHA" --title "LoopStudio $version" --generate-notes "${flags[@]}"
+            gh release create "$tag" upload/* --target "$GITHUB_SHA" --title "BandSession $version" --notes-file notes.md "${flags[@]}"
           fi
