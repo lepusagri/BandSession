@@ -1,0 +1,532 @@
+import { useEffect, useState } from 'react';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { open } from '@tauri-apps/plugin-dialog';
+import { FolderOpen, FolderX, Plus, Play, Repeat2, FileAudio, Server, MoreHorizontal } from 'lucide-react';
+import type { Session } from './music';
+import { projectSize, type NewProject, type RecentProject } from './projects';
+import { androidPreview } from './platform';
+import { locale, t } from './i18n';
+import { JellyfinDialog, type JellyfinFetched } from './JellyfinDialog';
+import { mediaFileName } from './projects';
+import { SetlistPanel } from './SetlistPanel';
+
+type Props = {
+  projects: RecentProject[];
+  legacy: Session[];
+  busy: string;
+  error: string;
+  current?: { path: string; name: string };
+  createCurrent: number;
+  onOpen: (path: string) => void;
+  onCreate: (input: NewProject) => void;
+  onDemo: () => void;
+  onRefresh: () => void;
+  /** The project open in the studio; it cannot be deleted from here. */
+  openPath?: string;
+  /** Removes projects from the list only. */
+  onForget: (paths: string[]) => void;
+  /** Deletes a project's files (recycle bin) and removes it from the list. */
+  onDelete: (path: string) => void;
+};
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+}
+export function ProjectHome({
+  projects,
+  legacy,
+  busy,
+  error,
+  current,
+  createCurrent,
+  onOpen,
+  onCreate,
+  onDemo,
+  onRefresh,
+  openPath,
+  onForget,
+  onDelete,
+}: Props) {
+  /** The project whose menu is open, and the one waiting for confirmation of its deletion. */
+  const [menu, setMenu] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ project: RecentProject; size: number | null } | null>(null);
+  const missing = projects.filter((item) => item.missing);
+  function askDelete(project: RecentProject) {
+    setMenu(null);
+    setConfirm({ project, size: null });
+    projectSize(project.path)
+      .then((size) => setConfirm((open) => (open?.project.path === project.path ? { project, size } : open)))
+      .catch(() => {});
+  }
+  const [form, setForm] = useState(false),
+    [name, setName] = useState('');
+  const [source, setSource] = useState(''),
+    [parent, setParent] = useState('');
+  const [inheritCurrent, setInheritCurrent] = useState(false),
+    [localError, setLocalError] = useState('');
+  /** Recording picked from Jellyfin: already fetched to the local cache, copied into the project on create. */
+  const [jellyfin, setJellyfin] = useState<JellyfinFetched | null>(null),
+    [jellyfinOpen, setJellyfinOpen] = useState(false);
+  const jellyfinAvailable = isTauri() && !androidPreview;
+  function pickJellyfin(media: JellyfinFetched) {
+    setJellyfinOpen(false);
+    setJellyfin(media);
+    setSource(media.path);
+    setInheritCurrent(false);
+    setLocalError('');
+    // A new pick replaces a name taken from the previous recording, never one typed by hand.
+    setName((old) => (!old || old === autoName ? media.name : old));
+    setAutoName(media.name);
+  }
+  const [autoName, setAutoName] = useState('');
+  useEffect(() => {
+    let active = true;
+    if (isTauri())
+      void invoke<string>('default_project_dir')
+        .then((path) => {
+          if (active) setParent(path);
+        })
+        .catch((e) => {
+          if (active) setLocalError(String(e));
+        });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (createCurrent && current) {
+      setForm(true);
+      setInheritCurrent(true);
+      setJellyfin(null);
+      setSource(current.path);
+      setName(current.name.replace(/\.[^.]+$/, ''));
+    }
+  }, [createCurrent]);
+  async function chooseProject() {
+    try {
+      const path = await open({
+        multiple: false,
+        filters: [{ name: t('BandSession project'), extensions: ['loopstudio'] }],
+      });
+      if (typeof path === 'string') onOpen(path);
+    } catch (e) {
+      setLocalError(String(e));
+    }
+  }
+  async function chooseSource() {
+    try {
+      const path = await open({
+        multiple: false,
+        filters: [
+          {
+            name: 'Audio / Video',
+            extensions: [
+              'mp3',
+              'wav',
+              'flac',
+              'ogg',
+              'm4a',
+              'aac',
+              'opus',
+              'mp4',
+              'mkv',
+              'webm',
+              'mov',
+              'm4v',
+            ],
+          },
+        ],
+      });
+      if (typeof path === 'string') {
+        const fileName = path
+          .split(/[\\/]/)
+          .pop()!
+          .replace(/\.[^.]+$/, '');
+        setSource(path);
+        setJellyfin(null);
+        setInheritCurrent(false);
+        if (!name || name === autoName) setName(fileName);
+        setAutoName(fileName);
+      }
+    } catch (e) {
+      setLocalError(String(e));
+    }
+  }
+  async function chooseParent() {
+    try {
+      const path = await open({ multiple: false, directory: true, defaultPath: parent || undefined });
+      if (typeof path === 'string') setParent(path);
+    } catch (e) {
+      setLocalError(String(e));
+    }
+  }
+  const old = legacy.filter((s) => /^[a-z]:[\\/]/i.test(s.key) && s.loops.length > 0);
+  return (
+    <main className="project-home">
+      <header className="topbar">
+        <div className="breadcrumb">
+          {t('Workspace')} <span>/</span>
+          <strong>{t('Projects')}</strong>
+        </div>
+        <span className="privacy">{t('YOUR MUSIC · YOUR PRACTICE SESSIONS')}</span>
+      </header>
+      <div className="workspace">
+        <section className="heading">
+          <div>
+            <div className="eyebrow">{t('PICK UP WHERE YOU LEFT OFF')}</div>
+            <h1>{t('Your practice projects.')}</h1>
+            <p>{t('One recording, all loops and your notes – together in one place.')}</p>
+          </div>
+        </section>
+        <div className="project-actions">
+          <button
+            className="button light"
+            disabled={!!busy || !isTauri() || androidPreview}
+            onClick={() => {
+              setForm(true);
+              setInheritCurrent(false);
+              setJellyfin(null);
+              setSource('');
+              setName('');
+              setAutoName('');
+              setLocalError('');
+            }}
+          >
+            <Plus size={17} /> {t('New project')}
+          </button>
+          <button
+            className="button subtle"
+            disabled={!!busy || !isTauri() || androidPreview}
+            onClick={() => void chooseProject()}
+          >
+            <FolderOpen size={17} /> {t('Open project')}
+          </button>
+          {current && (
+            <button
+              className="button subtle"
+              disabled={!!busy}
+              onClick={() => {
+                setForm(true);
+                setJellyfin(null);
+                setSource(current.path);
+                setName(current.name.replace(/\.[^.]+$/, ''));
+                setInheritCurrent(true);
+              }}
+            >
+              {t('Save current session as project')}
+            </button>
+          )}
+          <button className="button subtle" disabled={!!busy} onClick={onDemo}>
+            <Play size={15} /> {t('Try the demo')}
+          </button>
+        </div>
+        {!isTauri() && (
+          <p className="analysis-hint">
+            {t('Project folders are saved in the desktop app. You can try the demo here.')}
+          </p>
+        )}
+        {form && (
+          <section className="instrument-card project-create" aria-label={t('Create project')}>
+            <h2>
+              {inheritCurrent ? t('Take over the current practice session') : t('New practice project')}
+            </h2>
+            <p className="analysis-hint">
+              {t(
+                'A project folder is created in the target folder and the recording is copied into it. Existing loops of this recording are taken over.',
+              )}
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onCreate(
+                  jellyfin && !inheritCurrent
+                    ? {
+                        name,
+                        source: jellyfin.path,
+                        parent,
+                        inheritCurrent: false,
+                        mediaName: mediaFileName(jellyfin.name, jellyfin.path),
+                        sessionKey: jellyfin.key,
+                      }
+                    : { name, source, parent, inheritCurrent },
+                );
+              }}
+            >
+              <label>
+                {t('Project name')}
+                <input
+                  required
+                  maxLength={80}
+                  value={name}
+                  disabled={!!busy}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <label>
+                {t('Audio / video file')}
+                <div className="project-path-control">
+                  {jellyfin && !inheritCurrent ? (
+                    <span className="project-source-jellyfin" title={jellyfin.name}>
+                      <Server size={15} />
+                      <span>
+                        <strong>{jellyfin.name}</strong>
+                        <small>{t('From Jellyfin · copied into the project')}</small>
+                      </span>
+                    </span>
+                  ) : (
+                    <input
+                      required
+                      value={source}
+                      disabled={!!busy || inheritCurrent}
+                      onChange={(e) => setSource(e.target.value)}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="button subtle"
+                    disabled={!!busy || inheritCurrent || !isTauri()}
+                    onClick={() => void chooseSource()}
+                  >
+                    {t('Choose recording')}
+                  </button>
+                  {jellyfinAvailable && (
+                    <button
+                      type="button"
+                      className="button subtle"
+                      disabled={!!busy || inheritCurrent}
+                      title={t('Choose a video or song from your Jellyfin server')}
+                      onClick={() => setJellyfinOpen(true)}
+                    >
+                      <Server size={15} /> {t('From Jellyfin')}
+                    </button>
+                  )}
+                </div>
+              </label>
+              <label>
+                {t('Parent folder')}
+                <div className="project-path-control">
+                  <input
+                    required
+                    value={parent}
+                    disabled={!!busy}
+                    onChange={(e) => setParent(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="button subtle"
+                    disabled={!!busy || !isTauri()}
+                    onClick={() => void chooseParent()}
+                  >
+                    {t('Choose folder')}
+                  </button>
+                </div>
+              </label>
+              <div className="project-actions">
+                <button
+                  className="button light"
+                  disabled={!!busy || !name.trim() || !source || !parent || !isTauri()}
+                >
+                  {t('Create project')}
+                </button>
+                <button
+                  type="button"
+                  className="button subtle"
+                  disabled={!!busy}
+                  onClick={() => setForm(false)}
+                >
+                  {t('Cancel')}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+        {busy && (
+          <div className="notice" role="status">
+            {busy}
+          </div>
+        )}
+        {(error || localError) && (
+          <p className="analysis-error" role="alert">
+            {error || localError}
+          </p>
+        )}
+        <SetlistPanel projects={projects} busy={!!busy} onOpen={onOpen} />
+        <div className="project-list-heading">
+          <h2>{t('Recently used')}</h2>
+          <button className="button subtle" disabled={!!busy} onClick={onRefresh}>
+            {t('Refresh')}
+          </button>
+        </div>
+        {!!missing.length && (
+          <div className="project-missing-bar">
+            <span>
+              {missing.length === 1
+                ? t('1 project whose folder is missing')
+                : t('{count} projects whose folder is missing', { count: missing.length })}
+            </span>
+            <button
+              className="button subtle"
+              disabled={!!busy}
+              onClick={() => onForget(missing.map((item) => item.path))}
+            >
+              {t('Remove all from the list')}
+            </button>
+          </div>
+        )}
+        <div className="project-list">
+          {projects.map((item) => (
+            <div key={item.path} className={item.missing ? 'project-row missing' : 'project-row'}>
+              <div className="project-row-main">
+                <button
+                  className="project-card"
+                  disabled={!!busy || item.missing}
+                  onClick={() => onOpen(item.path)}
+                >
+                  {item.missing ? <FolderX size={24} /> : <FolderOpen size={24} />}
+                  <span>
+                    <strong>
+                      {item.name}
+                      {item.missing && <span className="project-tag">{t('Folder missing')}</span>}
+                    </strong>
+                    <small>
+                      <FileAudio size={13} /> {item.mediaName} · {item.loopCount}{' '}
+                      {item.loopCount === 1 ? t('loop') : t('loops')}
+                    </small>
+                    <small className="project-path">{item.path}</small>
+                  </span>
+                  <time>{new Date(item.updatedAt * 1000).toLocaleDateString(locale())}</time>
+                </button>
+                {item.missing ? (
+                  <button className="button subtle" disabled={!!busy} onClick={() => onForget([item.path])}>
+                    {t('Remove')}
+                  </button>
+                ) : (
+                  <button
+                    className="button subtle project-more"
+                    aria-label={t('More actions')}
+                    aria-expanded={menu === item.path}
+                    disabled={!!busy}
+                    onClick={() => setMenu(menu === item.path ? null : item.path)}
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+                )}
+              </div>
+              {menu === item.path && (
+                <div className="project-menu">
+                  <button
+                    className="button subtle"
+                    onClick={() => {
+                      setMenu(null);
+                      onForget([item.path]);
+                    }}
+                  >
+                    {t('Remove from the list')}
+                  </button>
+                  {item.path === openPath ? (
+                    <small>{t('Open in the studio: to delete it, open another project first.')}</small>
+                  ) : (
+                    <button className="button subtle danger" onClick={() => askDelete(item)}>
+                      {t('Delete project …')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {confirm?.project.path === item.path && (
+                <div className="project-confirm" role="alertdialog" aria-label={t('Delete project')}>
+                  <strong>{t('Delete “{name}”?', { name: item.name })}</strong>
+                  <p>
+                    {androidPreview
+                      ? t(
+                          'The recording, tracks and notes of the project ({size}) are deleted for good. Other files in its folder stay.',
+                          { size: confirm.size === null ? '…' : formatSize(confirm.size) },
+                        )
+                      : t(
+                          'The recording, tracks and notes of the project ({size}) go to the recycle bin. Other files in its folder stay.',
+                          { size: confirm.size === null ? '…' : formatSize(confirm.size) },
+                        )}
+                  </p>
+                  <div>
+                    <button className="button subtle" onClick={() => setConfirm(null)}>
+                      {t('Cancel')}
+                    </button>
+                    <button
+                      className="button subtle danger"
+                      disabled={!!busy}
+                      onClick={() => {
+                        setConfirm(null);
+                        onDelete(item.path);
+                      }}
+                    >
+                      {t('Delete')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+          {!projects.length && (
+            <div className="project-empty">
+              <FolderOpen size={32} />
+              <h3>{t('Room for your next practice.')}</h3>
+              <p>
+                {t(
+                  'Create a project from a recording on this computer or from Jellyfin, or open an existing project file.',
+                )}
+              </p>
+            </div>
+          )}
+        </div>
+        {!!old.length && (
+          <section className="project-legacy">
+            <h2>{t('Take over earlier practice sessions')}</h2>
+            <p className="analysis-hint">
+              {t('Your earlier loops are kept. Choose a recording to create a complete project from it.')}
+            </p>
+            {old.map((session) => (
+              <button
+                key={session.key}
+                className="project-card"
+                disabled={!!busy}
+                onClick={() => {
+                  setForm(true);
+                  setInheritCurrent(false);
+                  setJellyfin(null);
+                  setSource(session.key);
+                  setName(
+                    session.key
+                      .split(/[\\/]/)
+                      .pop()!
+                      .replace(/\.[^.]+$/, ''),
+                  );
+                }}
+              >
+                <Repeat2 size={20} />
+                <span>
+                  <strong>{session.key.split(/[\\/]/).pop()}</strong>
+                  <small>
+                    {session.loops.length} {t('loops')} · {session.key}
+                  </small>
+                </span>
+                <span>{t('Turn into project')}</span>
+              </button>
+            ))}
+          </section>
+        )}
+        <p className="analysis-hint project-footnote">
+          {t(
+            'A project contains a .loopstudio file and its media and notes folders. To move or back it up, take the whole project folder. Changes in the practice room are saved automatically.',
+          )}
+        </p>
+      </div>
+      {jellyfinOpen && (
+        <JellyfinDialog
+          title={t('Recording from Jellyfin')}
+          onOpen={pickJellyfin}
+          onClose={() => setJellyfinOpen(false)}
+        />
+      )}
+    </main>
+  );
+}

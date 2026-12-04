@@ -1,0 +1,352 @@
+import { useEffect, useRef, useState } from 'react';
+import { AudioEngine, type PlaybackEngine } from './audioEngine';
+import { NativeEngine } from './nativeEngine';
+import { loopTarget, validLoop } from './music';
+import { createPlaybackClock } from './playbackClock';
+
+type Options = {
+  /** Changes whenever a different recording is loaded; re-applies rate and volume. */
+  source: unknown;
+  /** Data of the recording for the audio engine (file or URL), if available. */
+  audio: Blob | string | null;
+  /** Play the sound through the audio engine (gapless loop, transposition). */
+  engineEnabled: boolean;
+  /**
+   * The recording's file for the native engine (system audio or ASIO): when set, that engine
+   * plays instead of the browser one.
+   */
+  nativePath?: string | null;
+  /** Changes when the audio settings change, so the native engine opens the device again. */
+  nativeSettings?: string;
+  speed: number;
+  /** Pitch shift in semitones; only applied by the audio engine. */
+  semitones: number;
+  volume: number;
+  a: number | null;
+  b: number | null;
+  looping: boolean;
+  onPlaybackError: () => void;
+  /** Rehearsal: factor on the tempo while a slave evens out a small deviation (1 = none). */
+  rateNudge?: number;
+  /** Rehearsal: a slave without local sound plays muted. */
+  muted?: boolean;
+  /** Called each time the loop returns from B to A during playback (one completed pass). */
+  onLoopWrap?: () => void;
+  /**
+   * Rehearsal, browser without its own sound: the position to show, straight from the
+   * master's clock (null: use the player's own). The media element is still steered, but a
+   * browser follows those corrections unevenly; score and lyrics should not.
+   */
+  followClock?: () => number | null;
+};
+
+export type EngineStatus =
+  { state: 'off' } | { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string };
+
+/**
+ * Playback of the recording in the studio: the <video> element, position clock,
+ * A/B loop return, tempo and volume. A/B and loop state stay with the caller because
+ * they are part of the saved project.
+ *
+ * With the audio engine enabled, the <video> element stays the transport (play, pause and
+ * seeks from anywhere keep working) but runs muted; the engine follows it, produces the
+ * sound, loops A–B without a gap and is the clock the picture is kept in sync with.
+ */
+export function useMediaPlayer({
+  source,
+  audio,
+  engineEnabled,
+  nativePath = null,
+  nativeSettings = '',
+  speed,
+  semitones,
+  volume,
+  a,
+  b,
+  looping,
+  onPlaybackError,
+  onLoopWrap,
+  rateNudge = 1,
+  muted = false,
+  followClock,
+}: Options) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [clock] = useState(() => createPlaybackClock());
+  const [duration, setDuration] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const pendingSeek = useRef<number | null>(null);
+  const loopValid = validLoop(a, b, duration);
+  const loopWrap = useRef(onLoopWrap);
+  const follow = useRef(followClock);
+  useEffect(() => {
+    loopWrap.current = onLoopWrap;
+    follow.current = followClock;
+  });
+
+  // --- audio engine -------------------------------------------------------------------
+  const engine = useRef<PlaybackEngine | null>(null);
+  /** What the engine plays: the native engine's file, or the browser engine's data. */
+  const engineSource = nativePath ? `native:${nativeSettings}:${nativePath}` : audio;
+  const [loaded, setLoaded] = useState<{
+    audio: Blob | string;
+    status: EngineStatus;
+    engine?: PlaybackEngine;
+  } | null>(null);
+  const engineStatus: EngineStatus = !engineEnabled
+    ? { state: 'off' }
+    : loaded && loaded.audio === engineSource
+      ? loaded.status
+      : { state: engineSource ? 'loading' : 'off' };
+  const engineActive = engineStatus.state === 'ready';
+  /** Set by the stem mixer while it plays the separated tracks instead of the original. */
+  const originalMuted = useRef(false);
+  /** Seeks the player makes itself to keep the picture in sync; the engine ignores them. */
+  const syncSeek = useRef(false);
+
+  function applyOutput() {
+    const video = ref.current,
+      active = engineActive ? engine.current : null;
+    if (video) {
+      video.volume = volume;
+      video.muted = muted || !!active || originalMuted.current;
+    }
+    active?.setVolume(originalMuted.current ? 0 : volume);
+  }
+
+  useEffect(() => {
+    if (!engineEnabled || !engineSource) return;
+    const controller = new AbortController();
+    let created: PlaybackEngine | null = null;
+    const fail = (message: string) => setLoaded({ audio: engineSource, status: { state: 'error', message } });
+    (nativePath
+      ? NativeEngine.create(nativePath, controller.signal)
+      : AudioEngine.create(audio ?? engineSource, controller.signal)
+    )
+      .then((next) => {
+        if (controller.signal.aborted) return next.dispose();
+        created = next;
+        engine.current = next;
+        // A lost device: back to the player's own sound, with the reason.
+        next.setFailureHandler((message) => {
+          if (!controller.signal.aborted) fail(message);
+        });
+        setLoaded({ audio: engineSource, status: { state: 'ready' }, engine: next });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        fail(error instanceof Error ? error.message : String(error));
+      });
+    return () => {
+      controller.abort();
+      if (engine.current === created) engine.current = null;
+      created?.dispose();
+    };
+    // `audio` belongs to the same recording as `engineSource`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineEnabled, engineSource]);
+
+  // Hand over between element sound and engine sound when the engine (de)activates.
+  useEffect(() => {
+    const video = ref.current,
+      active = engineActive ? engine.current : null;
+    applyOutput();
+    if (active && video && !video.paused) void active.play(video.currentTime);
+    // applyOutput reads the current volume; it is re-applied by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineActive, source]);
+
+  const rate = speed * rateNudge;
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.playbackRate = rate;
+      ref.current.preservesPitch = true;
+    }
+    if (engineActive) engine.current?.setRate(rate);
+  }, [rate, source, engineActive]);
+  useEffect(() => {
+    applyOutput();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [volume, muted, source, engineActive]);
+  useEffect(() => {
+    if (engineActive) engine.current?.setSemitones(semitones);
+  }, [semitones, engineActive]);
+  useEffect(() => {
+    if (engineActive) engine.current?.setLoop(looping && loopValid ? { start: a!, end: b! } : null);
+  }, [looping, loopValid, a, b, engineActive]);
+
+  useEffect(() => {
+    let frame = 0,
+      last = 0,
+      previous = -1;
+    const tick = (stamp: number) => {
+      const followed = follow.current?.() ?? null;
+      if (followed !== null) {
+        if (stamp - last > 30) {
+          clock.set(followed);
+          last = stamp;
+        }
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      const video = ref.current,
+        active = engineActive ? engine.current : null;
+      if (video && !video.paused) {
+        let time = video.currentTime;
+        if (active) {
+          time = active.time;
+          // The engine loops by itself; a jump back from the loop end is one completed pass.
+          if (looping && loopValid && previous >= b! - 0.25 && time < previous - 0.05) loopWrap.current?.();
+          if (!(looping && loopValid) && time >= active.duration - 0.02) video.pause();
+          if (Math.abs(video.currentTime - time) > 0.15) {
+            syncSeek.current = true;
+            video.currentTime = time;
+          }
+          previous = time;
+        } else if (looping && loopValid) {
+          const passed = time >= b!;
+          const target = loopTarget(time, a!, b!, true);
+          if (target !== null) {
+            video.currentTime = target;
+            if (passed) loopWrap.current?.();
+          }
+        }
+        if (stamp - last > 30) {
+          clock.set(time);
+          last = stamp;
+        }
+      } else previous = -1;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [clock, looping, loopValid, a, b, engineActive]);
+
+  function seek(value: number) {
+    if (ref.current && duration) {
+      const next = Math.max(0, Math.min(duration, value));
+      ref.current.currentTime = next;
+      clock.set(next);
+    }
+  }
+  function pause() {
+    ref.current?.pause();
+    setPlaying(false);
+  }
+  /** Stop playback and forget the previous recording's position and length. */
+  function reset() {
+    pause();
+    setDuration(0);
+    clock.set(0);
+  }
+  /** Seek as soon as the next recording has loaded its metadata. */
+  function seekWhenReady(time: number) {
+    pendingSeek.current = time;
+  }
+  function syncMetadata() {
+    const video = ref.current;
+    if (!video) return;
+    const d = video.duration;
+    if (!Number.isFinite(d) || d <= 0) return;
+    setDuration(d);
+    video.playbackRate = rate;
+    video.preservesPitch = true;
+    applyOutput();
+    if (pendingSeek.current !== null && video.readyState >= 1) {
+      video.currentTime = Math.min(pendingSeek.current, d);
+      clock.set(video.currentTime);
+      pendingSeek.current = null;
+    }
+  }
+  async function togglePlay() {
+    const video = ref.current;
+    if (!video || !source) return;
+    if (video.paused) {
+      if (video.ended) seek(looping && a !== null ? a : 0);
+      try {
+        await video.play();
+      } catch {
+        onPlaybackError();
+      }
+    } else video.pause();
+  }
+  /** Start playback (no-op while playing); used by the rehearsal. */
+  async function play() {
+    const video = ref.current;
+    if (!video || !source || !video.paused) return;
+    try {
+      await video.play();
+    } catch {
+      onPlaybackError();
+    }
+  }
+  /** Precise current position in s (the engine's when it produces the sound). */
+  function position(): number {
+    const active = engineActive ? engine.current : null;
+    const video = ref.current;
+    if (active && video && !video.paused) return active.time;
+    return video?.currentTime ?? 0;
+  }
+  function isPlaying(): boolean {
+    return !!ref.current && !ref.current.paused;
+  }
+  /** The stem mixer replaces the original sound inside the analysed passage. */
+  function setOriginalMuted(muted: boolean) {
+    if (originalMuted.current === muted) return;
+    originalMuted.current = muted;
+    applyOutput();
+  }
+
+  const active = () => (engineActive ? engine.current : null);
+  /** Event handlers for the <video> element (spread onto it together with `ref`). */
+  const mediaProps = {
+    ref,
+    onLoadedMetadata: syncMetadata,
+    onDurationChange: syncMetadata,
+    onPlay: () => {
+      setPlaying(true);
+      const video = ref.current;
+      if (video) void active()?.play(video.currentTime);
+    },
+    onPause: () => {
+      setPlaying(false);
+      active()?.pause();
+    },
+    onSeeked: () => {
+      if (syncSeek.current) syncSeek.current = false;
+      else if (ref.current) active()?.seek(ref.current.currentTime);
+    },
+    onTimeUpdate: () => {
+      if (ref.current?.paused) clock.set(ref.current.currentTime);
+    },
+    onEnded: () => {
+      active()?.pause();
+      if (looping && loopValid) {
+        seek(a!);
+        loopWrap.current?.();
+        void ref.current?.play();
+      } else setPlaying(false);
+    },
+  };
+
+  return {
+    ref,
+    clock,
+    duration,
+    playing,
+    loopValid,
+    engineStatus,
+    seek,
+    pause,
+    reset,
+    seekWhenReady,
+    syncMetadata,
+    togglePlay,
+    play,
+    position,
+    isPlaying,
+    setOriginalMuted,
+    /** The audio engine while it plays the sound, for the separated tracks. */
+    engine: (engineActive && loaded?.engine) || null,
+    mediaProps,
+  };
+}

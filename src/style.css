@@ -1,0 +1,25 @@
+/* All styles in load order: later files override earlier ones. */
+@import './styles/01-foundation.css';
+@import './styles/02-analysis-score.css';
+@import './styles/03-tab-tools.css';
+@import './styles/04-projects.css';
+@import './styles/05-loop-markers-tool-pages.css';
+@import './styles/06-practice-room.css';
+@import './styles/07-practice-waveform-score.css';
+@import './styles/08-analysis-focus.css';
+@import './styles/09-tempo-zoom.css';
+@import './styles/10-jellyfin.css';
+@import './styles/11-theme.css';
+@import './styles/12-midi-lyrics.css';
+@import './styles/13-band-karaoke.css';
+@import './styles/14-lrclib-setlists.css';
+@import './styles/15-fullscreen-playhead.css';
+@import './styles/16-side-panel.css';
+@import './styles/17-editor-sections.css';
+@import './styles/18-takes.css';
+@import './styles/19-sound.css';
+@import './styles/20-web.css';
+@import './styles/21-jam.css';
+@import './styles/22-settings-nav.css';
+@import './styles/23-fx-rack.css';
+@import './styles/24-practice-view.css';
