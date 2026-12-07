@@ -55,7 +55,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force installers/light | Out-Null
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
-          Copy-Item $setup.FullName "installers/light/LoopStudio-$version-Windows-x64-Light-Setup.exe"
+          Copy-Item $setup.FullName "installers/light/BandSession-$version-Windows-x64-Light-Setup.exe"
           Remove-Item src-tauri/target/release/bundle/nsis/*.exe
       - name: Add standard models
         run: python scripts/prepare-installer.py --models
@@ -66,7 +66,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force installers/offline | Out-Null
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
-          Copy-Item $setup.FullName "installers/offline/LoopStudio-$version-Windows-x64-Offline-Setup.exe"
+          Copy-Item $setup.FullName "installers/offline/BandSession-$version-Windows-x64-Offline-Setup.exe"
       - name: Package checksums
         run: |
           Get-ChildItem installers -Recurse -File -Filter *.exe | ForEach-Object {
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: LoopStudio-Windows-x64-installers
+          name: BandSession-Windows-x64-installers
           path: installers/
           compression-level: 0
           retention-days: 30
@@ -144,12 +144,12 @@ jobs:
           export LD_LIBRARY_PATH="$(find "$PWD/.installer/resources" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd:):${LD_LIBRARY_PATH:-}"
           npm run tauri build -- --verbose --bundles appimage --config .installer/tauri-light.json --features python-tab-tools -- --locked
           mkdir -p installers/light
-          cp src-tauri/target/release/bundle/appimage/*.AppImage installers/light/
+          cp src-tauri/target/release/bundle/appimage/*.AppImage installers/light/BandSession-$(node -p "require('./package.json').version")-Linux-x64-Light.AppImage
       - name: Build light DEB with apt dependencies
         run: |
           python scripts/prepare-debian.py
           npm run tauri build -- --config .installer/debian/tauri-deb-light.json --features python-tab-tools -- --locked
-          cp src-tauri/target/release/bundle/deb/*.deb installers/light/
+          cp src-tauri/target/release/bundle/deb/*.deb installers/light/BandSession-$(node -p "require('./package.json').version")-Linux-x64-Light.deb
       - name: Verify installed light DEB
         run: |
           sudo apt-get install -y ./installers/light/*.deb
@@ -163,12 +163,12 @@ jobs:
           export LD_LIBRARY_PATH="$(find "$PWD/.installer/resources" -type f -name '*.so*' -printf '%h\n' | sort -u | paste -sd:):${LD_LIBRARY_PATH:-}"
           npm run tauri build -- --verbose --bundles appimage --config .installer/tauri-offline.json --features python-tab-tools -- --locked
           mkdir -p installers/offline
-          cp src-tauri/target/release/bundle/appimage/*.AppImage installers/offline/
+          cp src-tauri/target/release/bundle/appimage/*.AppImage installers/offline/BandSession-$(node -p "require('./package.json').version")-Linux-x64-Offline.AppImage
       - name: Build offline DEB with apt dependencies
         run: |
           python scripts/prepare-debian.py --models
           npm run tauri build -- --config .installer/debian/tauri-deb-offline.json --features python-tab-tools -- --locked
-          cp src-tauri/target/release/bundle/deb/*.deb installers/offline/
+          cp src-tauri/target/release/bundle/deb/*.deb installers/offline/BandSession-$(node -p "require('./package.json').version")-Linux-x64-Offline.deb
       - name: Verify installed offline DEB and models
         run: |
           sudo apt-get install -y --reinstall ./installers/offline/*.deb
@@ -181,7 +181,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: LoopStudio-Linux-x64-installers
+          name: BandSession-Linux-x64-installers
           path: installers/
           compression-level: 0
           retention-days: 30
@@ -227,7 +227,7 @@ jobs:
           - **Linux:** DEB für Ubuntu 24.04 oder AppImage, jeweils Light und Offline.
           - **Handbuch:** \`BandSession-Handbuch.pdf\`, online in [MANUAL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/MANUAL.md).
 
-          Die Dateinamen tragen noch den früheren Namen LoopStudio. Prüfsummen stehen in den SHA256SUMS-Dateien.
+          Prüfsummen stehen in den SHA256SUMS-Dateien.
           NOTES
           sed -i 's/^          //' notes.md
           flags=()

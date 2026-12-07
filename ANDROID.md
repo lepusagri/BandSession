@@ -50,7 +50,7 @@ Auf diesem Windows-System kann der offizielle Tauri-Build keine Symlinks anlegen
 Beispieltest auf dem Emulator:
 
 ```powershell
-.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/LoopStudio-0.8.1-Android-x86_64-Preview.apk
+.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/BandSession-0.8.1-Android-x86_64-Preview.apk
 node scripts/smoke-android.mjs --adb .installer/android/sdk/platform-tools/adb.exe --serial emulator-5554 --output .installer/evidence/android
 ```
 

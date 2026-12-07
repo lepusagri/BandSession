@@ -61,7 +61,7 @@ try {
         $gradleExit=$LASTEXITCODE
         $ErrorActionPreference='Stop'
         if($gradleExit -ne 0){Get-Content $gradleLog -Tail 35;throw 'Android APK packaging failed'}
-        Copy-Item -LiteralPath $apk -Destination "$output/LoopStudio-0.8.1-Android-$target-Preview.apk"
+        Copy-Item -LiteralPath $apk -Destination "$output/BandSession-0.8.1-Android-$target-Preview.apk"
         Write-Output "Built Android preview: $target"
     }
     Get-ChildItem $output -Filter *.apk | ForEach-Object { $hash=Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName; "$($hash.Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content -Encoding utf8 "$output/SHA256SUMS.txt"

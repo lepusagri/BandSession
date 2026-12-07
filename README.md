@@ -105,9 +105,9 @@ Laufzeitordner neben der EXE, alternativ über Umgebungsvariablen:
 | `LoopStudio-omr-runtime` | Noten aus Foto | `LOOPSTUDIO_OMR_RUNTIME` |
 | `LoopStudio-jam` | Jam-Plugin `loopstudio-jam` | – |
 
-BandSession hieß bis Version 0.8.1 LoopStudio. Programmdatei, Installer, Laufzeitordner,
-Umgebungsvariablen (`LOOPSTUDIO_…`) und die Projektendung `.loopstudio` tragen vorerst noch den
-alten Namen, damit vorhandene Projekte und Tablets ohne Umzug weiterlaufen.
+BandSession hieß bis Version 0.8.1 LoopStudio. Die Release-Dateien heißen inzwischen
+`BandSession-…`; Programmdatei, Laufzeitordner, Umgebungsvariablen (`LOOPSTUDIO_…`) und die
+Projektendung `.loopstudio` tragen vorerst noch den alten Namen, damit vorhandene Projekte und Tablets ohne Umzug weiterlaufen.
 
 Modellgewichte und Laufzeitbibliotheken liegen nicht im Repository; die Setup-Skripte laden sie
 mit festen Revisionen und SHA-256-Prüfsummen.

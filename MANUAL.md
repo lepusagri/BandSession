@@ -57,7 +57,7 @@ herunterladen / prüfen** (etwa 450 MB), danach BandSession neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./LoopStudio-0.8.1-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.8.1-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x BandSession*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
