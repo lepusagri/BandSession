@@ -21,6 +21,7 @@ import type { PlaybackEngine } from './audioEngine';
 import { correctionFor } from './bandTransport';
 import { t } from './i18n';
 import type { StemMix } from './useStemMix';
+import { stageMedia } from './stageMedia';
 
 /** A paused track starts when the video is this close to its position (seconds). */
 const START_EARLY = 0.008;
@@ -30,7 +31,7 @@ const MIN_LEAD = 0.05;
 const MAX_LEAD = 1.5;
 
 type Props = {
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<HTMLMediaElement | null>;
   /** Mutes the original recording while the separated tracks play; falls back to muting the element. */
   onOriginalMuted?: (muted: boolean) => void;
   nativePath?: string;
@@ -265,7 +266,7 @@ export function AnalysisPanel(props: Props) {
       if (!source && props.blob) {
         if (props.blob.size > 512 * 1024 * 1024)
           throw new Error(t('Please choose this large file with “Open file”.'));
-        source = await invoke<string>('stage_media', await props.blob.arrayBuffer());
+        source = await stageMedia(props.blob);
       }
       if (!source) throw new Error(t('Please open a local audio or video file.'));
       if (disposed.current || job.current !== id) return;

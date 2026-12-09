@@ -3,6 +3,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { defaultSettings, models, devices, type GlobalSettings } from './globalSettings';
 import { LANGUAGES, setLanguage, t, useLanguage } from './i18n';
+import { mobileApp } from './platform';
 import { BandSyncLab } from './BandSyncLab';
 import { JamSettings } from './JamSettings';
 import { SectionLayout, SectionNav, rememberArea, rememberedArea } from './SectionNav';
@@ -29,10 +30,15 @@ export function GlobalSettingsPanel({
     setSection(id);
     rememberArea(SECTION_KEY, id);
   }
-  const groups = sectionGroups().map((group) => ({
-    ...group,
-    items: group.items.filter((item) => item.id !== 'jam' || isTauri()),
-  }));
+  const groups = sectionGroups()
+    .map((group) => ({
+      ...group,
+      // The analysis models (stems, note detection) are not part of the Android version.
+      items: group.items.filter(
+        (item) => (item.id !== 'jam' || isTauri()) && (item.id !== 'models' || !mobileApp),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
   const current =
     groups.flatMap((group) => group.items).find((item) => item.id === section) ?? groups[0].items[0];
   const language = useLanguage();
@@ -125,7 +131,9 @@ export function GlobalSettingsPanel({
                   </button>
                 ))}
               </div>
-              <p>{t('Changes the whole app at once, including messages from analysis and tools.')}</p>
+              <p className="analysis-hint">
+                {t('Changes the whole app at once, including messages from analysis and tools.')}
+              </p>
             </section>
           )}
           {current.id === 'playback' && audio?.('playback')}

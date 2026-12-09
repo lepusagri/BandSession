@@ -31,6 +31,8 @@ type Props = Range & {
   loops?: Loop[];
   selectedLoopId?: string | null;
   onChooseLoop?: (loop: Loop) => void;
+  /** Solo sections taken over by guitarists: a tap jumps there, a double tap makes them the A/B. */
+  marks?: { id: string; start: number; end: number; label: string }[];
   /** Tempo for the bar grid and snapping; without BPM there is no grid. */
   rhythm?: Pick<LoopRhythm, 'bpm' | 'beatsPerBar' | 'beatUnit'> | null;
   snap?: boolean;
@@ -41,6 +43,8 @@ type Props = Range & {
   zoomRequest?: number;
   /** Practice view: no bar grid and no grid switch. */
   practice?: boolean;
+  /** Phone: a flat waveform without the zoom tools. */
+  compact?: boolean;
 };
 const GRID_KEY = 'loopstudio.timeline.grid';
 function readGrid() {
@@ -65,12 +69,14 @@ export function Timeline({
   loops = [],
   selectedLoopId = null,
   onChooseLoop,
+  marks = [],
   rhythm = null,
   snap = false,
   onSeek,
   onRange,
   zoomRequest = 0,
   practice = false,
+  compact = false,
 }: Props) {
   const playbackTime = usePlaybackTime(clock);
   const waveform = useRef<HTMLDivElement>(null),
@@ -228,15 +234,18 @@ export function Timeline({
   const grid = gridOn && valid && rhythm ? gridLines(range.a!, range.b!, rhythm, view, width) : [];
   const zoomFactor = duration > 0 ? duration / span : 1;
   return (
-    <div className="timeline-wrap">
+    <div className={`timeline-wrap ${compact ? 'compact' : ''}`}>
       <div className="time-labels">
-        <span>{formatTime(time)}</span>
+        <span>
+          {formatTime(time)}
+          {compact && <small> / {formatTime(duration)}</small>}
+        </span>
         <span>
           {preview
             ? `${formatTime(range.a ?? 0)} – ${formatTime(range.b ?? duration)} · ${lengthText}`
             : waveState || (valid ? `Loop · ${lengthText}` : t('YOUR PASSAGE IN VIEW'))}
         </span>
-        <span className="zoom-tools">
+        <span className="zoom-tools" hidden={compact}>
           <button
             type="button"
             className="icon-button"
@@ -358,6 +367,28 @@ export function Timeline({
               onDoubleClick={() => setZoom(loopView(loop.start, loop.end, rhythm, duration))}
             >
               <span>{loop.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {marks.length > 0 && duration > 0 && (
+        <div className="loop-lane solo-lane" aria-label={t('Solo sections')}>
+          {marks.map((mark) => (
+            <button
+              key={mark.id}
+              type="button"
+              className="lane-loop lane-solo"
+              disabled={disabled}
+              title={`${mark.label} · ${formatTime(mark.start)} – ${formatTime(mark.end)} · ${t('double-click to practise it as A/B')}`}
+              hidden={mark.end < view.start || mark.start > view.end}
+              style={{
+                left: `${Math.max(0, x(mark.start))}%`,
+                width: `${Math.min(100, x(mark.end)) - Math.max(0, x(mark.start))}%`,
+              }}
+              onClick={() => onSeek(mark.start)}
+              onDoubleClick={() => onRange({ a: mark.start, b: mark.end }, 'both')}
+            >
+              <span>{mark.label}</span>
             </button>
           ))}
         </div>

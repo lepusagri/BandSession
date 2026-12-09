@@ -5,9 +5,11 @@
 
 use super::devices::{self, AudioSettings};
 use super::feed::Feed;
+use super::fx::switch::{self, prepared, FxSlot, Switch};
 use super::fx::{Chain, ChainSpec};
-use super::player::{Command, JamLink, MonitorFeed, Original, Player, StemSource, TakeSound};
-use super::recorder::{self, Anchor, MonitorTap, Recorder, Timeline};
+use super::monitor::MonitorFeed;
+use super::player::{Command, JamLink, Original, Player, StemSource, TakeSound};
+use super::recorder::{self, Anchor, MonitorTap, Recorder, TapSlot, Timeline};
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
 use serde::{Deserialize, Serialize};
@@ -35,12 +37,55 @@ struct Control {
     /// Whether the chosen take can be heard (played at the current tempo and pitch).
     take_audible: AtomicBool,
     timeline: Arc<Timeline>,
+    /// Frames of the last callback: the buffer the device really runs at.
+    frames: AtomicU32,
+    /// The load since the status was last read: summed time in the callback and summed audio
+    /// (microseconds), and the busiest callback (time over its audio, in thousandths).
+    busy_us: AtomicU64,
+    audio_us: AtomicU64,
+    peak: AtomicU64,
+    /// Chains the callback is done with; freed here, never on the audio thread.
+    trash: Mutex<Vec<Chain>>,
 }
 
 impl Control {
+    /// Notes one callback: `frames` of audio at `rate` that took `started.elapsed()`.
+    fn measure(&self, started: std::time::Instant, frames: usize, rate: f64) {
+        let busy = started.elapsed().as_secs_f64();
+        let audio = frames as f64 / rate;
+        self.frames.store(frames as u32, Ordering::Relaxed);
+        self.busy_us
+            .fetch_add((busy * 1e6) as u64, Ordering::Relaxed);
+        self.audio_us
+            .fetch_add((audio * 1e6) as u64, Ordering::Relaxed);
+        if audio > 0.0 {
+            self.peak
+                .fetch_max((busy / audio * 1000.0) as u64, Ordering::Relaxed);
+        }
+    }
+
     fn send(&self, command: Command) {
         if let Ok(mut queue) = self.commands.lock() {
             queue.push(command);
+        }
+        self.empty_trash();
+    }
+
+    /// Frees the chains the callback handed back, leaving it room for the next ones.
+    fn empty_trash(&self) {
+        let done = match self.trash.lock() {
+            Ok(mut bin) if !bin.is_empty() => std::mem::replace(&mut *bin, Vec::with_capacity(16)),
+            _ => return,
+        };
+        drop(done);
+    }
+}
+
+/// In the callback, after rendering: hands the player's finished chains to `control`.
+fn hand_trash(player: &mut Player, control: &Control) {
+    if player.has_trash() {
+        if let Ok(mut bin) = control.trash.try_lock() {
+            player.hand_trash(&mut bin);
         }
     }
 }
@@ -63,6 +108,38 @@ pub struct Engine {
     /// A jam session's shared file, held here so that it is never unmapped on the audio
     /// thread.
     jam_region: Option<Arc<crate::jam_ring::Region>>,
+    /// "USB direct" (Android) and the iPhone's duplex unit: where monitoring and recording
+    /// hand the callback their rings. The input then comes from the same callback that plays,
+    /// not from a stream of its own.
+    usb_tap: Option<UsbTap>,
+    /// The duplex callback's input, for recording from it (iOS).
+    tap_input: Option<TapInfo>,
+    /// The tuner, while it is open: the input it listens to and whether it mutes the output.
+    tuner: Option<TunerSetting>,
+    tuner_running: Option<super::tuner::Tuner>,
+    /// The inputs of the monitor feed the player has now, in its channel order.
+    fed: Vec<u16>,
+    /// What each monitor slot and each take track runs through now (none: dry), so that a change
+    /// rebuilds only what changed.
+    monitor_specs: Vec<Option<ChainSpec>>,
+    take_specs: Vec<Option<ChainSpec>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct TunerSetting {
+    input: u16,
+    mute: bool,
+}
+
+/// The monitored and recorded inputs' rings for a duplex callback.
+type UsbTap = TapSlot;
+
+/// A duplex callback's input: channels, capture latency in seconds, device name.
+#[derive(Clone)]
+struct TapInfo {
+    channels: usize,
+    latency: f64,
+    device: String,
 }
 
 /// The effect chain for one input (guitar, vocals), as the interface sends it.
@@ -77,27 +154,287 @@ pub struct InputChain {
 static FX: Mutex<Vec<InputChain>> = Mutex::new(Vec::new());
 
 impl Engine {
-    /// Chains for the take's tracks at the device's rate; none where the input has no chain or
-    /// every link is off, so that such a track costs nothing.
-    fn take_chains(&self) -> Result<Vec<Option<Chain>>, String> {
-        self.chains_for(&self.take_inputs)
+    /// What the take's tracks should run through, as `FX` says now.
+    fn take_wanted(&self) -> Result<Vec<Option<ChainSpec>>, String> {
+        let fx = FX.lock().map_err(|e| e.to_string())?;
+        Ok(wanted_for(&fx, &self.take_inputs))
     }
 
-    /// Chains for `inputs` (each its own, with its own state), in that order.
-    fn chains_for(&self, inputs: &[u16]) -> Result<Vec<Option<Chain>>, String> {
-        let fx = FX.lock().map_err(|e| e.to_string())?;
+    /// The inputs the monitor feed carries: the monitored ones, then the tuner's if it is not
+    /// among them.
+    fn monitored(&self) -> Vec<u16> {
+        let mut inputs = self.monitoring.clone();
+        if let Some(tuner) = self.tuner {
+            if !inputs.contains(&tuner.input) {
+                inputs.push(tuner.input);
+            }
+        }
         inputs
-            .iter()
-            .map(|input| {
-                let Some(entry) = fx.iter().find(|c| c.input == *input) else {
-                    return Ok(None);
-                };
-                let chain = Chain::build(&entry.chain, self.sample_rate)?;
-                let neutral_level = entry.chain.level_db == 0.0;
-                Ok((!chain.is_empty() || !neutral_level).then_some(chain))
-            })
-            .collect()
     }
+
+    /// What the monitor feed's inputs should run through; the tuner's own input gets nothing
+    /// (it is not heard).
+    fn monitor_wanted(&self) -> Result<Vec<Option<ChainSpec>>, String> {
+        let fx = FX.lock().map_err(|e| e.to_string())?;
+        let mut wanted = wanted_for(&fx, &self.monitoring);
+        wanted.resize(self.monitored().len(), None);
+        Ok(wanted)
+    }
+
+    /// Hands the player the take's chains at once, as `FX` says now (dry on an error).
+    fn send_take_fx(&mut self) -> Result<(), String> {
+        let built = self
+            .take_wanted()
+            .and_then(|specs| Ok((build_all(&specs, self.sample_rate)?, specs)));
+        match built {
+            Ok((chains, specs)) => {
+                self.control.send(Command::TakeFx(switch::slots(chains)));
+                self.take_specs = specs;
+                Ok(())
+            }
+            Err(error) => {
+                self.control.send(Command::TakeFx(Vec::new()));
+                self.take_specs = Vec::new();
+                Err(error)
+            }
+        }
+    }
+
+    /// Hands the player the monitored inputs' chains at once, as `FX` says now (dry on an
+    /// error). For a new feed; [`native_engine_fx`] fades instead.
+    fn send_monitor_fx(&mut self) -> Result<(), String> {
+        let built = self
+            .monitor_wanted()
+            .and_then(|specs| Ok((build_all(&specs, self.sample_rate)?, specs)));
+        match built {
+            Ok((chains, specs)) => {
+                self.control.send(Command::MonitorFx(switch::slots(chains)));
+                self.monitor_specs = specs;
+                Ok(())
+            }
+            Err(error) => {
+                self.control.send(Command::MonitorFx(Vec::new()));
+                self.monitor_specs = Vec::new();
+                Err(error)
+            }
+        }
+    }
+
+    /// Hands the player a monitor feed for `inputs` (none: no monitoring).
+    fn feed_monitor(&mut self, feed: Option<MonitorFeed>, inputs: &[u16]) {
+        self.fed = if feed.is_some() {
+            inputs.to_vec()
+        } else {
+            Vec::new()
+        };
+        self.control.send(Command::Monitor(feed));
+    }
+
+    /// (Re)starts the tuner on the current feed, or stops it.
+    fn send_tuner(&mut self, app: &tauri::AppHandle) {
+        self.tuner_running = None;
+        let tap = self.tuner.and_then(|setting| {
+            let slot = self.fed.iter().position(|i| *i == setting.input)?;
+            let events = app.clone();
+            let (running, tap) = super::tuner::start(
+                self.sample_rate,
+                slot,
+                self.monitoring.contains(&setting.input),
+                setting.mute,
+                move |reading| {
+                    let _ = events.emit("native-tuner", reading);
+                },
+            );
+            self.tuner_running = Some(running);
+            Some(tap)
+        });
+        self.control.send(Command::Tuner(tap));
+    }
+
+    /// What changes if the chains become what `FX` says now: read here, built elsewhere.
+    fn switching(&self) -> Result<Switching, String> {
+        let part = |wanted: Vec<Option<ChainSpec>>, now: &[Option<ChainSpec>]| {
+            let all = now.len() != wanted.len();
+            let build = wanted
+                .iter()
+                .enumerate()
+                // Only switches or values changed: adjusted, not built.
+                .map(|(i, spec)| all || (now[i] != *spec && !adjustable(&now[i], spec)))
+                .collect();
+            Part {
+                wanted,
+                build,
+                chains: Vec::new(),
+            }
+        };
+        Ok(Switching {
+            engine: self.id,
+            rate: self.sample_rate,
+            fed: self.fed.clone(),
+            take_inputs: self.take_inputs.clone(),
+            monitor: if self.fed.is_empty() {
+                None
+            } else {
+                Some(part(self.monitor_wanted()?, &self.monitor_specs))
+            },
+            take: part(self.take_wanted()?, &self.take_specs),
+        })
+    }
+
+    /// Hands the player what `switching` built: fading where the slots are the same as when it
+    /// was planned, at once where they are new. Slots changed meanwhile by a newer call stay.
+    fn switch(&mut self, switching: Switching) -> Result<(), String> {
+        let rate = self.sample_rate;
+        if switching.take_inputs == self.take_inputs {
+            match handover(&mut self.take_specs, switching.take, rate)? {
+                Handover::All(slots) => self.control.send(Command::TakeFx(slots)),
+                Handover::Fade(switches) => self.control.send(Command::SwitchTakeFx(switches)),
+                Handover::Nothing => {}
+            }
+        }
+        if let Some(monitor) = switching.monitor.filter(|_| switching.fed == self.fed) {
+            match handover(&mut self.monitor_specs, monitor, rate)? {
+                Handover::All(slots) => self.control.send(Command::MonitorFx(slots)),
+                Handover::Fade(switches) => self.control.send(Command::SwitchMonitorFx(switches)),
+                Handover::Nothing => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What `inputs` should run through, from `fx`: none where an input has no chain, or every link
+/// is off and the level neutral (such an input costs nothing).
+fn wanted_for(fx: &[InputChain], inputs: &[u16]) -> Vec<Option<ChainSpec>> {
+    inputs
+        .iter()
+        .map(|input| {
+            let spec = &fx.iter().find(|c| c.input == *input)?.chain;
+            let silent = spec.links.iter().all(|link| link.bypass) && spec.level_db == 0.0;
+            (!silent).then(|| spec.clone())
+        })
+        .collect()
+}
+
+/// Chains for `specs` at `rate` (ready ones where there are). Slow: loads files.
+fn build_all(specs: &[Option<ChainSpec>], rate: u32) -> Result<Vec<Option<Chain>>, String> {
+    specs
+        .iter()
+        .map(|spec| spec.as_ref().map(|s| prepared::obtain(s, rate)).transpose())
+        .collect()
+}
+
+/// The monitored inputs' or the take tracks' part of a switch.
+struct Part {
+    wanted: Vec<Option<ChainSpec>>,
+    /// Which slots get a new chain (the others keep theirs).
+    build: Vec<bool>,
+    /// Built, slot by slot: none where nothing was built.
+    chains: Vec<Option<Option<Chain>>>,
+}
+
+/// A change of chains on its way: planned under the engine's lock, built outside it.
+struct Switching {
+    engine: u64,
+    rate: u32,
+    fed: Vec<u16>,
+    take_inputs: Vec<u16>,
+    monitor: Option<Part>,
+    take: Part,
+}
+
+impl Switching {
+    /// Builds the new chains. Slow (loads files): not under the engine's lock.
+    fn build(mut self) -> Result<Self, String> {
+        let rate = self.rate;
+        let build = |part: &mut Part| -> Result<(), String> {
+            part.chains = part
+                .wanted
+                .iter()
+                .zip(&part.build)
+                .map(|(spec, &build)| {
+                    if !build {
+                        return Ok(None);
+                    }
+                    let chain = spec
+                        .as_ref()
+                        .map(|s| prepared::obtain(s, rate))
+                        .transpose()?;
+                    Ok(Some(chain))
+                })
+                .collect::<Result<_, String>>()?;
+            Ok(())
+        };
+        if let Some(monitor) = &mut self.monitor {
+            build(monitor)?;
+        }
+        build(&mut self.take)?;
+        Ok(self)
+    }
+}
+
+enum Handover {
+    /// Slots for every input, at once: the player had none that fit.
+    All(Vec<FxSlot>),
+    Fade(Vec<Switch>),
+    Nothing,
+}
+
+/// How the player gets `part`, with `now` (what runs) brought up to date. A slot already running
+/// what is wanted keeps its chain; one a newer call changed meanwhile is built now.
+fn handover(now: &mut Vec<Option<ChainSpec>>, part: Part, rate: u32) -> Result<Handover, String> {
+    let all = now.len() != part.wanted.len();
+    let mut changes = Vec::with_capacity(part.wanted.len());
+    let mut changed = false;
+    let built = part
+        .chains
+        .into_iter()
+        .chain(std::iter::repeat_with(|| None));
+    for (i, (spec, built)) in part.wanted.iter().zip(built).enumerate() {
+        if !all && now[i] == *spec {
+            changes.push(Switch::Keep);
+            continue;
+        }
+        changed = true;
+        if let (false, Some(wanted)) = (all, spec) {
+            if adjustable(&now[i], spec) {
+                changes.push(Switch::Adjust(wanted.state()?));
+                continue;
+            }
+        }
+        let chain = match built {
+            Some(chain) => chain,
+            None => spec
+                .as_ref()
+                .map(|s| prepared::obtain(s, rate))
+                .transpose()?,
+        };
+        changes.push(Switch::To(chain));
+    }
+    *now = part.wanted;
+    Ok(if all {
+        let chains = changes.into_iter().map(|change| match change {
+            Switch::To(chain) => chain,
+            Switch::Keep | Switch::Adjust(_) => None,
+        });
+        Handover::All(switch::slots(chains.collect()))
+    } else if changed {
+        Handover::Fade(changes)
+    } else {
+        Handover::Nothing
+    })
+}
+
+/// Whether a slot running `now` gets to `wanted` by switches and values alone.
+fn adjustable(now: &Option<ChainSpec>, wanted: &Option<ChainSpec>) -> bool {
+    matches!((now, wanted), (Some(now), Some(wanted)) if now.same_structure(wanted))
+}
+
+/// Builds what is to be kept ready at `rate`, in the background.
+fn refill_soon(rate: u32) {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = prepared::refill(rate);
+    });
 }
 
 impl Drop for Engine {
@@ -127,6 +464,10 @@ pub struct Opened {
     /// and while it is, cpal cannot list or find any other.
     #[serde(skip)]
     output_device: Option<cpal::Device>,
+    #[serde(skip)]
+    usb_tap: Option<UsbTap>,
+    #[serde(skip)]
+    tap_input: Option<TapInfo>,
 }
 
 fn stream_error(e: impl std::fmt::Display) -> String {
@@ -145,6 +486,34 @@ fn run_stream(
     stop: mpsc::Receiver<()>,
     opened: mpsc::Sender<Result<Opened, String>>,
 ) {
+    if settings.mode == devices::Mode::Usb {
+        #[cfg(target_os = "android")]
+        run_usb(settings, original, control, stop, opened);
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = (original, control, stop);
+            let _ = opened.send(Err(crate::tr!(
+                "USB direct exists on Android only.",
+                "USB direkt gibt es nur unter Android."
+            )
+            .into()));
+        }
+        return;
+    }
+    // The iPhone: one unit for input and output (see `ios_duplex`); cpal's two streams only if
+    // that unit cannot start.
+    #[cfg(target_os = "ios")]
+    let (original, control, stop, opened) =
+        match run_ios(&settings, original, control, stop, opened) {
+            Ok(()) => return,
+            Err(back) => back,
+        };
+    // cpal's streams on iOS take 256 frames at the least.
+    #[cfg(target_os = "ios")]
+    let settings = AudioSettings {
+        buffer_size: settings.buffer_size.map(|frames| frames.max(256)),
+        ..settings
+    };
     let result = (|| -> Result<(cpal::Stream, Opened), String> {
         let host = devices::host_for(settings.mode)?;
         let device = devices::output_device(&host, settings.device.as_deref())?;
@@ -202,6 +571,8 @@ fn run_stream(
                 buffer_size: settings.buffer_size,
                 device: name,
                 output_device: Some(device.clone()),
+                usb_tap: None,
+                tap_input: None,
             },
         ))
     })();
@@ -216,6 +587,207 @@ fn run_stream(
         }
     }
 }
+
+/// What `run_ios` hands back when its unit does not start, for the cpal streams to try.
+#[cfg(target_os = "ios")]
+type Back = (
+    Original,
+    Arc<Control>,
+    mpsc::Receiver<()>,
+    mpsc::Sender<Result<Opened, String>>,
+);
+
+/// The iPhone: the player and the inputs in one RemoteIO callback (`ios_duplex`), until `stop`.
+/// Hands everything back when the unit does not start.
+#[cfg(target_os = "ios")]
+fn run_ios(
+    settings: &AudioSettings,
+    original: Original,
+    control: Arc<Control>,
+    stop: mpsc::Receiver<()>,
+    opened: mpsc::Sender<Result<Opened, String>>,
+) -> Result<(), Back> {
+    use super::ios_duplex;
+    let device = match ios_duplex::configure(settings.sample_rate, settings.buffer_size) {
+        Ok(device) => device,
+        Err(error) => {
+            eprintln!("iOS duplex: {error}; two streams instead");
+            return Err((original, control, stop, opened));
+        }
+    };
+    let rate = device.rate;
+    let kept = Original {
+        rate: original.rate,
+        data: original.data.clone(),
+    };
+    let player = Player::new(original, rate);
+    let duration = player.duration();
+    let tap = UsbTap::default();
+    let output = (settings.output as usize).min(device.output_channels.saturating_sub(2));
+    let work = duplex_work(
+        player,
+        control.clone(),
+        tap.clone(),
+        output,
+        rate,
+        device.output_latency,
+    );
+    let unit = match ios_duplex::start(&device, work) {
+        Ok(unit) => unit,
+        Err(error) => {
+            eprintln!("iOS duplex: {error}; two streams instead");
+            return Err((kept, control, stop, opened));
+        }
+    };
+    let _ = opened.send(Ok(Opened {
+        id: 0,
+        duration,
+        sample_rate: rate,
+        buffer_size: Some(device.frames),
+        device: crate::tr!("iPhone audio", "iPhone-Audio").into(),
+        output_device: None,
+        usb_tap: Some(tap),
+        tap_input: (device.input_channels > 0).then(|| TapInfo {
+            channels: device.input_channels,
+            latency: device.input_latency,
+            device: crate::tr!("iPhone audio", "iPhone-Audio").into(),
+        }),
+    }));
+    let _ = stop.recv();
+    drop(unit);
+    Ok(())
+}
+
+/// "USB direct": the player runs in the app's own USB driver's real-time callback
+/// (`crate::usb_audio`), and the monitored inputs come from the same callback, so hearing
+/// oneself adds no stream and no latency of its own. Until `stop`, or until the device is gone.
+#[cfg(target_os = "android")]
+fn run_usb(
+    settings: AudioSettings,
+    original: Original,
+    control: Arc<Control>,
+    stop: mpsc::Receiver<()>,
+    opened: mpsc::Sender<Result<Opened, String>>,
+) {
+    let rate = settings.sample_rate.unwrap_or(48_000);
+    let (packets, transfers) = devices::usb_buffer(&settings.usb_buffer);
+    let player = Player::new(original, rate);
+    let duration = player.duration();
+    let tap: UsbTap = UsbTap::default();
+    // What is queued for the device: the transfers in flight (no device timestamps here).
+    let latency = (transfers * packets) as f64 / 8000.0;
+    let output = settings.output as usize;
+    let work = duplex_work(player, control.clone(), tap.clone(), output, rate, latency);
+    let device = match crate::usb_audio::start_host(rate, packets, transfers, work) {
+        Ok(info) => info,
+        Err(error) => {
+            let _ = opened.send(Err(error));
+            return;
+        }
+    };
+    let _ = opened.send(Ok(Opened {
+        id: 0,
+        duration,
+        sample_rate: rate,
+        buffer_size: Some(packets * rate / 8000),
+        device: format!("USB · {device}"),
+        output_device: None,
+        usb_tap: Some(tap),
+        tap_input: None,
+    }));
+    loop {
+        match stop.recv_timeout(Duration::from_millis(500)) {
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if !crate::usb_audio::running() {
+                    if let Ok(mut failed) = control.failed.lock() {
+                        failed.get_or_insert_with(|| {
+                            crate::tr!(
+                                "The USB audio interface was lost.",
+                                "Das USB-Audio-Interface ist weg."
+                            )
+                            .into()
+                        });
+                    }
+                    break;
+                }
+            }
+            _ => break,
+        }
+    }
+    crate::usb_audio::usb_audio_stop();
+}
+
+/// The work of a callback that captures and plays at once ("USB direct" on Android, the
+/// RemoteIO unit on the iPhone): the input first goes to the monitor ring and the recorder (so
+/// it is heard in this very block), then the player renders into the output pair `output`.
+/// `latency` is how long after the callback its first frame is heard.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn duplex_work(
+    mut player: Player,
+    control: Arc<Control>,
+    tap: UsbTap,
+    output: usize,
+    rate: u32,
+    latency: f64,
+) -> Box<dyn FnMut(&[f32], usize, &mut [f32], usize) + Send> {
+    let mut stereo = vec![0f32; 2 * 8192];
+    Box::new(
+        move |input: &[f32], in_channels: usize, out: &mut [f32], out_channels: usize| {
+            let started = std::time::Instant::now();
+            if let Ok(mut queue) = control.commands.try_lock() {
+                for command in queue.drain(..) {
+                    player.apply(command);
+                }
+            }
+            let frames = out.len() / out_channels.max(1);
+            recorder::feed_tap(&tap, input, in_channels);
+            let frames = frames.min(stereo.len() / 2);
+            player.render(&mut stereo[..2 * frames]);
+            hand_trash(&mut player, &control);
+            for (i, frame) in out.chunks_mut(out_channels).take(frames).enumerate() {
+                for (c, sample) in frame.iter_mut().enumerate() {
+                    let value = if c == output {
+                        stereo[2 * i]
+                    } else if c == output + 1 {
+                        stereo[2 * i + 1]
+                    } else {
+                        0.0
+                    };
+                    *sample = value.clamp(-1.0, 1.0);
+                }
+            }
+            let latency = latency + frames as f64 / rate as f64;
+            control
+                .device_latency
+                .store(latency.to_bits(), Ordering::Relaxed);
+            control
+                .position
+                .store(player.position().to_bits(), Ordering::Relaxed);
+            control.playing.store(player.playing(), Ordering::Relaxed);
+            control
+                .count_in
+                .store(player.count_in_left(), Ordering::Relaxed);
+            control
+                .take_audible
+                .store(player.take_audible(), Ordering::Relaxed);
+            control.timeline.push(Anchor {
+                t: recorder::clock() + latency,
+                pos: player.position(),
+                rate: player.rate(),
+                playing: player.playing(),
+                loop_range: player.loop_range(),
+                semitones: player.semitones(),
+            });
+            if player.stems_failed().is_some() {
+                control.stems_failed.store(true, Ordering::Relaxed);
+            }
+            control.measure(started, frames, rate as f64);
+        },
+    )
+}
+
+/// The most output latency a device may report; more is a broken time stamp (seconds).
+const MAX_LATENCY: f64 = 0.5;
 
 fn build<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
@@ -232,6 +804,7 @@ fn build<T: SizedSample + FromSample<f32>>(
         .build_output_stream::<T, _, _>(
             *config,
             move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+                let started = std::time::Instant::now();
                 if let Ok(mut queue) = control.commands.try_lock() {
                     for command in queue.drain(..) {
                         player.apply(command);
@@ -242,6 +815,7 @@ fn build<T: SizedSample + FromSample<f32>>(
                     stereo.resize(2 * frames, 0.0);
                 }
                 player.render(&mut stereo[..2 * frames]);
+                hand_trash(&mut player, &control);
                 for (i, frame) in data.chunks_mut(channels).enumerate() {
                     for (c, sample) in frame.iter_mut().enumerate() {
                         let value = if c == output {
@@ -255,11 +829,18 @@ fn build<T: SizedSample + FromSample<f32>>(
                     }
                 }
                 let timestamp = info.timestamp();
-                let latency = timestamp
+                // cpal's ASIO host computes these instants with a wrapping addition (see
+                // Cargo.toml); a difference that makes no sense would hold the reported song
+                // position in place, so then only the block itself counts.
+                let measured = timestamp
                     .playback
                     .duration_since(timestamp.callback)
-                    .as_secs_f64()
-                    + frames as f64 / rate;
+                    .as_secs_f64();
+                let latency = if measured.is_finite() && (0.0..MAX_LATENCY).contains(&measured) {
+                    measured
+                } else {
+                    0.0
+                } + frames as f64 / rate;
                 control
                     .device_latency
                     .store(latency.to_bits(), Ordering::Relaxed);
@@ -285,8 +866,12 @@ fn build<T: SizedSample + FromSample<f32>>(
                 if player.stems_failed().is_some() {
                     control.stems_failed.store(true, Ordering::Relaxed);
                 }
+                control.measure(started, frames, rate);
             },
             move |error| {
+                if super::stream_still_running(&error) {
+                    return;
+                }
                 if let Ok(mut failed) = errors.failed.lock() {
                     failed.get_or_insert_with(|| stream_error(error));
                 }
@@ -304,6 +889,16 @@ pub async fn native_engine_open(app: tauri::AppHandle, path: String) -> Result<O
     }
     let settings = devices::load(&app);
     let stream_settings = settings.clone();
+    if settings.mode == devices::Mode::Usb {
+        // One driver for one device: the previous engine lets go of it first.
+        let old = app
+            .state::<NativeEngineState>()
+            .0
+            .lock()
+            .ok()
+            .and_then(|mut engine| engine.take());
+        drop(old);
+    }
     let decoded = tauri::async_runtime::spawn_blocking(move || {
         super::decode::decode_file(&PathBuf::from(path))
     })
@@ -323,6 +918,11 @@ pub async fn native_engine_open(app: tauri::AppHandle, path: String) -> Result<O
         count_in: AtomicU32::new(0),
         take_audible: AtomicBool::new(false),
         timeline: Arc::new(Timeline::default()),
+        frames: AtomicU32::new(0),
+        busy_us: AtomicU64::new(0),
+        audio_us: AtomicU64::new(0),
+        peak: AtomicU64::new(0),
+        trash: Mutex::new(Vec::with_capacity(16)),
     });
     let (stop_tx, stop_rx) = mpsc::channel();
     let (opened_tx, opened_rx) = mpsc::channel();
@@ -362,6 +962,13 @@ pub async fn native_engine_open(app: tauri::AppHandle, path: String) -> Result<O
         monitoring: Vec::new(),
         take_inputs: Vec::new(),
         jam_region: None,
+        usb_tap: info.usb_tap.take(),
+        tap_input: info.tap_input.take(),
+        tuner: None,
+        tuner_running: None,
+        fed: Vec::new(),
+        monitor_specs: Vec::new(),
+        take_specs: Vec::new(),
     });
     // A running jam goes on with the new song.
     crate::jam::engine_opened(&app);
@@ -392,6 +999,7 @@ pub async fn native_engine_open(app: tauri::AppHandle, path: String) -> Result<O
                 reported_stems = true;
                 let _ = events.emit("native-audio-stems-error", serde_json::json!({}));
             }
+            control.empty_trash();
             drop(control);
             thread::sleep(Duration::from_millis(33));
         }
@@ -526,27 +1134,50 @@ pub async fn native_record_start(
     project: String,
 ) -> Result<recorder::Recording, String> {
     let root = super::takes::project_root(&project)?;
-    let (settings, rate, timeline, output_device, monitoring) = {
+    let (settings, rate, timeline, output_device, monitoring, duplex) = {
         let state = app.state::<NativeEngineState>();
         let mut engine = state.0.lock().map_err(|e| e.to_string())?;
         let engine = engine.as_mut().ok_or("no engine")?;
+        if engine.usb_tap.is_some() && engine.tap_input.is_none() {
+            return Err(crate::tr!(
+                "Takes cannot be recorded with USB direct yet.",
+                "Mit USB direkt lassen sich noch keine Takes aufnehmen."
+            )
+            .into());
+        }
         engine.recorder.take();
         // Only one input stream at a time (with ASIO one driver): the recording's own stream
         // takes over monitoring.
         engine.monitor_input.take();
-        engine.control.send(Command::Monitor(None));
+        engine.feed_monitor(None, &[]);
         (
             input_settings(&app, engine),
             engine.sample_rate,
             engine.control.timeline.clone(),
             engine.output_device.clone(),
-            engine.monitoring.clone(),
+            engine.monitored(),
+            engine.usb_tap.clone().zip(engine.tap_input.clone()),
         )
     };
     let (tap, feed) = monitor_tap(&monitoring, rate).unzip();
     let events = app.clone();
-    let started = tauri::async_runtime::spawn_blocking(move || {
-        recorder::start(
+    let started = tauri::async_runtime::spawn_blocking(move || match duplex {
+        // The iPhone: from the callback that also plays.
+        Some((slot, info)) => recorder::start_tapped(
+            events,
+            settings,
+            recorder::TapInput {
+                slot,
+                channels: info.channels,
+                latency: info.latency,
+                device: info.device,
+            },
+            rate,
+            root,
+            timeline,
+            tap,
+        ),
+        None => recorder::start(
             events,
             settings,
             output_device,
@@ -554,7 +1185,7 @@ pub async fn native_record_start(
             Some(root),
             timeline,
             tap,
-        )
+        ),
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -570,10 +1201,10 @@ pub async fn native_record_start(
     let engine = engine.as_mut().ok_or("no engine")?;
     engine.recorder = Some(recorder);
     if let Some(feed) = feed {
-        engine.control.send(Command::Monitor(Some(feed)));
-        let chains = engine.chains_for(&monitoring).unwrap_or_default();
-        engine.control.send(Command::MonitorFx(chains));
+        engine.feed_monitor(Some(feed), &monitoring);
+        let _ = engine.send_monitor_fx();
     }
+    engine.send_tuner(&app);
     Ok(recording)
 }
 
@@ -597,11 +1228,26 @@ fn monitor_tap(inputs: &[u16], rate: u32) -> Option<(MonitorTap, MonitorFeed)> {
             inputs: inputs.to_vec(),
             producer,
         },
-        MonitorFeed {
-            consumer,
-            channels: inputs.len(),
-        },
+        MonitorFeed::new(consumer, inputs.len()),
     ))
+}
+
+/// "USB direct": hands the driver's callback a ring for the monitored inputs and the player
+/// its other end, with the inputs' chains.
+fn monitor_usb(app: &tauri::AppHandle, engine: &mut Engine, slot: &UsbTap) -> Result<(), String> {
+    let inputs = engine.monitored();
+    let tap_and_feed = monitor_tap(&inputs, engine.sample_rate);
+    let (tap, feed) = tap_and_feed.unzip();
+    if let Ok(mut slot) = slot.lock() {
+        slot.monitor = tap;
+    }
+    let Some(feed) = feed else {
+        engine.send_tuner(app);
+        return Ok(());
+    };
+    engine.feed_monitor(Some(feed), &inputs);
+    engine.send_tuner(app);
+    engine.send_monitor_fx()
 }
 
 /// Opens the input for monitoring alone, as the engine's `monitoring` says (nothing while a
@@ -617,8 +1263,13 @@ async fn restart_monitor(app: &tauri::AppHandle) -> Result<(), String> {
             return Ok(());
         }
         engine.monitor_input.take();
-        engine.control.send(Command::Monitor(None));
-        if engine.monitoring.is_empty() {
+        engine.feed_monitor(None, &[]);
+        if let Some(slot) = engine.usb_tap.clone() {
+            return monitor_usb(app, engine, &slot);
+        }
+        let inputs = engine.monitored();
+        if inputs.is_empty() {
+            engine.send_tuner(app);
             return Ok(());
         }
         (
@@ -626,7 +1277,7 @@ async fn restart_monitor(app: &tauri::AppHandle) -> Result<(), String> {
             engine.sample_rate,
             engine.control.timeline.clone(),
             engine.output_device.clone(),
-            engine.monitoring.clone(),
+            inputs,
         )
     };
     let Some((tap, feed)) = monitor_tap(&inputs, rate) else {
@@ -652,23 +1303,14 @@ async fn restart_monitor(app: &tauri::AppHandle) -> Result<(), String> {
         return Ok(());
     };
     // Changed meanwhile: a recording started, or other inputs were chosen (and opened).
-    if engine.recorder.is_some() || engine.monitoring != inputs || engine.monitor_input.is_some() {
+    if engine.recorder.is_some() || engine.monitored() != inputs || engine.monitor_input.is_some() {
         return Ok(());
     }
-    let chains = engine.chains_for(&inputs);
     engine.monitor_input = Some(input);
-    engine.control.send(Command::Monitor(Some(feed)));
-    match chains {
-        Ok(chains) => {
-            engine.control.send(Command::MonitorFx(chains));
-            Ok(())
-        }
-        // Heard dry; the message says why (e.g. an amp model at another rate).
-        Err(error) => {
-            engine.control.send(Command::MonitorFx(Vec::new()));
-            Err(error)
-        }
-    }
+    engine.feed_monitor(Some(feed), &inputs);
+    engine.send_tuner(app);
+    // On an error heard dry; the message says why (e.g. an amp model at another rate).
+    engine.send_monitor_fx()
 }
 
 /// Hears `inputs` (device channels, 0 = input 1) live through their chains; empty: stops.
@@ -691,6 +1333,44 @@ pub async fn native_monitor(app: tauri::AppHandle, inputs: Vec<u16>) -> Result<(
         engine.monitoring = chosen;
     }
     restart_monitor(&app).await
+}
+
+/// Opens the tuner on `input` (device channel, 0 = input 1), muting the output or not; none:
+/// closes it. The input is heard only if it is monitored anyway.
+#[tauri::command]
+pub async fn native_tuner(
+    app: tauri::AppHandle,
+    input: Option<u16>,
+    mute: bool,
+) -> Result<(), String> {
+    let restart = {
+        let state = app.state::<NativeEngineState>();
+        let mut engine = state.0.lock().map_err(|e| e.to_string())?;
+        let engine = engine.as_mut().ok_or("no engine")?;
+        let setting = input
+            .filter(|input| *input < 64)
+            .map(|input| TunerSetting { input, mute });
+        if let Some(setting) = setting {
+            if engine.recorder.is_some() && !engine.fed.contains(&setting.input) {
+                return Err(crate::tr!(
+                    "While recording, the tuner hears only monitored inputs.",
+                    "Während einer Aufnahme hört der Tuner nur mitgehörte Eingänge."
+                )
+                .into());
+            }
+        }
+        let before = engine.monitored();
+        engine.tuner = setting;
+        let restart = engine.recorder.is_none() && engine.monitored() != before;
+        if !restart {
+            engine.send_tuner(&app);
+        }
+        restart
+    };
+    if restart {
+        restart_monitor(&app).await?;
+    }
+    Ok(())
 }
 
 /// Stops recording; the last take is saved before the answer.
@@ -744,38 +1424,78 @@ pub async fn native_engine_take(
     let mut engine = state.0.lock().map_err(|e| e.to_string())?;
     let engine = engine.as_mut().ok_or("no engine")?;
     engine.take_inputs = inputs;
-    let chains = engine.take_chains();
     engine.control.send(Command::Take(sound));
-    match chains {
-        Ok(chains) => {
-            engine.control.send(Command::TakeFx(chains));
-            Ok(())
-        }
-        Err(error) => {
-            engine.control.send(Command::TakeFx(Vec::new()));
-            Err(error)
-        }
-    }
+    engine.send_take_fx()
 }
+
+/// Counts the calls of [`native_engine_fx`]: an older call that finishes late changes nothing.
+static FX_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Sets the effect chains by input. A take's tracks run through the chain of their input; the
 /// chains also hold for the songs opened later. Works without an open engine too.
+///
+/// Only inputs whose chain changed get a new one, built in the background (or taken ready, see
+/// [`native_fx_prepare`]) while the old one goes on sounding; then the player fades over. So a
+/// preset change neither drops out nor clicks, and the other input keeps its tails.
 #[tauri::command]
-pub fn native_engine_fx(
-    state: tauri::State<'_, NativeEngineState>,
+pub async fn native_engine_fx(
+    app: tauri::AppHandle,
     chains: Vec<InputChain>,
 ) -> Result<(), String> {
-    *FX.lock().map_err(|e| e.to_string())? = chains;
-    let engine = state.0.lock().map_err(|e| e.to_string())?;
-    if let Some(engine) = engine.as_ref() {
-        let built = engine.take_chains()?;
-        engine.control.send(Command::TakeFx(built));
-        if !engine.monitoring.is_empty() {
-            let built = engine.chains_for(&engine.monitoring)?;
-            engine.control.send(Command::MonitorFx(built));
+    let generation = {
+        let mut fx = FX.lock().map_err(|e| e.to_string())?;
+        *fx = chains;
+        FX_GENERATION.fetch_add(1, Ordering::SeqCst) + 1
+    };
+    let switching = {
+        let state = app.state::<NativeEngineState>();
+        let engine = state.0.lock().map_err(|e| e.to_string())?;
+        match engine.as_ref() {
+            Some(engine) => engine.switching()?,
+            None => return Ok(()),
         }
-    }
+    };
+    let built = tauri::async_runtime::spawn_blocking(move || switching.build())
+        .await
+        .map_err(|e| e.to_string())??;
+    let rate = {
+        let state = app.state::<NativeEngineState>();
+        let mut engine = state.0.lock().map_err(|e| e.to_string())?;
+        let Some(engine) = engine.as_mut() else {
+            return Ok(());
+        };
+        // A newer call or another engine: what was built here is freed unused.
+        if FX_GENERATION.load(Ordering::SeqCst) != generation || engine.id != built.engine {
+            return Ok(());
+        }
+        engine.switch(built)?;
+        engine.sample_rate
+    };
+    // A ready chain may have been used up: have the next one ready.
+    refill_soon(rate);
     Ok(())
+}
+
+/// Keeps chains for `chains` ready (at most [`prepared::MAX`]; the presets of the song's loops),
+/// so that switching to one of them loads nothing. Built in the background at the open engine's
+/// rate; without an engine they are built when the chains are set next.
+#[tauri::command]
+pub async fn native_fx_prepare(
+    app: tauri::AppHandle,
+    chains: Vec<ChainSpec>,
+) -> Result<(), String> {
+    prepared::want(chains);
+    let rate = {
+        let state = app.state::<NativeEngineState>();
+        let engine = state.0.lock().map_err(|e| e.to_string())?;
+        match engine.as_ref() {
+            Some(engine) => engine.sample_rate,
+            None => return Ok(()),
+        }
+    };
+    tauri::async_runtime::spawn_blocking(move || prepared::refill(rate))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// The open engine's device and mode, if any.
@@ -787,6 +1507,7 @@ pub fn open_device(app: &tauri::AppHandle) -> Option<(devices::Mode, cpal::Devic
 }
 
 /// The open engine's sample rate, if any.
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub fn sample_rate(app: &tauri::AppHandle) -> Option<u32> {
     let state = app.state::<NativeEngineState>();
     let engine = state.0.lock().ok()?;
@@ -794,6 +1515,7 @@ pub fn sample_rate(app: &tauri::AppHandle) -> Option<u32> {
 }
 
 /// Gives the open engine a jam session's rings (none: ends the jam there).
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub fn attach_jam(
     app: &tauri::AppHandle,
     link: Option<(JamLink, Arc<crate::jam_ring::Region>)>,
@@ -812,6 +1534,7 @@ pub fn attach_jam(
 }
 
 /// Sends a jam setting to the open engine (none open: nothing to do).
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub fn jam_command(app: &tauri::AppHandle, command: Command) {
     let state = app.state::<NativeEngineState>();
     let Ok(engine) = state.0.lock() else {
@@ -820,4 +1543,48 @@ pub fn jam_command(app: &tauri::AppHandle, command: Command) {
     if let Some(engine) = engine.as_ref() {
         engine.control.send(command);
     }
+}
+
+/// What the open engine really runs at, and its load since the last call: frames per
+/// callback, rate, the mean and the busiest callback in percent of the audio's time, whether
+/// input and output share one callback, and (iPhone) callbacks without input and whether NAM
+/// uses Accelerate. Null without an engine.
+#[tauri::command]
+pub fn native_engine_status(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let state = app.state::<NativeEngineState>();
+    let engine = state.0.lock().map_err(|e| e.to_string())?;
+    let Some(engine) = engine.as_ref() else {
+        return Ok(serde_json::Value::Null);
+    };
+    let control = &engine.control;
+    let busy = control.busy_us.swap(0, Ordering::Relaxed) as f64;
+    let audio = control.audio_us.swap(0, Ordering::Relaxed) as f64;
+    let peak = control.peak.swap(0, Ordering::Relaxed) as f64 / 10.0;
+    #[cfg(target_os = "ios")]
+    let (dropouts, accelerate) = (
+        Some(super::ios_duplex::DROPOUTS.load(Ordering::Relaxed)),
+        Some(nam_rs::blas::enabled()),
+    );
+    #[cfg(not(target_os = "ios"))]
+    let (dropouts, accelerate): (Option<u64>, Option<bool>) = (None, None);
+    Ok(serde_json::json!({
+        "sampleRate": engine.sample_rate,
+        "frames": control.frames.load(Ordering::Relaxed),
+        "loadMean": if audio > 0.0 { busy / audio * 100.0 } else { 0.0 },
+        "loadPeak": peak,
+        "duplex": engine.usb_tap.is_some(),
+        "dropouts": dropouts,
+        "accelerate": accelerate,
+    }))
+}
+
+/// iPhone: NAM's convolutions through Apple's Accelerate (true) or the app's own kernel, at
+/// once and for every chain; elsewhere nothing to switch.
+#[tauri::command]
+pub fn native_nam_accelerate(on: bool) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    nam_rs::blas::set_enabled(on);
+    #[cfg(not(target_os = "ios"))]
+    let _ = on;
+    Ok(())
 }

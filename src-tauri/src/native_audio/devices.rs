@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, str::FromStr};
 use tauri::Manager;
 
-/// Where the sound goes: the browser engine (default), the system's audio API, or ASIO.
+/// Where the sound goes: the browser engine (default), the system's audio API, ASIO, or (on
+/// Android) the app's own USB audio driver (`crate::usb_audio`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -13,6 +14,7 @@ pub enum Mode {
     Browser,
     Native,
     Asio,
+    Usb,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -35,6 +37,19 @@ pub struct AudioSettings {
     pub input_names: Vec<String>,
     /// Takes are laid this much earlier than the device's latencies say.
     pub record_offset_ms: f64,
+    /// USB direct: the buffer preset ("small", "fine", "medium", "large").
+    pub usb_buffer: String,
+}
+
+/// USB direct: isochronous packets per transfer (8 = 1 ms at high speed) and transfers in
+/// flight for a buffer preset.
+pub fn usb_buffer(preset: &str) -> (u32, u32) {
+    match preset {
+        "small" => (4, 2),
+        "fine" => (4, 6),
+        "large" => (16, 4),
+        _ => (8, 3),
+    }
 }
 
 impl Default for AudioSettings {
@@ -49,6 +64,7 @@ impl Default for AudioSettings {
             inputs: vec![0],
             input_names: Vec::new(),
             record_offset_ms: 0.0,
+            usb_buffer: "medium".into(),
         }
     }
 }
@@ -115,7 +131,13 @@ pub fn host_for(mode: Mode) -> Result<cpal::Host, String> {
             "Diese LoopStudio-Version kann kein ASIO."
         )
         .into()),
-        _ => Ok(cpal::default_host()),
+        _ => {
+            // iOS starts apps in a play-only session: switch to record-and-play first, or the
+            // device shows no inputs and the interface is not routed.
+            #[cfg(target_os = "ios")]
+            super::ios_session::prepare()?;
+            Ok(cpal::default_host())
+        }
     }
 }
 
@@ -241,6 +263,9 @@ fn describe(device: &cpal::Device, default_id: Option<&str>) -> Option<DeviceInf
             cpal::SupportedBufferSize::Range { min, max } => Some((*min, *max)),
             cpal::SupportedBufferSize::Unknown => None,
         });
+    // The iPhone's own unit (`ios_duplex`) goes below cpal's 256 frames: iOS gives 64 and 128.
+    #[cfg(target_os = "ios")]
+    let buffer = buffer.map(|(_, max)| (64, max));
     Some(DeviceInfo {
         is_default: default_id == Some(id.as_str()),
         id,

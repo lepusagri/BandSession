@@ -142,13 +142,20 @@ export function KaraokeView({
       aria-label={t('Karaoke full screen')}
       onClick={showControls}
     >
-      <header className="karaoke-head">
-        <span className="karaoke-title">{title}</span>
-        {chords}
-        <span>
-          {bpm ? `${Math.round(bpm)} bpm · ` : ''}
-          {clockTime(time)} / {clockTime(length)}
-        </span>
+      <header className="karaoke-head with-title">
+        <div className="fullscreen-titlebar">
+          <h1 className="fullscreen-title">{title}</h1>
+          <button className="karaoke-button fullscreen-close" aria-label={t('Close')} onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="karaoke-meta">
+          {chords}
+          <span>
+            {bpm ? `${Math.round(bpm)} bpm · ` : ''}
+            {clockTime(time)} / {clockTime(length)}
+          </span>
+        </div>
       </header>
       <div className="karaoke-timeline" aria-hidden="true">
         {loop && loop.b > loop.a && (
@@ -243,7 +250,7 @@ export function KaraokeView({
             P{mine}
           </button>
         )}
-        <button className="karaoke-button" aria-label={t('Close')} onClick={onClose}>
+        <button className="karaoke-button bar-close" aria-label={t('Close')} onClick={onClose}>
           <X size={20} />
         </button>
       </div>

@@ -19,8 +19,9 @@ React/TypeScript-Oberfläche (`src/`). Läuft auf Windows, Linux und als Android
 
 ## Branches und Arbeitsordner
 
-- `main`: Desktop-Linie. `feature/android`: Android-Linie; `main` wird regelmäßig dorthin
-  gemergt. Design-Änderungen landen in beiden Linien.
+- `main` ist die einzige Linie für alle Plattformen (Windows, Linux, Android, iOS); Code nur für
+  eine Plattform steht hinter `cfg(target_os = …)` bzw. `platform.ts`. `feature/android` ist seit
+  8.12. darin aufgegangen und wird nicht mehr weitergeführt.
 - Jede neue Funktion bekommt einen eigenen Branch in einem eigenen Arbeitsordner:
   `git worktree add .wt/<name> -b feature/<name> main`.
 - Claude arbeitet über eine Linux-Umgebung auf dem Windows-Ordner. Dort erscheinen wegen der
@@ -91,7 +92,7 @@ während kein Dev-Server läuft.
 
 ## Android bauen und installieren
 
-Kurzform: `.\build-android-apk.ps1` (Stand `origin/feature/android`, eigener Arbeitsordner
+Kurzform: `.\build-android-apk.ps1` (Stand `origin/main`, eigener Arbeitsordner
 `.wt\android-build`, APK nach `installers\android\`; `-Ref <branch>` für ungepushte Stände,
 `-Install` installiert per adb). Windows-Setups: `.\build-windows-installer.ps1`
 (`-Variant Light|Offline`, `-SkipNpm`, `-SkipNative`). Die Einzelschritte:
@@ -99,7 +100,7 @@ Kurzform: `.\build-android-apk.ps1` (Stand `origin/feature/android`, eigener Arb
 ```powershell
 $java = (Get-ChildItem C:\Repositories\LoopStudio\.installer\android\java -Directory | Select-Object -First 1).FullName
 .\scripts\build-android-preview.ps1 -Targets aarch64 -SdkPath C:\Repositories\LoopStudio\.installer\android\sdk -JavaPath $java
-C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\LoopStudio-0.8.1-Android-aarch64-Preview.apk
+C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\LoopStudio-0.9.0-Android-aarch64-Preview.apk
 ```
 
 - In einem neuen Arbeitsordner vorher `.installer\android\user\debug.keystore` aus dem
@@ -110,6 +111,15 @@ C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install
   wird sie bisher von Hand:
   `adb shell pm grant local.loopstudio.preview android.permission.ACCESS_LOCAL_NETWORK`.
 - `-Targets aarch64` reicht für echte Tablets; `x86_64` nur für den Emulator.
+
+## iPhone bauen
+
+Unsignierte IPA über GitHub Actions: `gh workflow run ios-device.yml --ref <branch>` (läuft auf
+`macos-15-intel`), Artefakt `LoopStudio-ios-device-ipa`; installiert wird unter Windows mit
+Sideloadly und kostenloser Apple-ID. Auf dem iPhone ist im Native-Modus die Audio-Engine der
+Taktgeber (`driven` in `useMediaPlayer.ts`), das Video-Element bleibt pausiert. iPhone und iPad
+laufen auch im Browser auf WebKit (`iosDevice`); Handy-Oberfläche in `PhoneUi.tsx` und
+`styles/25-phone.css` (kürzere Seite ≤ 520 px).
 
 ## Regeln im Code
 
@@ -123,6 +133,20 @@ C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install
   und `assets/` (Stems). Pfade im Projekt immer relativ; zum Anlegen `projects::destination`
   verwenden.
 - Songtexte als LRC mit `[mm:ss.xx]` pro Zeile und `<mm:ss.xx>` pro Wort (`src/lyrics.ts`).
+
+## Export und Import (.lspack)
+
+- `src-tauri/src/project_exchange.rs`, `src/projectExchange.ts`, `src/ExchangePanels.tsx`: Ein
+  Projekt oder eine Setlist mit allen Projekten als eine `.lspack`-Datei (ZIP, ungepackt
+  gespeichert, Crate `zip` ohne Features). Darin `pack.json` (Projektliste mit SHA-256 je Datei,
+  Setlist als Indizes) und `projects/<n>/<relativer Pfad>`.
+- Welche Dateien mitgehen, bestimmt `projects::export_parts`: Projektdatei, Aufnahme, referenzierte
+  `materials/`, deren Stems und der Rest von `assets/`; Takes nur auf Wunsch, eigene Dateien des
+  Nutzers und versteckte Dateien nie.
+- Import: neue Projekte entstehen in einem versteckten `.import-*`-Ordner und werden erst am Ende
+  umbenannt. „Gleicher Stand“ = gleicher Name, gleiche Aufnahme, gleiche Session (ohne `key` und
+  `speed`) und alle Dateien gleich. Eine Setlist gleichen Namens wird aktualisiert.
+- Auf Android noch ausgeblendet: dort gibt es bisher keine Dateiauswahl (content-URIs).
 
 ## Band-Session
 

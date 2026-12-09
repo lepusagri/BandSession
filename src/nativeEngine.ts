@@ -1,8 +1,12 @@
+import { debugLog } from './debugLog';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { EngineLoop, PlaybackEngine } from './audioEngine';
 import type { StemSource } from './stemStream';
-import type { InputChain } from './sound';
+import type { ChainSpec, InputChain } from './sound';
+import { ensureMicrophone } from './microphone';
+import { loadAudioSettings } from './nativeAudio';
+import { attachUsbAudio, usbAudioAvailable } from './usbAudio';
 import { t } from './i18n';
 
 type Opened = { id: number; duration: number; sampleRate: number; bufferSize: number | null; device: string };
@@ -23,6 +27,8 @@ export type Recording = { inputs: { input: number; name: string }[]; sampleRate:
  */
 export class NativeEngine implements PlaybackEngine {
   private position = 0;
+  /** When the last time report was logged (debug log). */
+  private logged = 0;
   private at = performance.now();
   private running = false;
   private rate = 1;
@@ -35,6 +41,9 @@ export class NativeEngine implements PlaybackEngine {
   private take = '';
   private takeGains = '';
   private fx = '';
+  private prepared = '';
+  /** The device's output latency last reported with a plausible value (s). */
+  private latency = 0;
   private monitor = '';
   private onMonitorError: ((message: string) => void) | null = null;
   /** Clicks left in a running count-in (0: none). */
@@ -49,13 +58,21 @@ export class NativeEngine implements PlaybackEngine {
   get duration(): number {
     return this.opened.duration;
   }
+  /** Whether the engine reports itself playing (also after a count-in it started by itself). */
+  get isRunning(): boolean {
+    return this.running;
+  }
   /** The device and its settings, as opened. */
   get info(): Opened {
     return this.opened;
   }
 
   static async create(path: string, signal: AbortSignal): Promise<NativeEngine> {
+    // USB direct: the engine plays through the app's own driver on the interface opened here.
+    if (usbAudioAvailable() && (await loadAudioSettings()).mode === 'usb') await attachUsbAudio();
+    debugLog('native open', { path: path.slice(-60) });
     const opened = await invoke<Opened>('native_engine_open', { path });
+    debugLog('native opened', { ...opened });
     const engine = new NativeEngine(opened);
     if (signal.aborted) {
       engine.dispose();
@@ -63,8 +80,17 @@ export class NativeEngine implements PlaybackEngine {
     }
     engine.unlisten.push(
       await listen<TimeEvent>('native-audio-time', (event) => {
-        // The device's own latency: what is reported as written is heard this much later.
-        engine.position = Math.max(0, event.payload.time - event.payload.latency * engine.rate);
+        const now = performance.now();
+        if (now - engine.logged > 1000) {
+          engine.logged = now;
+          debugLog('native time', { ...event.payload });
+        }
+        // The device's own latency: what is reported as written is heard this much later. A
+        // value that makes no sense (a broken device time stamp) keeps the last good one, or the
+        // position would stand still while the song plays.
+        const latency = event.payload.latency;
+        if (Number.isFinite(latency) && latency >= 0 && latency < 0.5) engine.latency = latency;
+        engine.position = Math.max(0, event.payload.time - engine.latency * engine.rate);
         engine.at = performance.now();
         engine.running = event.payload.playing;
         const left = event.payload.countIn ?? 0;
@@ -73,6 +99,7 @@ export class NativeEngine implements PlaybackEngine {
         engine.takeAudible = !!event.payload.takeAudible;
       }),
       await listen<{ message: string }>('native-audio-error', (event) => {
+        debugLog('native error', { message: event.payload.message });
         engine.onFailure?.(event.payload.message);
       }),
       await listen<{ message: string }>('native-monitor-error', (event) => {
@@ -92,7 +119,9 @@ export class NativeEngine implements PlaybackEngine {
 
   private send(command: Record<string, unknown>) {
     if (this.closed) return;
+    debugLog('native command', command);
     void invoke('native_engine_command', { command }).catch((error: unknown) => {
+      debugLog('native command failed', { error: String(error) });
       if (!this.closed) this.onFailure?.(String(error));
     });
   }
@@ -178,10 +207,26 @@ export class NativeEngine implements PlaybackEngine {
       throw error;
     }
   }
+  /**
+   * Keeps chains ready that may be switched to soon (the presets of the song's loops, the
+   * current ones first), so that switching to one loads nothing.
+   */
+  async prepareFx(chains: ChainSpec[]): Promise<void> {
+    const key = JSON.stringify(chains);
+    if (key === this.prepared || this.closed) return;
+    this.prepared = key;
+    try {
+      await invoke('native_fx_prepare', { chains });
+    } catch (error) {
+      this.prepared = '';
+      throw error;
+    }
+  }
   /** Hears these inputs (0 = input 1) live through their chains; empty: monitoring off. */
   async setMonitor(inputs: number[]): Promise<void> {
     const key = inputs.join(',');
     if (key === this.monitor || this.closed) return;
+    if (inputs.length) await ensureMicrophone();
     this.monitor = key;
     try {
       await invoke('native_monitor', { inputs });
@@ -195,6 +240,7 @@ export class NativeEngine implements PlaybackEngine {
     this.send({ type: 'songMuted', muted });
   }
   async startRecording(project: string): Promise<Recording> {
+    await ensureMicrophone();
     return invoke<Recording>('native_record_start', { project });
   }
   async stopRecording(): Promise<void> {

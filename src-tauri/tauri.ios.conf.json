@@ -1,0 +1,14 @@
+{
+  "productName": "LoopStudio",
+  "identifier": "local.loopstudio.ios",
+  "version": "0.9.0",
+  "bundle": {
+    "active": false,
+    "iOS": {
+      "minimumSystemVersion": "16.0",
+      "frameworks": [
+        "Accelerate"
+      ]
+    }
+  }
+}

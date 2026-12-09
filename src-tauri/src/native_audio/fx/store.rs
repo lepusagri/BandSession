@@ -32,6 +32,13 @@ pub struct Preset {
     pub role: Role,
     #[serde(default)]
     pub chain: ChainSpec,
+    /// The place from 1 to 99 that MIDI program changes call up (guitar presets).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u8>,
+    /// The scenes as the interface keeps them: scenes 2 to 8 switch links and change values of
+    /// the chain. Kept as they come; the engine only sees the chain a scene makes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenes: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +78,37 @@ const INDEX: &str = "library.json";
 
 /// One writer at a time for presets and the library index.
 static LOCK: Mutex<()> = Mutex::new(());
+
+/// The library folder of this run, set when the app starts.
+static LIBRARY: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub fn set_library_dir(dir: PathBuf) {
+    let _ = LIBRARY.set(dir);
+}
+
+/// A library file named in a chain or preset, found again when the app's folder has moved:
+/// iOS changes the container path between installs (and may between launches), so a saved
+/// absolute path points nowhere while the file sits in today's library under the same name.
+pub fn locate(path: &Path) -> PathBuf {
+    if path.exists() {
+        return path.into();
+    }
+    // Library files are named `<id>.nam` / `<id>.wav` directly in `fx-library`; either
+    // separator, since a path may have been written on another system.
+    let text = path.to_string_lossy();
+    let mut parts = text.rsplit(['/', '\\']);
+    let (Some(name), Some(folder)) = (parts.next(), parts.next()) else {
+        return path.into();
+    };
+    if folder == "fx-library" && !name.is_empty() && name != "." && name != ".." {
+        if let Some(moved) = LIBRARY.get().map(|dir| dir.join(name)) {
+            if moved.is_file() {
+                return moved;
+            }
+        }
+    }
+    path.into()
+}
 
 fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -115,6 +153,7 @@ pub fn save_preset(dir: &Path, mut preset: Preset) -> Result<Preset, String> {
         return Err(crate::tr!("Invalid preset", "Ungültiges Preset").into());
     }
     preset.name = name.to_string();
+    preset.number = preset.number.filter(|n| (1..=99).contains(n));
     let _guard = LOCK.lock().map_err(error)?;
     fs::create_dir_all(dir).map_err(error)?;
     if preset.id.is_empty() {
@@ -222,8 +261,13 @@ fn inspect(bytes: &[u8], kind: FileKind) -> Result<String, String> {
 }
 
 /// Copies `source` into the library in `dir` after checking it; the same file twice is kept
-/// once.
-pub fn import(dir: &Path, source: &Path, kind: FileKind) -> Result<LibraryItem, String> {
+/// once. `name` is shown in the list (none: the file's name).
+pub fn import(
+    dir: &Path,
+    source: &Path,
+    kind: FileKind,
+    name: Option<&str>,
+) -> Result<LibraryItem, String> {
     let size = fs::metadata(source).map_err(error)?.len();
     if size > MAX_BYTES {
         return Err(crate::tr!("The file is too large.", "Die Datei ist zu groß.").into());
@@ -231,9 +275,12 @@ pub fn import(dir: &Path, source: &Path, kind: FileKind) -> Result<LibraryItem, 
     let bytes = fs::read(source).map_err(error)?;
     let detail = inspect(&bytes, kind)?;
     let id = format!("{:x}", Sha256::digest(&bytes));
-    let name = source
-        .file_stem()
-        .map(|s| s.to_string_lossy().chars().take(120).collect::<String>())
+    let name = name
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_string)
+        .or_else(|| source.file_stem().map(|s| s.to_string_lossy().into_owned()))
+        .map(|n| n.chars().take(120).collect::<String>())
         .unwrap_or_else(|| id[..8].to_string());
     let _guard = LOCK.lock().map_err(error)?;
     fs::create_dir_all(dir).map_err(error)?;
@@ -288,6 +335,24 @@ mod tests {
     use super::super::chain::LinkSpec;
     use super::*;
 
+    #[test]
+    fn library_file_is_found_after_the_app_folder_moved() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = dir.path().join("fx-library");
+        fs::create_dir_all(&library).unwrap();
+        fs::write(library.join("abc-1.nam"), b"{}").unwrap();
+        set_library_dir(library.clone());
+        let old = Path::new("/var/mobile/Containers/Data/Application/OLD/fx-library/abc-1.nam");
+        assert_eq!(locate(old), library.join("abc-1.nam"));
+        let windows = Path::new(r"C:\Users\x\fx-library\abc-1.nam");
+        assert_eq!(locate(windows), library.join("abc-1.nam"));
+        // Only files directly in a library folder, and only when they exist.
+        let elsewhere = Path::new("/somewhere/else/abc-1.nam");
+        assert_eq!(locate(elsewhere), elsewhere);
+        let missing = Path::new("/old/fx-library/gone.nam");
+        assert_eq!(locate(missing), missing);
+    }
+
     fn testdata(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("src/native_audio/fx/testdata")
@@ -308,15 +373,29 @@ mod tests {
                 }],
                 level_db: -2.0,
             },
+            number: Some(7),
+            scenes: Some(
+                serde_json::json!([{ "name": "Clean" }, { "links": [{ "bypass": true }] }]),
+            ),
         };
         let saved = save_preset(dir.path(), preset.clone()).unwrap();
         assert!(valid_id(&saved.id));
         assert_eq!(saved.name, "Crunch · verse");
+        assert_eq!((saved.number, &saved.scenes), (Some(7), &preset.scenes));
+        let wrong = Preset {
+            number: Some(100),
+            ..preset.clone()
+        };
+        let wrong = save_preset(dir.path(), wrong).unwrap();
+        assert_eq!(wrong.number, None, "only places 1 to 99");
+        delete_preset(dir.path(), &wrong.id).unwrap();
         let vocals = save_preset(
             dir.path(),
             Preset {
                 role: Role::Vocals,
                 name: "Plate".into(),
+                number: None,
+                scenes: None,
                 ..preset.clone()
             },
         )
@@ -355,6 +434,7 @@ mod tests {
             &library,
             &testdata("slimmable_container.nam"),
             FileKind::Model,
+            None,
         )
         .unwrap();
         assert!(model.detail.starts_with("A2"), "{}", model.detail);
@@ -363,15 +443,16 @@ mod tests {
             &library,
             &testdata("slimmable_container.nam"),
             FileKind::Model,
+            None,
         )
         .unwrap();
         assert_eq!(again, model);
         // Not a model.
-        assert!(import(&library, &testdata("NOTICE.md"), FileKind::Model).is_err());
+        assert!(import(&library, &testdata("NOTICE.md"), FileKind::Model, None).is_err());
         let ir = dir.path().join("room.wav");
         fs::write(&ir, wav::tests::wav(&[1.0, 0.5, 0.25], 1, 48_000, true)).unwrap();
-        let ir = import(&library, &ir, FileKind::Ir).unwrap();
-        assert_eq!(ir.name, "room");
+        let ir = import(&library, &ir, FileKind::Ir, Some(" Room 4x12 ")).unwrap();
+        assert_eq!(ir.name, "Room 4x12");
         assert_eq!(list_library(&library).len(), 2);
         remove(&library, &model.id).unwrap();
         assert_eq!(list_library(&library), vec![ir]);

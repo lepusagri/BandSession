@@ -14,10 +14,13 @@ import {
 } from './tempo';
 import type { Range } from './timelineRange';
 import { scoreTrackForStem, stemForScoreTrack } from './analysisTrack';
-import { alignmentForPractice, mappedTime, validAlignment } from './scoreTransport';
-import { scoreTimeAt, type ScoreSync } from './scoreSync';
+import { alignmentForPractice, mappedTime, supersededAlignment, validAlignment } from './scoreTransport';
+import { mediaTimeAt, scoreTimeAt, type ScoreSync } from './scoreSync';
+import { SoloSectionsPanel } from './SoloSectionsPanel';
+import { sectionName, sectionTimes, type SoloSetup } from './soloSections';
 import { loopForScore, analysisForRange } from './loopResize';
 import { LoopTabTool } from './LoopTabTool';
+import { LoopChips, PhoneDock, PhoneHeader, PhoneMenu, TempoPresets, usePhoneLayout } from './PhoneUi';
 import { loopScoreFit, replaceScoreTrack, type TabDraft } from './loopTabs';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -29,6 +32,8 @@ import {
   ArrowRight,
   Check,
   Guitar,
+  ChevronDown,
+  ChevronUp,
   Maximize2,
   Minimize2,
   Headphones,
@@ -41,10 +46,17 @@ import {
   Server,
   MicVocal,
   ScrollText,
+  Pencil,
+  FolderOpen,
+  Music,
+  SlidersHorizontal,
+  Wrench,
+  Settings,
+  Users,
   Volume2,
   X,
 } from 'lucide-react';
-import { invoke, convertFileSrc, isTauri } from '@tauri-apps/api/core';
+import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -143,7 +155,8 @@ import {
 import { PlaybackTime, Timeline } from './Timeline';
 import { readWaveform } from './waveform';
 import './style.css';
-import { androidPreview, webClient } from './platform';
+import { fileAccept, iosDevice, mobileApp, webClient } from './platform';
+import { debugLog } from './debugLog';
 import { WebProjectHome } from './WebProjectHome';
 import { WebJoin } from './WebJoin';
 import { WebBandPanel } from './WebBandPanel';
@@ -167,17 +180,26 @@ import { SetlistBar } from './SetlistBar';
 import { followOpened, runningSetlist, stepSetlist, useSetlists } from './setlist';
 import { LyricsPanel } from './LyricsPanel';
 import type { AlignSource } from './lyricsAlign';
+import { autoSyncSource, installAutoSyncConsole, type AutoSyncContext } from './scoreAutoSync';
 import { MidiSettings } from './MidiSettings';
 import { BandBar } from './BandBar';
+import { MasterButton } from './MasterButton';
 import { anchorPosition, setProjectOpener, shareProject, shareSetlist, useBandSession } from './bandSession';
 import { useBandTransport } from './useBandTransport';
 import { TrackStemMap } from './TrackStemMap';
 import { SidePanel, loadSidePanelOpen, saveSidePanelOpen } from './SidePanel';
-import { isEditorSection, loadEditorSection, saveEditorSection, type EditorSection } from './editorSection';
+import {
+  isEditorSection,
+  loadEditorSection,
+  loadPlayerCompact,
+  saveEditorSection,
+  savePlayerCompact,
+  type EditorSection,
+} from './editorSection';
 import { StemMixer } from './StemMixer';
 import { SoundPanel } from './SoundPanel';
 import { LoopSoundTable } from './LoopSoundTable';
-import { normalizeLoopSound, useSound, withRole, type LoopSound, type Role } from './sound';
+import { normalizeLoopSound, useSound, withRole, withScene, type LoopSound, type Role } from './sound';
 import { useStemMix } from './useStemMix';
 import { loadMyTrack, preferredTrack } from './myTrack';
 import { useMidiInput } from './useMidiInput';
@@ -187,9 +209,12 @@ import {
   loadMidiPrefs,
   saveMidiPrefs,
   type MidiAction,
+  soundMessage,
   type MidiPrefs,
   type MidiTrigger,
 } from './midiControl';
+import { stageMedia } from './stageMedia';
+import { TunerPage, TuningForkIcon } from './TunerPage';
 
 const AUTOSAVE_DELAY_MS = 600;
 const ENGINE_SETTING = 'loopstudio.audioEngine';
@@ -222,6 +247,14 @@ function App() {
   // Re-render everything when the interface language changes.
   useLanguage();
   const [practiceChoice, setPracticeMode] = useState(false);
+  const { phone, landscape } = usePhoneLayout();
+  /** The phone's menu (⋯) or its full screen choice. */
+  const [phoneMenu, setPhoneMenu] = useState<'menu' | 'full' | null>(null);
+  /** The phone's practice-and-mix sheet, and the tab to open it on. */
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetRequest, setSheetRequest] = useState<{ tab: 'practice' | 'mix' | 'record'; at: number } | null>(
+    null,
+  );
   // In a browser only practising is possible; preparing happens on the master.
   const practiceMode = webClient || practiceChoice;
   const [webBandOpen, setWebBandOpen] = useState(false);
@@ -306,6 +339,12 @@ function App() {
     [busy, setBusy] = useState(false),
     [help, setHelp] = useState(false),
     [dragging, setDragging] = useState(false);
+  // Notices close on their own after a few seconds; a new notice restarts the timer.
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(''), 5000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
   const [trainer, setTrainer] = useState<SpeedTrainer>(defaultSpeedTrainer),
     [trainerPasses, setTrainerPasses] = useState(0);
   // A different passage restarts the trainer at its start tempo.
@@ -350,6 +389,8 @@ function App() {
     };
   }, []);
   const nativeAudio = audioSettings.mode !== 'browser' && isTauri() && !!media?.nativePath;
+  /** The tuner needs a song open in the app (it listens through the native engine). */
+  const tunerAvailable = isTauri() && !webClient && !!media;
   const player = useMediaPlayer({
     source: media,
     audio: media?.blob ?? media?.url ?? null,
@@ -403,6 +444,7 @@ function App() {
   useEffect(() => () => countInAbort.current?.abort(), [media]);
   /** Play/pause; with the count-in enabled, a looped start first clicks in at the loop tempo. */
   async function playPause() {
+    debugLog('play button', { looping, loopValid, a, b, countIn: countIn.enabled, mode: audioSettings.mode });
     if (masterControls()) return;
     if (takes.recording) {
       // Stopping playback ends the recording; the last take is saved.
@@ -510,6 +552,8 @@ function App() {
   const [lyrics, setLyrics] = useState('');
   const [lyricsDisplay, setLyricsDisplay] = useState<LyricsDisplay>(loadLyricsDisplay);
   const [karaoke, setKaraoke] = useState(false);
+  const [tunerOpen, setTunerOpen] = useState(false);
+  const closeTuner = useCallback(() => setTunerOpen(false), []);
   const closeKaraoke = useCallback(() => setKaraoke(false), []);
   const [lyricsView, setLyricsView] = useState(false);
   const closeLyricsView = useCallback(() => setLyricsView(false), []);
@@ -545,16 +589,32 @@ function App() {
     setEditorChoice(id);
     saveEditorSection(id);
   }, []);
+  const [playerCompactChoice, setPlayerCompactChoice] = useState(loadPlayerCompact);
+  const choosePlayerCompact = useCallback((compact: boolean) => {
+    setPlayerCompactChoice(compact);
+    savePlayerCompact(compact);
+  }, []);
   const toggleSidePanel = useRef(() => {});
   toggleSidePanel.current = () => setSideOpen(!sideOpen);
   loopsRef.current = loops;
   const currentRange = useRef({ a, b });
   // Chords of the score (written or worked out), shown over the waveform and in full screen.
   const chords = useMemo(() => (scoreDocument ? chordsOfScore(scoreDocument) : []), [scoreDocument]);
+  // An old link of the score with an A/B passage over the whole recording gives way to a
+  // whole-song sync (it did the same, only less precisely).
+  const scoreLink =
+    scoreState?.alignment &&
+    !supersededAlignment(scoreState.alignment, !!scoreDocument?.recordingSync, duration)
+      ? scoreState.alignment
+      : null;
+  const studioState = useMemo(
+    () => (scoreState?.alignment && !scoreLink ? { ...scoreState, alignment: null } : scoreState),
+    [scoreState, scoreLink],
+  );
   /** A time in the recording as the score's time (via the link between both, if set). */
   function scoreTimeOf(time: number) {
     if (!scoreDocument) return time;
-    const link = scoreState?.alignment;
+    const link = scoreLink;
     const position =
       link && validAlignment(link)
         ? mappedTime(time, link)
@@ -563,6 +623,31 @@ function App() {
           : time;
     return Math.max(0, Math.min(scoreDocument.duration, position));
   }
+  /** A time in the score as the recording's time; the reverse of scoreTimeOf. */
+  function mediaTimeOf(scoreTime: number) {
+    if (!scoreDocument) return scoreTime;
+    const link = scoreLink;
+    const position =
+      link && validAlignment(link)
+        ? link.mediaStart +
+          ((scoreTime - link.scoreStart) * (link.mediaEnd - link.mediaStart)) /
+            (link.scoreEnd - link.scoreStart)
+        : scoreDocument.recordingSync
+          ? mediaTimeAt(scoreDocument.recordingSync, scoreTime)
+          : scoreTime;
+    return Math.max(0, duration > 0 ? Math.min(duration, position) : position);
+  }
+  /** The solo sections as passages of the recording, for the waveform. */
+  const soloMarks =
+    scoreDocument?.solo?.sections.map((section) => {
+      const span = sectionTimes(scoreDocument, section);
+      return {
+        id: section.id,
+        start: mediaTimeOf(span.start),
+        end: mediaTimeOf(span.end),
+        label: sectionName(scoreDocument.solo!, section),
+      };
+    }) ?? [];
   const chordLine = (compact: boolean) =>
     chords.length ? (
       <ChordStrip
@@ -597,10 +682,18 @@ function App() {
     if (samePractice(practice, selectedLoop.practice)) return;
     setLoops((old) => old.map((loop) => (loop.id === selectedLoop.id ? { ...loop, practice } : loop)));
   }, [selectedLoop, speed, semitones, trainer, countIn]);
+  const [midiPrefs, setMidiPrefs] = useState<MidiPrefs>(loadMidiPrefs),
+    [midiLearn, setMidiLearn] = useState<MidiAction | null>(null),
+    [midiLast, setMidiLast] = useState<MidiTrigger | null>(null);
+  const loopSounds = useMemo(() => loops.map((loop) => loop.sound), [loops]);
   const sound = useSound({
     engine: nativeEngine,
     loopSound: selectedLoop?.sound,
+    loopSounds,
     projectSound,
+    songKey: project?.path,
+    loopKey: selectedLoop?.id,
+    keepAcrossLoops: midiPrefs.sound.keepAcrossLoops,
     onError: setMessage,
   });
   /** Sets the effect preset of `role` for one loop (none: the project's default holds). */
@@ -609,10 +702,23 @@ function App() {
       old.map((loop) => (loop.id === loopId ? { ...loop, sound: withRole(loop.sound, role, id) } : loop)),
     );
   }
+  /** Sets the guitar preset's scene for one loop (1: the preset itself). */
+  function setLoopScene(loopId: string, n: number) {
+    setLoops((old) =>
+      old.map((loop) => (loop.id === loopId ? { ...loop, sound: withScene(loop.sound, n) } : loop)),
+    );
+  }
   /** In the practice room: the selected loop's preset, or the project's without a loop. */
   function chooseSound(role: Role, id: string | null) {
+    sound.clearPick();
     if (selectedLoop) setLoopSound(selectedLoop.id, role, id);
     else setProjectSound((old) => withRole(old, role, id));
+  }
+  /** In the practice room: the guitar preset's scene for the selected loop, or the project's. */
+  function chooseScene(n: number) {
+    sound.clearPick();
+    if (selectedLoop) setLoopScene(selectedLoop.id, n);
+    else setProjectSound((old) => withScene(old, n));
   }
   function applyPractice(loop: Loop) {
     const practice = normalizeLoopPractice(loop.practice);
@@ -713,11 +819,18 @@ function App() {
   }
   // The focus view only follows the score when it is linked with the current loop.
   const scoreFollowsLoop =
-    !!scoreDocument &&
-    (!!alignmentForPractice(scoreState?.alignment ?? null, a, b) || !!scoreDocument.recordingSync);
+    !!scoreDocument && (!!alignmentForPractice(scoreLink, a, b) || !!scoreDocument.recordingSync);
   useEffect(() => {
     if (practiceMode && (!media || area !== 'studio')) setPracticeMode(false);
   }, [practiceMode, media, area]);
+  // On a phone a recording opens in the practice view; preparing is in the menu. Adjusted while
+  // rendering, as React recommends, each time a recording or the studio is entered.
+  const phoneEntry = phone && media && area === 'studio' ? media.url : null;
+  const [seenPhoneEntry, setSeenPhoneEntry] = useState<string | null>(null);
+  if (phoneEntry !== seenPhoneEntry) {
+    setSeenPhoneEntry(phoneEntry);
+    if (phoneEntry) setPracticeMode(true);
+  }
 
   function setSource(source: Media, projectSession?: Session) {
     projectSaver.heads.clear();
@@ -847,7 +960,8 @@ function App() {
     function keyboard(event: KeyboardEvent) {
       if (event.code === 'Escape') {
         if (help) setHelp(false);
-        else setPracticeMode(false);
+        // The full screen notes close themselves; the practice view stays open behind them.
+        else if (!instrumentView) setPracticeMode(false);
         return;
       }
       const typing =
@@ -879,9 +993,9 @@ function App() {
       if (event.code === 'KeyA') markA();
       if (event.code === 'KeyB') markB();
       if (event.code === 'KeyL' && loopValid && !masterControls()) setLooping((value) => !value);
-      if (event.code === 'KeyF' && media) setPracticeMode((value) => !value);
+      if (event.code === 'KeyF' && media && !instrumentView) setPracticeMode((value) => !value);
       if (event.code === 'KeyP') toggleSidePanel.current();
-      if (event.code === 'KeyZ' && media) setZoomRequest((value) => value + 1);
+      if (event.code === 'KeyZ' && media && !instrumentView) setZoomRequest((value) => value + 1);
       if (event.code === 'ArrowLeft') {
         event.preventDefault();
         seek(clock.get() - 5);
@@ -894,9 +1008,6 @@ function App() {
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
   });
-  const [midiPrefs, setMidiPrefs] = useState<MidiPrefs>(loadMidiPrefs),
-    [midiLearn, setMidiLearn] = useState<MidiAction | null>(null),
-    [midiLast, setMidiLast] = useState<MidiTrigger | null>(null);
   function changeMidiPrefs(next: MidiPrefs) {
     setMidiPrefs(next);
     saveMidiPrefs(next);
@@ -917,6 +1028,11 @@ function App() {
   }
   function runMidiAction(action: MidiAction) {
     if (action === 'lyricsMark') return lyricsTap.current?.();
+    if (action === 'nextPreset' || action === 'previousPreset')
+      return sound.stepPreset(action === 'nextPreset' ? 1 : -1);
+    if (action === 'nextScene' || action === 'previousScene')
+      return sound.stepScene(action === 'nextScene' ? 1 : -1);
+    if (action === 'guitarEffects') return sound.toggleBypass('guitar');
     if (action === 'previousSong' || action === 'nextSong') {
       // A device following the master moves with the master's songs.
       if (band.role === 'slave') return;
@@ -940,17 +1056,29 @@ function App() {
     } else if (action === 'faster') {
       if (!masterControls()) setSpeed((value) => stepSpeed(value, 1));
     } else if (action === 'practiceView') setPracticeMode((value) => !value);
+    else if (action === 'tuner' && tunerAvailable) setTunerOpen((value) => !value);
   }
-  const midi = useMidiInput(midiPrefs.enabled, (trigger) => {
-    setMidiLast(trigger);
-    if (midiLearn) {
-      changeMidiPrefs({ ...midiPrefs, bindings: bind(midiPrefs.bindings, midiLearn, trigger) });
-      setMidiLearn(null);
-      return;
-    }
-    const action = actionFor(midiPrefs.bindings, trigger);
-    if (action && area === 'studio' && !help && !projectBusy) runMidiAction(action);
-  });
+  const midi = useMidiInput(
+    midiPrefs.enabled,
+    (trigger) => {
+      setMidiLast(trigger);
+      if (midiLearn) {
+        changeMidiPrefs({ ...midiPrefs, bindings: bind(midiPrefs.bindings, midiLearn, trigger) });
+        setMidiLearn(null);
+        return;
+      }
+      const action = actionFor(midiPrefs.bindings, trigger);
+      if (action && area === 'studio' && !help && !projectBusy) runMidiAction(action);
+    },
+    (data) => {
+      // Guitar presets by program change, scenes by a controller's value.
+      if (midiLearn || area !== 'studio' || help || projectBusy) return;
+      const called = soundMessage(midiPrefs, data);
+      if (!called) return;
+      if ('preset' in called) sound.pickNumber(called.preset);
+      else sound.pickScene(called.scene);
+    },
+  );
   function deleteLoop(id: string) {
     if (webClient && project && webMasterLoop(project.path, id)) return;
     if (selectedLoopId === id || loops.length === 1) {
@@ -985,8 +1113,12 @@ function App() {
     setLooping(true);
     setMessage('');
   }
-  async function saveLoop() {
-    if (!loopValid || savingLoop) return;
+  /** Saves the A/B passage as a loop, or the given passage (e.g. a solo section). */
+  async function saveLoop(passage?: { start: number; end: number; name: string }) {
+    if ((!passage && !loopValid) || savingLoop) return;
+    const start = passage ? passage.start : a!,
+      end = passage ? passage.end : b!;
+    if (!(end > start)) return;
     setSavingLoop(true);
     if (loops.length >= 500) {
       setSavingLoop(false);
@@ -999,10 +1131,10 @@ function App() {
       const materialId = await saveMaterial(
         {
           version: 1,
-          analysis: analysis && samePassage(a, b, analysis.start, analysis.end) ? analysis : null,
+          analysis: analysis && samePassage(start, end, analysis.start, analysis.end) ? analysis : null,
           score: scoreDocument ? serializeScore(scoreDocument) : null,
           scoreState,
-          tabDraft: selectedLoop ? tabDraft : undefined,
+          tabDraft: selectedLoop && !passage ? tabDraft : undefined,
           analysisTrack: track,
           offset,
         },
@@ -1013,17 +1145,18 @@ function App() {
         ...old,
         {
           id,
-          name: loopName.trim() || `Passage ${old.length + 1}`,
-          start: a!,
-          end: b!,
+          name: passage?.name || loopName.trim() || `Passage ${old.length + 1}`,
+          start,
+          end,
           materialId,
           rhythm: { bpm: null, beatsPerBar: 4, beatUnit: 4, bars: null },
           practice: practiceFromState({ speed, semitones, trainer, countIn }),
         },
       ]);
       materialEditable.current = true;
+      if (passage) changeRange({ a: start, b: end }, 'both');
       setSelectedLoopId(id);
-      setLoopName('');
+      if (!passage) setLoopName('');
     } catch (e) {
       setMessage(t('The loop could not be saved: {reason}', { reason: String(e) }));
     } finally {
@@ -1109,8 +1242,7 @@ function App() {
       if (request !== restoreGeneration.current) return;
       if (!material && media && !project) {
         let source = media.nativePath;
-        if (!source && media.blob && isTauri())
-          source = await invoke<string>('stage_media', await media.blob.arrayBuffer());
+        if (!source && media.blob && isTauri()) source = await stageMedia(media.blob);
         if (request !== restoreGeneration.current) return;
         const cached = source ? await findCachedAnalysis(source, loop.start, loop.end) : null;
         if (cached)
@@ -1325,7 +1457,7 @@ function App() {
       showProjects();
       return;
     }
-    if (!isTauri() || androidPreview) {
+    if (!isTauri() || mobileApp) {
       mediaInput.current?.click();
       return;
     }
@@ -1482,6 +1614,12 @@ function App() {
     else stemMap[track] = stem;
     const next = { ...scoreDocument, stemMap: Object.keys(stemMap).length ? stemMap : undefined };
     flushSync(() => setScoreDocument(next));
+    await storageFlushRef.current();
+  }
+  /** Stores the solo sections with the score, so band tablets get them too. */
+  async function changeSolo(solo: SoloSetup | undefined) {
+    if (!scoreDocument) return;
+    flushSync(() => setScoreDocument({ ...scoreDocument, solo }));
     await storageFlushRef.current();
   }
   async function changeRecordingSync(sync: ScoreSync | undefined) {
@@ -1697,6 +1835,8 @@ function App() {
         if (project || !media) throw new Error(t('Please open a recording without a project first.'));
         let source = media.nativePath;
         if (!source && media.blob) {
+          if (media.blob.size > 512 * 1024 * 1024 && mobileApp)
+            throw new Error(t('On Android, recordings up to 512 MB can be used for projects.'));
           if (media.blob.size > 512 * 1024 * 1024) {
             setProjectBusy(t('Please choose the original recording for this project …'));
             const original = await open({
@@ -1724,7 +1864,7 @@ function App() {
             });
             if (typeof original !== 'string') return;
             source = original;
-          } else source = await invoke<string>('stage_media', await media.blob.arrayBuffer());
+          } else source = await stageMedia(media.blob);
         }
         if (!source) throw new Error(t('The recording is missing.'));
         input = {
@@ -1933,6 +2073,41 @@ function App() {
       };
     return { url: media.url, vocals: false, offset: 0 };
   }, [media, analysis, songStems, playerDuration]);
+  // What the automatic score sync listens to: the separated tracks of the whole song, or the
+  // recording. Not in the browser (no native part there).
+  const scoreAutoSource = useMemo(
+    () =>
+      media && scoreDocument && isTauri() && !webClient
+        ? autoSyncSource(scoreDocument, media.url, songStems ?? analysis, playerDuration, fileSrc)
+        : null,
+    [media, scoreDocument, songStems, analysis, playerDuration],
+  );
+  const separateSong =
+    media && !mobileApp && !webClient && duration > 0 && duration <= SEPARATE_MAX_SECONDS
+      ? () => {
+          changeRange({ a: 0, b: duration }, 'both');
+          setLooping(false);
+          chooseEditorSection('analysis');
+        }
+      : undefined;
+  // The automatic score sync can also be measured in the console of the web view
+  // (`await autoSync.run()`, see scoreAutoSync.ts).
+  const autoSyncContext = useRef<AutoSyncContext | null>(null);
+  useEffect(() => {
+    autoSyncContext.current =
+      scoreDocument && media && isTauri()
+        ? {
+            doc: scoreDocument,
+            name: project?.path.split(/[\\/]/).slice(-2, -1)[0] || media.name,
+            recordingUrl: media.url,
+            song: songStems ?? analysis,
+            duration: playerDuration,
+            fileUrl: fileSrc,
+            apply: changeRecordingSync,
+          }
+        : null;
+  });
+  useEffect(() => installAutoSyncConsole(() => autoSyncContext.current), []);
   // Rehearsal, slave: the master's song is opened like a project chosen by hand.
   useEffect(() => {
     setProjectOpener(async (path) => {
@@ -1987,11 +2162,12 @@ function App() {
     <ScoreStudio
       projectPath={project?.path}
       externalContext={selectedLoopId ? `loop:${selectedLoopId}` : 'workspace'}
-      compact={practiceMode && scoreFollowsLoop}
+      compact={practiceMode && (scoreFollowsLoop || phone)}
+      trackChips={phone && practiceMode}
       audioOnly={media?.kind === 'audio'}
       key={`${scoreDocument.id}:${scoreVersion}`}
       active={area === 'studio' && !projectTransition.current}
-      initialState={scoreState}
+      initialState={studioState}
       initialView={view === 'edit' ? 'notation' : view}
       onViewChange={setView}
       selectedTrack={track}
@@ -2002,32 +2178,34 @@ function App() {
       document={scoreDocument}
       media={player.ref}
       mediaTime={webFollowKey ? () => anchorPosition(webFollowKey) : undefined}
+      position={player.position}
+      isPlaying={player.isPlaying}
       mediaKey={media?.key || ''}
       a={a}
       b={b}
       onLoad={() => midiInput.current?.click()}
-      onRemove={androidPreview ? undefined : () => void removeScore()}
+      onRemove={() => void removeScore()}
       songDuration={duration}
       songBpm={songTempo.bpm}
       onSyncChange={(sync) => void changeRecordingSync(sync)}
+      autoSyncSource={scoreAutoSource}
+      onSeparateSong={separateSong}
     />
   ) : (
     <section className="instrument-card score-empty">
       <div className="instrument-toolbar">
         <strong>{t('Score')}</strong>
         <div className="score-empty-actions">
-          {!androidPreview && (
-            <button
-              className="button light"
-              disabled={!media || restoring || !!projectBusy}
-              title={t(
-                'An empty guitar score with notation and tablature, matching the loop length and rhythm.',
-              )}
-              onClick={() => void startEmptyScore()}
-            >
-              {t('Start with an empty score')}
-            </button>
-          )}
+          <button
+            className="button light"
+            disabled={!media || restoring || !!projectBusy}
+            title={t(
+              'An empty guitar score with notation and tablature, matching the loop length and rhythm.',
+            )}
+            onClick={() => void startEmptyScore()}
+          >
+            {t('Start with an empty score')}
+          </button>
           <button className="button subtle" onClick={() => midiInput.current?.click()}>
             {t('Load MIDI / Guitar Pro')}
           </button>
@@ -2041,9 +2219,16 @@ function App() {
     </section>
   );
 
+  const mediaError = () => {
+    if (media)
+      setMessage(
+        t('This media format could not be opened. MP3/WAV and MP4 with H.264/AAC are good starting formats.'),
+      );
+  };
+
   const editorSections: EditorSectionItem<EditorSection>[] = media
     ? [
-        ...(androidPreview
+        ...(mobileApp
           ? []
           : [
               {
@@ -2058,7 +2243,7 @@ function App() {
           badge: lyricsSummary.lines ? `${lyricsSummary.synced}/${lyricsSummary.lines}` : undefined,
         },
         { id: 'score' as const, label: t('Score') },
-        ...(androidPreview ? [] : [{ id: 'sound' as const, label: t('Sound') }]),
+        { id: 'sound' as const, label: t('Sound') },
       ]
     : [];
   const editorSection = editorSections.some((item) => item.id === editorChoice)
@@ -2066,15 +2251,156 @@ function App() {
     : editorSections[0]?.id;
   /** In the editor only the section chosen in the sidebar is shown; without a recording, the score. */
   const showSection = (id: EditorSection) => !practiceMode && (media ? editorSection === id : id === 'score');
+  /** In the editor the player can shrink to a bar, so the open section gets the room. */
+  const compactPlayer = !!media && !practiceMode && playerCompactChoice;
   const selectedStem =
     analysis && scoreDocument
       ? stemForScoreTrack(scoreDocument, analysis, track)
       : noteSource === 'analysis'
         ? track
         : null;
+  /** The full screen notes carry the side panel themselves, so there is only one of it. */
+  const notesFullScreen = instrumentView && !!media && !!scoreDocument;
+  const phonePractice = phone && practiceMode && !!media;
+  function openSheet(tab: 'practice' | 'mix' | 'record' | null) {
+    if (tab) setSheetRequest({ tab, at: Date.now() });
+    setSheetOpen(true);
+  }
+  const phoneFullScreen =
+    phonePractice && media
+      ? [
+          ...(tunerAvailable
+            ? [
+                {
+                  icon: <TuningForkIcon size={22} />,
+                  label: t('Tuner'),
+                  hint: t('Tune your guitar; the input is heard dry, before the effect chain.'),
+                  onClick: () => setTunerOpen(true),
+                },
+              ]
+            : []),
+          ...(scoreDocument
+            ? [
+                {
+                  icon: <Guitar size={22} />,
+                  label: t('Full screen notes'),
+                  hint: t('Your track over the whole screen, page by page, following playback.'),
+                  onClick: () => setInstrumentView(true),
+                },
+              ]
+            : []),
+          ...(lyricsSummary.lines > 0
+            ? [
+                {
+                  icon: <MicVocal size={22} />,
+                  label: t('Karaoke full screen'),
+                  hint: t('The lyrics over the whole screen, karaoke style, following playback.'),
+                  onClick: () => setKaraoke(true),
+                },
+                {
+                  icon: <ScrollText size={22} />,
+                  label: t('Lyrics full screen'),
+                  hint: t('The whole lyrics over the screen, with chords, following playback.'),
+                  onClick: () => setLyricsView(true),
+                },
+              ]
+            : []),
+        ]
+      : [];
+  const sidePanel = media ? (
+    <SidePanel
+      open={phone ? sheetOpen : sideOpen}
+      onOpen={phone ? setSheetOpen : setSideOpen}
+      variant={phone ? 'sheet' : 'side'}
+      request={sheetRequest}
+      takes={
+        phone && takes.recordable ? (
+          <TakeBar takes={takes} looped={looping && loopValid} countIn={takes.countIn} />
+        ) : undefined
+      }
+      speed={speed}
+      practice={
+        <>
+          {phone && <TempoPresets speed={speed} onSpeed={(value) => !masterControls() && setSpeed(value)} />}
+          <PracticeControls
+            speed={speed}
+            onSpeed={(value) => !masterControls() && setSpeed(value)}
+            trainer={trainer}
+            passes={trainerPasses}
+            loopValid={loopValid}
+            onTrainer={changeTrainer}
+            engineEnabled={engineEnabled}
+            engine={player.engineStatus}
+            semitones={semitones}
+            cents={cents}
+            onCents={setCents}
+            onEngineEnabled={webClient ? changeEngineEnabled : undefined}
+            onSemitones={setSemitones}
+            countIn={countIn}
+            bpm={rhythm.bpm}
+            beatsPerBar={rhythm.beatsPerBar}
+            counting={counting}
+            onCountIn={setCountIn}
+          />
+        </>
+      }
+      sound={
+        nativeAudio ? (
+          <SoundPanel
+            sound={sound}
+            loopSound={selectedLoop?.sound}
+            loopName={selectedLoop?.name ?? null}
+            onChoose={chooseSound}
+            onScene={chooseScene}
+            onEdit={() => setArea('sound')}
+            onSetUpInput={() => {
+              settingsOpenAt('recording');
+              setPracticeMode(false);
+              showSettings();
+            }}
+          />
+        ) : undefined
+      }
+      mixer={
+        analysis && !mobileApp ? (
+          <>
+            <StemMixer
+              result={analysis}
+              selected={selectedStem}
+              mixing={stemMix.mixing}
+              levels={stemMix.levels}
+              onMix={stemMix.setMixing}
+              onSelect={(id) => showStem(analysis, id)}
+              onChange={stemMix.change}
+              onReset={() => stemMix.reset(analysis.stems.map((stem) => stem.id))}
+              selectionChanged={a !== analysis.start || Math.abs((b ?? 0) - analysis.end) > 0.05}
+            />
+            <TakeMixer takes={takes} />
+            <JamMixer />
+          </>
+        ) : takes.take || jamSession != null ? (
+          <>
+            <TakeMixer takes={takes} />
+            <JamMixer />
+          </>
+        ) : undefined
+      }
+      mixerHint={
+        mobileApp
+          ? undefined
+          : practiceMode
+            ? t('No separated tracks yet. Separate them while preparing, under “Pick out instruments”.')
+            : t('No separated tracks yet. Separate them under “Pick out instruments”.')
+      }
+      result={mobileApp ? null : analysis}
+      levels={stemMix.levels}
+      mixing={stemMix.mixing}
+      onChange={stemMix.change}
+    />
+  ) : null;
   return (
     <div
-      className={`app ${androidPreview ? 'android-preview' : ''} ${practiceMode ? 'focus-mode' : ''}`}
+      className={`app ${mobileApp ? 'android-preview' : ''} ${practiceMode ? 'focus-mode' : ''} ${phone ? 'phone' : ''} ${landscape ? 'phone-landscape' : ''} ${iosDevice ? 'ios' : ''}`}
       onDragOver={(event) => {
         event.preventDefault();
         if (area !== 'studio') return;
@@ -2091,19 +2417,10 @@ function App() {
         if (file) void loadFile(file);
       }}
     >
-      {androidPreview && (
-        <aside className="android-preview-note" role="status">
-          <strong>{t('Android preview')}</strong>
-          <br />
-          {t(
-            'Demo, playback and score import. Projects, analysis and the external editor are not available here yet.',
-          )}
-        </aside>
-      )}
       <input
         ref={mediaInput}
         type="file"
-        accept="audio/*,video/*,.mid,.midi,.gp3,.gp4,.gp5,.gpx,.gp"
+        accept={fileAccept('audio/*,video/*,.mid,.midi,.gp3,.gp4,.gp5,.gpx,.gp')}
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -2114,7 +2431,7 @@ function App() {
       <input
         ref={midiInput}
         type="file"
-        accept=".mid,.midi,.gp3,.gp4,.gp5,.gpx,.gp"
+        accept={fileAccept('.mid,.midi,.gp3,.gp4,.gp5,.gpx,.gp')}
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -2151,41 +2468,60 @@ function App() {
           onClose={closeKaraoke}
         />
       )}
-      {instrumentView && media && scoreDocument && (
+      {notesFullScreen && (
         <InstrumentView
           doc={scoreDocument}
           track={scoreDocument.tracks.some((item) => item.id === track) ? track : -1}
           clock={clock}
           toScore={scoreTimeOf}
           chords={chordLine(true)}
+          chordEvents={chords}
+          semitones={semitones}
+          onSeekTo={seek}
           title={project?.snapshot.name || media.name}
           subtitle={setlistPosition}
           lyrics={lyricLines}
           duration={duration}
+          onTrack={setTrack}
+          playing={playing}
+          onPlayPause={() => void playPause()}
+          onSeek={(delta) => seek(clock.get() + delta)}
+          looping={looping}
+          onLoop={loopValid ? () => !masterControls() && setLooping(!looping) : undefined}
+          side={sidePanel}
           onClose={closeInstrumentView}
         />
       )}
       <nav className="area-mobile" aria-label={t('Work area')}>
-        <button onClick={showProjects}>{t('Projects')}</button>
-        <button onClick={() => setArea('studio')}>{t('Editor')}</button>
+        <button className={area === 'projects' ? 'active' : ''} onClick={showProjects}>
+          <FolderOpen size={20} aria-hidden="true" />
+          <span>{t('Projects')}</span>
+        </button>
+        <button className={area === 'studio' ? 'active' : ''} onClick={() => setArea('studio')}>
+          <Music size={20} aria-hidden="true" />
+          <span>{phone ? t('Practice') : t('Editor')}</span>
+        </button>
         {!webClient && (
           <>
+            {isTauri() && (
+              <button className={area === 'sound' ? 'active' : ''} onClick={() => setArea('sound')}>
+                <SlidersHorizontal size={20} aria-hidden="true" />
+                <span>{t('Sound')}</span>
+              </button>
+            )}
             <button
-              disabled={androidPreview}
+              className={area === 'tools' ? 'active' : ''}
               onClick={() => {
                 player.pause();
                 setArea('tools');
               }}
             >
-              {t('Tools')}
+              <Wrench size={20} aria-hidden="true" />
+              <span>{t('Tools')}</span>
             </button>
-            {isTauri() && (
-              <button disabled={androidPreview} onClick={() => setArea('sound')}>
-                {t('Sound')}
-              </button>
-            )}
-            <button disabled={androidPreview} onClick={showSettings}>
-              {t('Settings')}
+            <button className={area === 'settings' ? 'active' : ''} onClick={showSettings}>
+              <Settings size={20} aria-hidden="true" />
+              <span>{t('Settings')}</span>
             </button>
           </>
         )}
@@ -2301,7 +2637,59 @@ function App() {
           </main>
         ))}
       <main className="studio-main" style={{ display: area === 'studio' ? undefined : 'none' }}>
-        <header className="studio-header">
+        {phonePractice && media && (
+          <PhoneHeader
+            title={project?.snapshot.name || media.name}
+            meta={[
+              media.demo ? t('Demo') : media.kind === 'video' ? t('Video') : t('Audio'),
+              duration ? formatTime(duration) : '',
+              selectedLoop?.name ?? '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            onBack={showProjects}
+            onFullScreen={phoneFullScreen.length > 0 ? () => setPhoneMenu('full') : undefined}
+            onMenu={() => setPhoneMenu('menu')}
+            extra={isTauri() && !webClient ? <MasterButton onError={setMessage} /> : undefined}
+          />
+        )}
+        <PhoneMenu
+          open={phoneMenu !== null}
+          onClose={() => setPhoneMenu(null)}
+          groups={
+            phoneMenu === 'full'
+              ? [{ title: t('Full screen'), items: phoneFullScreen }]
+              : [
+                  { title: t('Full screen'), items: phoneFullScreen },
+                  {
+                    // A browser only practises: preparing and opening files happen on the master.
+                    items: webClient
+                      ? [
+                          {
+                            icon: <Users size={22} />,
+                            label: t('Rehearsal'),
+                            hint: t('Follow the master with this browser'),
+                            onClick: () => setWebBandOpen(true),
+                          },
+                        ]
+                      : [
+                          {
+                            icon: <Pencil size={22} />,
+                            label: t('Prepare'),
+                            hint: t('Loops, lyrics, tempo, analysis and notes'),
+                            onClick: () => setPracticeMode(false),
+                          },
+                          {
+                            icon: <Plus size={22} />,
+                            label: project ? t('Switch project') : t('Open file'),
+                            onClick: () => void chooseMedia(),
+                          },
+                        ],
+                  },
+                ]
+          }
+        />
+        <header className="studio-header" hidden={phonePractice}>
           <div className="studio-title">
             <h1>{project?.snapshot.name || media?.name || t('Editor')}</h1>
             <span className="studio-meta">
@@ -2342,7 +2730,7 @@ function App() {
                 {t('Save now')}
               </button>
             )}
-            {!project && media && !androidPreview && (
+            {!project && media && (
               <button
                 className="button subtle"
                 onClick={() => {
@@ -2353,6 +2741,7 @@ function App() {
                 {t('Save as project')}
               </button>
             )}
+            <MasterButton onError={setMessage} />
             {!webClient && (
               <button
                 className={`focus-toggle button ${practiceMode ? 'light' : 'subtle'}`}
@@ -2366,6 +2755,16 @@ function App() {
               >
                 {practiceMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{' '}
                 {practiceMode ? t('Prepare') : t('Practice view')}
+              </button>
+            )}
+            {tunerAvailable && !phone && (
+              <button
+                className="button subtle focus-keep"
+                title={t('Tuner')}
+                aria-label={t('Tuner')}
+                onClick={() => setTunerOpen(true)}
+              >
+                <TuningForkIcon size={18} />
               </button>
             )}
             {practiceMode && media && lyricsSummary.lines > 0 && (
@@ -2400,7 +2799,7 @@ function App() {
                 <Headphones size={16} /> {t('Load demo')}
               </button>
             )}
-            {isTauri() && !androidPreview && !project && (
+            {isTauri() && !project && (
               <button
                 className="button subtle"
                 title={t('Open a video or song from your Jellyfin server')}
@@ -2441,26 +2840,19 @@ function App() {
             </div>
           )}
           <SetlistBar onOpen={(path) => void selectProject(path)} busy={!!projectBusy || restoring} />
-          <section className="player-card">
+          <section className={compactPlayer ? 'player-card compact-player' : 'player-card'}>
             <div
               className={`media-stage ${media?.kind === 'video' ? 'video-mode' : media ? 'audio-mode' : 'empty-mode'}`}
             >
               <video
-                key={sourceVersion}
+                key={`${sourceVersion}:${player.elementKey}`}
                 {...player.mediaProps}
                 src={media?.url}
                 playsInline
                 preload="metadata"
-                onError={() => {
-                  if (media)
-                    setMessage(
-                      t(
-                        'This media format could not be opened. MP3/WAV and MP4 with H.264/AAC are good starting formats.',
-                      ),
-                    );
-                }}
+                onError={mediaError}
               />
-              {media?.kind === 'video' && (
+              {media?.kind === 'video' && !compactPlayer && (
                 <LyricsOverlay lines={timedLyrics} clock={clock} display={lyricsDisplay} placement="video" />
               )}
               {!media && (
@@ -2479,10 +2871,16 @@ function App() {
                 </div>
               )}
             </div>
-            {media?.kind === 'audio' && (
-              <LyricsOverlay lines={timedLyrics} clock={clock} display={lyricsDisplay} placement="band" />
+            {media?.kind === 'audio' && !compactPlayer && (
+              <LyricsOverlay
+                lines={timedLyrics}
+                clock={clock}
+                display={lyricsDisplay}
+                // On the phone, without a picture or notes, the lyrics take the free height.
+                placement={phonePractice && !(practiceMode && scoreDocument) ? 'panel' : 'band'}
+              />
             )}
-            {chordLine(false)}
+            {!compactPlayer && chordLine(phonePractice)}
             {practiceMode && scoreDocument && scoreCard}
             <Timeline
               key={sourceVersion}
@@ -2497,14 +2895,50 @@ function App() {
               loops={loops}
               selectedLoopId={selectedLoopId}
               onChooseLoop={(loop) => void chooseLoop(loop)}
+              marks={soloMarks}
               onSeek={seek}
               rhythm={rhythm}
               snap={songTempo.snap}
               onRange={changeRange}
               zoomRequest={zoomRequest}
               practice={practiceMode}
+              compact={phonePractice}
             />
-            <div className="transport">
+            {phonePractice && (
+              <LoopChips
+                loops={loops}
+                selectedId={selectedLoopId}
+                disabled={restoring || !!projectBusy}
+                onChoose={(loop) => void chooseLoop(loop)}
+                canSave={loopValid && !selectedLoop && !savingLoop && !webClient}
+                onSave={() => void saveLoop()}
+              />
+            )}
+            {phonePractice && (
+              <PhoneDock
+                playing={playing}
+                ready={!!duration}
+                onPlayPause={() => void playPause()}
+                onBack={() => seek(clock.get() - 5)}
+                onForward={() => seek(clock.get() + 5)}
+                onA={markA}
+                onB={markB}
+                aSet={a !== null}
+                bSet={b !== null}
+                looping={looping}
+                loopValid={loopValid}
+                onLoop={() => !masterControls() && setLooping(!looping)}
+                speed={speed}
+                onPractice={() => openSheet('practice')}
+                recordable={takes.recordable}
+                recording={!!takes.recording}
+                onRecord={() => void toggleRecording()}
+                onMix={() => openSheet(null)}
+                compact={landscape}
+                lead={landscape ? <PlaybackTime clock={clock} duration={duration} /> : undefined}
+              />
+            )}
+            <div className="transport" hidden={phonePractice}>
               <div className="playback">
                 <button
                   className="icon-button"
@@ -2562,9 +2996,20 @@ function App() {
                   value={volume}
                   onChange={(event) => setVolume(+event.target.value)}
                 />
+                {media && !practiceMode && (
+                  <button
+                    className="icon-button player-size"
+                    title={compactPlayer ? t('Show the large player') : t('Make the player compact')}
+                    aria-label={compactPlayer ? t('Show the large player') : t('Make the player compact')}
+                    aria-pressed={compactPlayer}
+                    onClick={() => choosePlayerCompact(!compactPlayer)}
+                  >
+                    {compactPlayer ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+                  </button>
+                )}
               </div>
             </div>
-            <div className="loop-bar">
+            <div className="loop-bar" hidden={phonePractice}>
               <span className="loop-label">
                 <Repeat2 size={15} /> {t('Loop passage')}
               </span>
@@ -2646,13 +3091,13 @@ function App() {
                   className="button subtle small"
                   disabled={!loopValid || savingLoop}
                   title={selectedLoop ? t('Changes to the chosen loop are saved automatically.') : undefined}
-                  onClick={saveLoop}
+                  onClick={() => void saveLoop()}
                 >
                   <Save size={14} /> {selectedLoop ? t('Save as new loop') : t('Save')}
                 </button>
               </div>
             </div>
-            {takes.recordable && (
+            {takes.recordable && !phonePractice && (
               <TakeBar takes={takes} looped={looping && loopValid} countIn={takes.countIn} />
             )}
           </section>
@@ -2670,7 +3115,7 @@ function App() {
               ))}
             </div>
           )}
-          {media && !androidPreview && (
+          {media && !mobileApp && (
             <AnalysisPanel
               hidden={practiceMode || editorSection !== 'analysis'}
               settings={globalSettings}
@@ -2710,26 +3155,23 @@ function App() {
                 )}
             </AnalysisPanel>
           )}
-          {showSection('analysis') &&
-            analysis &&
-            !androidPreview &&
-            notesPending(analysis, !!scoreDocument) && (
-              <DetectedNotesReview
-                key={`${analysis.start}:${analysis.end}`}
-                analysis={analysis}
-                rhythm={validBpm(rhythm.bpm) ? rhythm : undefined}
-                activeDocument={scoreDocument}
-                onTakeOver={async (document, range, target) => {
-                  await takeOverScore(document, range, target);
-                  setNotesReview('taken');
-                  setMessage(t('Detected notes taken over. The previous score can be restored.'));
-                }}
-                onDiscard={() => {
-                  setNotesReview('discarded');
-                  setMessage(t('Detected notes discarded. The tracks stay in the mixer.'));
-                }}
-              />
-            )}
+          {showSection('analysis') && analysis && !mobileApp && notesPending(analysis, !!scoreDocument) && (
+            <DetectedNotesReview
+              key={`${analysis.start}:${analysis.end}`}
+              analysis={analysis}
+              rhythm={validBpm(rhythm.bpm) ? rhythm : undefined}
+              activeDocument={scoreDocument}
+              onTakeOver={async (document, range, target) => {
+                await takeOverScore(document, range, target);
+                setNotesReview('taken');
+                setMessage(t('Detected notes taken over. The previous score can be restored.'));
+              }}
+              onDiscard={() => {
+                setNotesReview('discarded');
+                setMessage(t('Detected notes discarded. The tracks stay in the mixer.'));
+              }}
+            />
+          )}
           {media && showSection('lyrics') && (
             <Fold
               id="lyrics"
@@ -2776,6 +3218,8 @@ function App() {
                 selectedLoopId={selectedLoop?.id ?? null}
                 onProject={(role, id) => setProjectSound((old) => withRole(old, role, id))}
                 onLoop={setLoopSound}
+                onProjectScene={(n) => setProjectSound((old) => withScene(old, n))}
+                onLoopScene={setLoopScene}
               />
             </Fold>
           )}
@@ -2788,9 +3232,37 @@ function App() {
             </div>
           )}
           {practiceMode ? !scoreDocument && scoreCard : showSection('score') && scoreCard}
+          {showSection('score') && scoreDocument && scoreDocument.tracks.length > 1 && (
+            <Fold
+              id="solo-sections"
+              className="solo-fold"
+              title={t('Solo sections')}
+              defaultOpen={false}
+              meta={
+                scoreDocument.solo?.sections.length
+                  ? t('{n} solos · {track}', {
+                      n: scoreDocument.solo.sections.length,
+                      track:
+                        scoreDocument.tracks.find((item) => item.id === scoreDocument.solo?.track)?.name ??
+                        '',
+                    })
+                  : t('For a guitarist who takes over a solo')
+              }
+            >
+              <SoloSectionsPanel
+                doc={scoreDocument}
+                clock={clock}
+                toScore={scoreTimeOf}
+                toMedia={mediaTimeOf}
+                disabled={restoring || !!projectBusy || webClient}
+                onChange={(next) => void changeSolo(next)}
+                onLoop={(start, end, name) => void saveLoop({ start, end, name })}
+              />
+            </Fold>
+          )}
           {showSection('score') && (
             <div className="practice-setup">
-              {!androidPreview && selectedLoop && media?.kind === 'video' && !restoring && (
+              {!mobileApp && selectedLoop && media?.kind === 'video' && !restoring && (
                 <LoopTabTool
                   onResize={resizeLoopToScore}
                   mediaDuration={duration}
@@ -2820,86 +3292,7 @@ function App() {
             </button>
           </footer>
         </div>
-        {media && (
-          <SidePanel
-            open={sideOpen}
-            onOpen={setSideOpen}
-            speed={speed}
-            practice={
-              <PracticeControls
-                speed={speed}
-                onSpeed={(value) => !masterControls() && setSpeed(value)}
-                trainer={trainer}
-                passes={trainerPasses}
-                loopValid={loopValid}
-                onTrainer={changeTrainer}
-                engineEnabled={engineEnabled}
-                engine={player.engineStatus}
-                semitones={semitones}
-                cents={cents}
-                onCents={setCents}
-                onEngineEnabled={webClient ? changeEngineEnabled : undefined}
-                onSemitones={setSemitones}
-                countIn={countIn}
-                bpm={rhythm.bpm}
-                beatsPerBar={rhythm.beatsPerBar}
-                counting={counting}
-                onCountIn={setCountIn}
-              />
-            }
-            sound={
-              nativeAudio && !androidPreview ? (
-                <SoundPanel
-                  sound={sound}
-                  loopSound={selectedLoop?.sound}
-                  loopName={selectedLoop?.name ?? null}
-                  onChoose={chooseSound}
-                  onEdit={() => setArea('sound')}
-                  onSetUpInput={() => {
-                    settingsOpenAt('recording');
-                    setPracticeMode(false);
-                    showSettings();
-                  }}
-                />
-              ) : undefined
-            }
-            mixer={
-              analysis && !androidPreview ? (
-                <>
-                  <StemMixer
-                    result={analysis}
-                    selected={selectedStem}
-                    mixing={stemMix.mixing}
-                    levels={stemMix.levels}
-                    onMix={stemMix.setMixing}
-                    onSelect={(id) => showStem(analysis, id)}
-                    onChange={stemMix.change}
-                    onReset={() => stemMix.reset(analysis.stems.map((stem) => stem.id))}
-                    selectionChanged={a !== analysis.start || Math.abs((b ?? 0) - analysis.end) > 0.05}
-                  />
-                  <TakeMixer takes={takes} />
-                  <JamMixer />
-                </>
-              ) : takes.take || jamSession != null ? (
-                <>
-                  <TakeMixer takes={takes} />
-                  <JamMixer />
-                </>
-              ) : undefined
-            }
-            mixerHint={
-              androidPreview
-                ? undefined
-                : practiceMode
-                  ? t('No separated tracks yet. Separate them while preparing, under “Pick out instruments”.')
-                  : t('No separated tracks yet. Separate them under “Pick out instruments”.')
-            }
-            result={androidPreview ? null : analysis}
-            levels={stemMix.levels}
-            mixing={stemMix.mixing}
-            onChange={stemMix.change}
-          />
-        )}
+        {!notesFullScreen && sidePanel}
       </main>
       <div className="tab-tools-host" style={{ display: area === 'tools' ? undefined : 'none' }}>
         <TabTools
@@ -2927,7 +3320,15 @@ function App() {
           }}
         />
       </div>
-      {area === 'sound' && <SoundPage />}
+      {area === 'sound' && <SoundPage onTuner={tunerAvailable ? () => setTunerOpen(true) : undefined} />}
+      {tunerOpen && tunerAvailable && (
+        <TunerPage
+          engine={nativeEngine}
+          settings={sound.settings}
+          guitarInput={sound.inputs.guitar}
+          onClose={closeTuner}
+        />
+      )}
       {projectBusy && <ProjectBusyOverlay message={projectBusy} />}
       {dragging && <DropOverlay />}
       {help && <HelpDialog onClose={() => setHelp(false)} />}

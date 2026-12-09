@@ -4,6 +4,7 @@ import type { ScoreDocument } from './ScoreStudio';
 import type { Note } from './music';
 import { notationTex } from './notationData';
 import { assignFingerings } from './fingering';
+import { paleSoloBars, type SoloStack } from './soloSections';
 import { t } from './i18n';
 
 export function Notation({
@@ -13,7 +14,10 @@ export function Notation({
   time,
   compact = false,
   scale = 0.9,
+  stack = null,
 }: {
+  /** A solo track drawn under the own one (taking over a solo). */
+  stack?: SoloStack | null;
   compact?: boolean;
   /** Size of the notation; larger notes take more height. */
   scale?: number;
@@ -35,6 +39,7 @@ export function Notation({
   const [voices, setVoices] = useState<number[]>([]),
     [voice, setVoice] = useState(1);
   const singleTrack = track >= 0 || doc.tracks.length === 1;
+  const stackKey = stack ? `${stack.track}:${stack.bright.join(',')}` : '';
 
   useEffect(() => {
     let disposed = false,
@@ -102,16 +107,31 @@ export function Notation({
           },
         });
         api.current = instance;
+        // Scroll only when the cursor reaches another bar (or after a jump or a new drawing).
+        // Asking on every frame restarts the browser's smooth scroll each time; WebKit then
+        // barely moves and the cursor runs out of sight.
+        let lastBar: string | null = null,
+          lastTime = -1,
+          forced = true;
+        const follow = (tries: number) => {
+          if (disposed) return;
+          const bar = host.current?.querySelector<HTMLElement>('.at-cursor-bar')?.style.transform ?? '';
+          if (bar !== lastBar || (forced && tries === 0)) {
+            lastBar = bar;
+            forced = false;
+            instance.scrollToCursor();
+          } else if (forced) scrollFrame = requestAnimationFrame(() => follow(tries - 1));
+        };
         const update = () => {
           if (disposed || !loaded.current) return;
           // External-media mode only supplies the cursor. The existing player owns audio
           // and seconds, including its seek, loop and recording-alignment behavior.
           instance.timePosition = Math.max(0, position.current) * 1000;
+          if (Math.abs(position.current - lastTime) > 0.5) forced = true;
+          lastTime = position.current;
           // alphaTab places the cursor asynchronously after a position event.
           cancelAnimationFrame(scrollFrame);
-          scrollFrame = requestAnimationFrame(() => {
-            if (!disposed) instance.scrollToCursor();
-          });
+          scrollFrame = requestAnimationFrame(() => follow(6));
         };
         sync.current = update;
         instance.error.on((e) => {
@@ -121,7 +141,11 @@ export function Notation({
           loaded.current = true;
           update();
         });
-        instance.renderFinished.on(update);
+        instance.renderFinished.on(() => {
+          lastBar = null;
+          forced = true;
+          update();
+        });
         // Set up while hidden (e.g. a band song opened from the project list), the sheet has no
         // width and alphaTab draws nothing; draw it again once it can be seen.
         let width = viewport.current.clientWidth;
@@ -131,8 +155,10 @@ export function Notation({
           width = next;
         });
         resize.observe(viewport.current);
+        if (stack) instance.scoreLoaded.on((score) => paleSoloBars(at, score, stack, false));
+        const own = track < 0 ? doc.tracks[0].id : track;
         if (doc.gp && !doc.edited)
-          instance.load(new Uint8Array(doc.gp), [track < 0 ? doc.tracks[0].id : track]);
+          instance.load(new Uint8Array(doc.gp), stack && stack.track !== own ? [own, stack.track] : [own]);
         else instance.tex(notationTex(renderedNotes, doc.bpm, doc.duration, staff === 'tab'));
       })
       .catch((e) => {
@@ -147,7 +173,9 @@ export function Notation({
       api.current?.destroy();
       api.current = null;
     };
-  }, [doc, track, notes, staff, singleTrack, voice]);
+    // The solo track is read through its key; a new drawing is needed only when that changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, track, notes, staff, singleTrack, voice, stackKey]);
 
   useEffect(() => {
     sync.current();

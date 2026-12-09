@@ -18,7 +18,7 @@ mod jam;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[path = "jam_mobile.rs"]
 mod jam;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+// The engine's side of a jam lives in the player, which also runs on Android and iOS.
 #[path = "../../shared/jam_ring.rs"]
 mod jam_ring;
 mod jellyfin;
@@ -27,10 +27,15 @@ mod lyrics_align;
 mod midi;
 mod native_audio;
 mod notes_ocr;
+#[cfg(any(target_os = "android", test))]
+mod notes_ocr_mobile;
 #[path = "../../shared/platform_paths.rs"]
 mod platform_paths;
+mod project_exchange;
 mod projects;
 mod rhythm_analysis;
+mod score_align;
+mod score_align_command;
 mod sound_bank;
 mod stem_audio;
 mod tab;
@@ -39,6 +44,7 @@ mod tab_tools;
 #[cfg(feature = "python-tab-tools")]
 #[path = "tab_tools_python.rs"]
 mod tab_tools;
+mod usb_audio;
 mod web_access;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -275,14 +281,84 @@ fn save_sessions(
     fs::rename(temporary, path).map_err(|e| e.to_string())
 }
 
+/// Lines from the interface's playback log (`src/debugLog.ts`), appended to
+/// Documents/LoopStudio-debug.txt so they can be read in the Files app. Only iOS writes; a
+/// file over 2 MB starts over.
+#[tauri::command]
+fn debug_log(lines: Vec<String>) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    {
+        use std::io::Write;
+        let Some(home) = std::env::var_os("HOME") else {
+            return Ok(());
+        };
+        let folder = std::path::Path::new(&home).join("Documents");
+        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        let path = folder.join("LoopStudio-debug.txt");
+        let fresh = std::fs::metadata(&path).is_ok_and(|m| m.len() > 2 * 1024 * 1024);
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(!fresh)
+            .truncate(fresh)
+            .open(path)
+            .map_err(|e| e.to_string())?;
+        for line in lines.iter().take(500) {
+            writeln!(file, "{}", line.chars().take(2000).collect::<String>())
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = lines;
+    Ok(())
+}
+
+/// iOS shows no panic message anywhere: write it with its backtrace to
+/// Documents/LoopStudio-crash.txt, which the Files app shows under "On My iPhone".
+#[cfg(target_os = "ios")]
+fn write_panics_to_documents() {
+    use std::io::Write;
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(home) = std::env::var_os("HOME") {
+            let folder = std::path::Path::new(&home).join("Documents");
+            let _ = std::fs::create_dir_all(&folder);
+            let time = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or_default();
+            let thread = std::thread::current();
+            let text = format!(
+                "LoopStudio {} panic at unix time {time} in thread {:?}:\n{info}\n\n{}\n\n",
+                env!("CARGO_PKG_VERSION"),
+                thread.name().unwrap_or("?"),
+                std::backtrace::Backtrace::force_capture()
+            );
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(folder.join("LoopStudio-crash.txt"))
+            {
+                let _ = file.write_all(text.as_bytes());
+            }
+        }
+        default(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "ios")]
+    write_panics_to_documents();
     tauri::Builder::default()
         .setup(|app| {
-            platform_paths::install_resources(
-                &app.path().resource_dir()?,
-                &app.path().app_data_dir()?,
-            )?;
+            if let Ok(dir) = native_audio::fx::commands::library_dir(app.handle()) {
+                native_audio::fx::store::set_library_dir(dir);
+            }
+            // iOS has no resource folder for Tauri ("unknown path"); no runtimes ship there.
+            if let Ok(resources) = app.path().resource_dir() {
+                platform_paths::install_resources(&resources, &app.path().app_data_dir()?)?;
+            }
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
@@ -322,6 +398,7 @@ pub fn run() {
             global_settings::load_global_settings,
             global_settings::save_global_settings,
             rhythm_analysis::analyze_loop_rhythm,
+            rhythm_analysis::estimate_rhythm_samples,
             load_sessions,
             save_sessions,
             projects::list_projects,
@@ -334,6 +411,10 @@ pub fn run() {
             projects::save_project,
             projects::save_project_material,
             projects::load_project_material,
+            project_exchange::export_estimate,
+            project_exchange::export_pack,
+            project_exchange::inspect_pack,
+            project_exchange::import_pack,
             tab_tools::tab_tools_status,
             tab_tools::stage_tab_input,
             tab_tools::prepare_tab_video,
@@ -343,11 +424,14 @@ pub fn run() {
             tab_tools::cancel_tab_tool,
             tab_tools::save_tab_artifact,
             i18n::set_language,
+            debug_log,
             midi::midi_start,
             midi::midi_stop,
             lyrics_align::lyrics_model_status,
             lyrics_align::lyrics_model_download,
             lyrics_align::lyrics_align,
+            score_align_command::score_align,
+            score_align_command::score_align_report,
             band_sync::band_host_start,
             band_sync::band_host_stop,
             band_sync::band_host_status,
@@ -372,6 +456,8 @@ pub fn run() {
             jellyfin::jellyfin_cache_size,
             jellyfin::jellyfin_clear_cache,
             notes_ocr::notes_ocr_status,
+            #[cfg(target_os = "android")]
+            notes_ocr::install_notes_ocr_models,
             notes_ocr::run_notes_ocr,
             notes_ocr::cancel_notes_ocr,
             notes_ocr::save_notes_ocr_result,
@@ -381,6 +467,7 @@ pub fn run() {
             fingering_command::assign_fingerings,
             analysis::analysis_ready,
             analysis::stage_media,
+            analysis::stage_media_chunk,
             analysis::analyze_passage,
             analysis::cancel_analysis,
             stem_audio::stem_audio,
@@ -390,11 +477,19 @@ pub fn run() {
             native_audio::devices::set_native_audio_settings,
             native_audio::engine::native_engine_open,
             native_audio::engine::native_engine_close,
+            native_audio::engine::native_engine_status,
+            native_audio::engine::native_nam_accelerate,
             native_audio::engine::native_engine_command,
             native_audio::engine::native_engine_stems,
             native_audio::engine::native_engine_take,
             native_audio::engine::native_engine_fx,
+            native_audio::engine::native_fx_prepare,
             native_audio::engine::native_monitor,
+            native_audio::engine::native_tuner,
+            usb_audio::usb_audio_start,
+            usb_audio::usb_audio_stop,
+            usb_audio::usb_audio_status,
+            usb_audio::usb_audio_attach,
             native_audio::fx::commands::native_fx_builtins,
             native_audio::fx::commands::fx_presets,
             native_audio::fx::commands::fx_preset_save,

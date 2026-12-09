@@ -8,9 +8,12 @@
 //! original and the tracks wrap at the same song position without a gap.
 
 use super::feed::STEM_RATE;
+use super::fx::switch::{self, FxSlot, Switch};
 use super::fx::Chain;
+use super::monitor::MonitorFeed;
 use super::stretch::Stretch;
 use super::take_stretch::{self, TakeStretch};
+use super::tuner::TunerTap;
 use crate::jam_ring::Ring;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
@@ -65,26 +68,39 @@ pub enum Command {
     /// A recorded take to hear along, or none.
     Take(Option<TakeSound>),
     TakeGains(Vec<f32>),
-    /// Effect chains for the take's tracks, by track (none: the track plays dry).
-    TakeFx(Vec<Option<Chain>>),
+    /// Effect chains for the take's tracks, by track, at once (a dry slot: the track plays
+    /// dry). Use it when the tracks change; [`Command::SwitchTakeFx`] fades.
+    TakeFx(Vec<FxSlot>),
+    /// Fades the take's chains to new ones, slot by slot.
+    SwitchTakeFx(Vec<Switch>),
     /// The monitored inputs, as the input callback hands them over (none: no monitoring).
     Monitor(Option<MonitorFeed>),
-    /// Effect chains for the monitored inputs, in the feed's channel order.
-    MonitorFx(Vec<Option<Chain>>),
+    /// Effect chains for the monitored inputs, in the feed's channel order, at once. Use it when
+    /// the feed changes; [`Command::SwitchMonitorFx`] fades.
+    MonitorFx(Vec<FxSlot>),
+    /// Fades the monitored inputs' chains to new ones, slot by slot.
+    SwitchMonitorFx(Vec<Switch>),
     /// Silences the recording and the tracks (to hear the take alone).
     SongMuted(bool),
-    /// A jam session's rings (see `crate::jam`), or none.
+    /// The tuner's end of a monitored input (none: the tuner is closed).
+    Tuner(Option<TunerTap>),
+    /// A jam session's rings (see `crate::jam`), or none. Not sent on Android yet.
+    #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
     Jam(Option<JamLink>),
     /// Whether the jam sends the whole mix (song and playing) or only the monitored inputs.
+    #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
     JamSendSong(bool),
     /// The level of what comes from the network.
+    #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
     JamGain(f32),
     /// Frames to keep waiting from the network (the jitter buffer).
+    #[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
     JamBuffer(usize),
 }
 
 /// A jam session as the player sees it: what it hears goes out through `send`, what the others
 /// play comes in through `receive` (both stereo, at the device's rate).
+#[cfg_attr(any(target_os = "android", target_os = "ios"), allow(dead_code))]
 pub struct JamLink {
     pub send: Ring,
     pub receive: Ring,
@@ -100,13 +116,6 @@ pub struct JamStats {
     pub skips: AtomicU64,
     /// Frames waiting from the network at the last block.
     pub buffered: AtomicU64,
-}
-
-/// Monitoring: the input callback writes the monitored inputs' samples here (interleaved,
-/// `channels` per frame); the output callback reads them a block later and mixes them in.
-pub struct MonitorFeed {
-    pub consumer: rtrb::Consumer<f32>,
-    pub channels: usize,
 }
 
 /// A take as the player mixes it in: mono tracks at their own rate, laid at the song time they
@@ -204,18 +213,21 @@ pub struct Player {
     take: Option<TakeSound>,
     take_gains: Vec<f32>,
     take_applied: Vec<f32>,
-    take_fx: Vec<Option<Chain>>,
+    take_fx: Vec<FxSlot>,
     take_stretch: Option<TakeStretch>,
     /// One take track before and after its chain.
     fx_left: Vec<f32>,
     fx_right: Vec<f32>,
+    /// The same through the chain fading out after a switch.
+    fx_old_left: Vec<f32>,
+    fx_old_right: Vec<f32>,
+    /// Chains done with, to be freed outside the callback (see [`Player::hand_trash`]).
+    trash: Vec<Chain>,
     monitor: Option<MonitorFeed>,
-    monitor_fx: Vec<Option<Chain>>,
-    /// Whether a block of input is waiting; until then (and after running dry) nothing is
-    /// read, so that the input arrives in whole blocks.
-    monitor_primed: bool,
+    monitor_fx: Vec<FxSlot>,
     monitor_input: Vec<f32>,
     song_muted: bool,
+    tuner: Option<TunerTap>,
     jam: Option<JamLink>,
     jam_send_song: bool,
     jam_gain: f32,
@@ -230,6 +242,25 @@ pub struct Player {
 fn grow(buffer: &mut Vec<f32>, len: usize) {
     if buffer.len() < len {
         buffer.resize(len, 0.0);
+    }
+}
+
+/// Fades each slot of `slots` as `switches` says; a chain for a slot that is not there any more
+/// (the inputs changed meanwhile) goes to `trash`.
+fn apply_switches(slots: &mut [FxSlot], switches: Vec<Switch>, len: usize, trash: &mut Vec<Chain>) {
+    for (i, change) in switches.into_iter().enumerate() {
+        match change {
+            Switch::Keep => {}
+            Switch::To(chain) => match slots.get_mut(i) {
+                Some(slot) => slot.switch(chain, len, trash),
+                None => trash.extend(chain),
+            },
+            Switch::Adjust(state) => {
+                if let Some(slot) = slots.get_mut(i) {
+                    slot.adjust(&state);
+                }
+            }
+        }
     }
 }
 
@@ -262,11 +293,14 @@ impl Player {
             take_stretch: None,
             fx_left: vec![0.0; 4096],
             fx_right: vec![0.0; 4096],
+            fx_old_left: vec![0.0; 4096],
+            fx_old_right: vec![0.0; 4096],
+            trash: Vec::with_capacity(16),
             monitor: None,
             monitor_fx: Vec::new(),
-            monitor_primed: false,
             monitor_input: vec![0.0; 2 * 4096],
             song_muted: false,
+            tuner: None,
             jam: None,
             jam_send_song: false,
             jam_gain: 1.0,
@@ -275,6 +309,21 @@ impl Player {
             monitor_mix: Vec::new(),
             jam_input: Vec::new(),
         }
+    }
+
+    /// Frames a chain switch fades over.
+    fn fade_frames(&self) -> usize {
+        (switch::FADE_SECONDS * self.device_rate as f64) as usize
+    }
+
+    /// Whether chains wait to be freed (see [`Self::hand_trash`]).
+    pub fn has_trash(&self) -> bool {
+        !self.trash.is_empty()
+    }
+
+    /// Moves the chains done with into `bin`, which is emptied outside the callback.
+    pub fn hand_trash(&mut self, bin: &mut Vec<Chain>) {
+        bin.append(&mut self.trash);
     }
 
     pub fn duration(&self) -> f64 {
@@ -380,13 +429,25 @@ impl Player {
                 self.take = take;
             }
             Command::TakeGains(gains) => self.take_gains = gains,
-            Command::TakeFx(chains) => self.take_fx = chains,
-            Command::Monitor(feed) => {
-                self.monitor = feed;
-                self.monitor_primed = false;
+            Command::TakeFx(slots) => {
+                switch::clear(&mut self.take_fx, &mut self.trash);
+                self.take_fx = slots;
             }
-            Command::MonitorFx(chains) => self.monitor_fx = chains,
+            Command::SwitchTakeFx(switches) => {
+                let len = self.fade_frames();
+                apply_switches(&mut self.take_fx, switches, len, &mut self.trash);
+            }
+            Command::Monitor(feed) => self.monitor = feed,
+            Command::MonitorFx(slots) => {
+                switch::clear(&mut self.monitor_fx, &mut self.trash);
+                self.monitor_fx = slots;
+            }
+            Command::SwitchMonitorFx(switches) => {
+                let len = self.fade_frames();
+                apply_switches(&mut self.monitor_fx, switches, len, &mut self.trash);
+            }
             Command::SongMuted(muted) => self.song_muted = muted,
+            Command::Tuner(tap) => self.tuner = tap,
             Command::Jam(link) => {
                 if link.is_some() {
                     // Room to work in now, not in the first blocks of the session.
@@ -404,8 +465,8 @@ impl Player {
             }
             Command::Seek(time) => {
                 // A jump in the song: no tail of the old place in the take's chains.
-                for chain in self.take_fx.iter_mut().flatten() {
-                    chain.reset();
+                for slot in &mut self.take_fx {
+                    slot.reset(&mut self.trash);
                 }
                 let time = if self.playing {
                     self.inside(time)
@@ -644,6 +705,7 @@ impl Player {
         // The monitored inputs sound whether the song plays or not.
         if self.jam.is_none() {
             self.mix_monitor(out);
+            self.mute_for_tuner(out);
             return;
         }
         // A jam: the monitored inputs apart first, so that they can go out alone.
@@ -665,6 +727,14 @@ impl Player {
         }
         self.monitor_mix = monitored;
         self.mix_jam(out);
+        self.mute_for_tuner(out);
+    }
+
+    /// While tuning with "mute", nothing goes out (the song and everything else go on).
+    fn mute_for_tuner(&self, out: &mut [f32]) {
+        if self.tuner.as_ref().is_some_and(|tuner| tuner.mute) {
+            out.fill(0.0);
+        }
     }
 
     /// Adds what comes from the network, after `jam_buffer` frames of waiting.
@@ -710,47 +780,48 @@ impl Player {
             return;
         };
         let frames = out.len() / 2;
-        let channels = feed.channels.max(1);
-        let mut available = feed.consumer.slots() / channels;
-        if !self.monitor_primed {
-            if available < frames {
-                return;
-            }
-            self.monitor_primed = true;
-        }
-        // The input runs ahead (two devices, two clocks): drop down to one block of delay.
-        if available > 3 * frames {
-            if let Ok(chunk) = feed.consumer.read_chunk((available - frames) * channels) {
-                chunk.commit_all();
-            }
-            available = frames;
-        }
-        let read = available.min(frames);
-        if read < frames {
-            // Ran dry: wait for a whole block again.
-            self.monitor_primed = false;
-        }
+        let channels = feed.channels;
         grow(&mut self.monitor_input, frames * channels);
         let input = &mut self.monitor_input[..frames * channels];
-        input.fill(0.0);
-        if read > 0 {
-            if let Ok(chunk) = feed.consumer.read_chunk(read * channels) {
-                let (first, second) = chunk.as_slices();
-                input[..first.len()].copy_from_slice(first);
-                input[first.len()..first.len() + second.len()].copy_from_slice(second);
-                chunk.commit_all();
+        if !feed.read(input) {
+            return;
+        }
+        // The tuner hears its input dry, before the chain.
+        if let Some(tuner) = &mut self.tuner {
+            if tuner.slot < channels {
+                let room = frames.min(tuner.producer.slots());
+                if let Ok(chunk) = tuner.producer.write_chunk_uninit(room) {
+                    let slot = tuner.slot;
+                    chunk.fill_from_iter((0..room).map(|i| input[i * channels + slot]));
+                }
             }
         }
         grow(&mut self.fx_left, frames);
         grow(&mut self.fx_right, frames);
+        grow(&mut self.fx_old_left, frames);
+        grow(&mut self.fx_old_right, frames);
         for c in 0..channels {
+            // An input opened only for the tuner is not heard and costs no chain.
+            if self
+                .tuner
+                .as_ref()
+                .is_some_and(|tuner| tuner.slot == c && !tuner.heard)
+            {
+                continue;
+            }
             let left = &mut self.fx_left[..frames];
             for (i, sample) in left.iter_mut().enumerate() {
                 *sample = input[i * channels + c];
             }
             let right = &mut self.fx_right[..frames];
-            match self.monitor_fx.get_mut(c).and_then(Option::as_mut) {
-                Some(chain) => chain.process(left, right),
+            match self.monitor_fx.get_mut(c) {
+                Some(slot) => slot.process(
+                    left,
+                    right,
+                    &mut self.fx_old_left,
+                    &mut self.fx_old_right,
+                    &mut self.trash,
+                ),
                 None => right.copy_from_slice(left),
             }
             for i in 0..frames {
@@ -912,6 +983,8 @@ impl Player {
         let per_song_second = take.rate as f64 / take.tempo;
         grow(&mut self.fx_left, frames);
         grow(&mut self.fx_right, frames);
+        grow(&mut self.fx_old_left, frames);
+        grow(&mut self.fx_old_right, frames);
         // At another tempo or pitch: all tracks through the stretcher at once.
         let stretched = match (&mut self.take_stretch, raw) {
             (Some(stretch), false) => Some(stretch.render(
@@ -977,8 +1050,14 @@ impl Player {
                 *sample = track[f] + (track[f + 1] - track[f]) * frac;
             }
             let right = &mut self.fx_right[..frames];
-            match self.take_fx.get_mut(t).and_then(Option::as_mut) {
-                Some(chain) => chain.process(left, right),
+            match self.take_fx.get_mut(t) {
+                Some(slot) => slot.process(
+                    left,
+                    right,
+                    &mut self.fx_old_left,
+                    &mut self.fx_old_right,
+                    &mut self.trash,
+                ),
                 None => right.copy_from_slice(left),
             }
             for i in 0..frames {
@@ -1301,11 +1380,8 @@ mod tests {
         };
         let mut player = Player::new(original, rate);
         let (mut producer, consumer) = rtrb::RingBuffer::new(8192);
-        player.apply(Command::Monitor(Some(MonitorFeed {
-            consumer,
-            channels: 1,
-        })));
-        player.apply(Command::MonitorFx(vec![None]));
+        player.apply(Command::Monitor(Some(MonitorFeed::new(consumer, 1))));
+        player.apply(Command::MonitorFx(switch::slots(vec![None])));
         let stats = Arc::new(JamStats::default());
         player.apply(Command::Jam(Some(JamLink {
             send: region.ring(Direction::ToNet),
@@ -1373,18 +1449,15 @@ mod tests {
         };
         let mut player = Player::new(original, rate);
         let (mut producer, consumer) = rtrb::RingBuffer::new(4096);
-        player.apply(Command::Monitor(Some(MonitorFeed {
-            consumer,
-            channels: 2,
-        })));
+        player.apply(Command::Monitor(Some(MonitorFeed::new(consumer, 2))));
         let spec = super::super::fx::ChainSpec {
             links: Vec::new(),
             level_db: -6.0206,
         };
-        player.apply(Command::MonitorFx(vec![
+        player.apply(Command::MonitorFx(switch::slots(vec![
             Some(Chain::build(&spec, rate).unwrap()),
             None,
-        ]));
+        ])));
         let mut out = vec![0f32; 2 * 128];
         // Nothing waiting yet: silence, not a half block.
         player.render(&mut out);
@@ -1397,9 +1470,9 @@ mod tests {
         player.render(&mut out);
         assert!((out[10] - 0.3).abs() < 1e-3, "{}", out[10]);
         assert!((out[11] - 0.3).abs() < 1e-3, "{}", out[11]);
-        // Far too much waiting (a faster input clock): only the last block is heard.
-        for i in 0..1000 {
-            producer.push(if i < 744 { 9.0 } else { 0.2 }).unwrap();
+        // A larger input burst plays from the beginning through the same chain.
+        for i in 0..1024 {
+            producer.push(if i < 128 { 0.2 } else { 0.6 }).unwrap();
             producer.push(0.0).unwrap();
         }
         player.render(&mut out);
@@ -1408,6 +1481,58 @@ mod tests {
         player.apply(Command::Monitor(None));
         player.render(&mut out);
         assert!(out.iter().all(|v| *v == 0.0));
+    }
+
+    #[test]
+    fn the_tuner_gets_its_input_dry_and_can_silence_the_output() {
+        let rate = 48_000;
+        let original = Original {
+            rate,
+            data: Arc::new(vec![0.0; 2 * rate as usize]),
+        };
+        let mut player = Player::new(original, rate);
+        let (mut producer, consumer) = rtrb::RingBuffer::new(4096);
+        player.apply(Command::Monitor(Some(MonitorFeed::new(consumer, 2))));
+        let spec = super::super::fx::ChainSpec {
+            links: Vec::new(),
+            level_db: -6.0206,
+        };
+        player.apply(Command::MonitorFx(switch::slots(vec![
+            Some(Chain::build(&spec, rate).unwrap()),
+            None,
+        ])));
+        // Input 2 is open only for the tuner: not heard.
+        let (tap_producer, mut tap_consumer) = rtrb::RingBuffer::new(1024);
+        player.apply(Command::Tuner(Some(TunerTap {
+            slot: 1,
+            producer: tap_producer,
+            heard: false,
+            mute: false,
+        })));
+        let mut out = vec![0f32; 2 * 128];
+        for _ in 0..128 {
+            producer.push(0.4).unwrap();
+            producer.push(0.1).unwrap();
+        }
+        player.render(&mut out);
+        assert!((out[10] - 0.2).abs() < 1e-3, "{}", out[10]);
+        assert_eq!(tap_consumer.slots(), 128);
+        assert_eq!(tap_consumer.pop(), Ok(0.1));
+        // Muted while tuning: nothing goes out, the tuner still hears.
+        let (tap_producer, mut tap_consumer) = rtrb::RingBuffer::new(1024);
+        player.apply(Command::Tuner(Some(TunerTap {
+            slot: 0,
+            producer: tap_producer,
+            heard: true,
+            mute: true,
+        })));
+        for _ in 0..128 {
+            producer.push(0.4).unwrap();
+            producer.push(0.1).unwrap();
+        }
+        player.render(&mut out);
+        assert!(out.iter().all(|v| *v == 0.0));
+        assert_eq!(tap_consumer.pop(), Ok(0.4));
     }
 
     #[test]
@@ -1430,14 +1555,18 @@ mod tests {
             level_db: -6.0206,
         };
         let chain = Chain::build(&spec, rate).unwrap();
-        player.apply(Command::TakeFx(vec![Some(chain)]));
+        player.apply(Command::TakeFx(switch::slots(vec![Some(chain)])));
         player.apply(Command::Play(0.0));
         let out = run(&mut player, 1.0, 480);
         let middle = (out.len() / 2) & !1;
         assert!((out[middle] - 0.25).abs() < 0.01, "{}", out[middle]);
         assert!((out[middle + 1] - 0.25).abs() < 0.01, "{}", out[middle + 1]);
         // Without a chain the track plays dry again.
-        player.apply(Command::TakeFx(vec![None]));
+        player.apply(Command::TakeFx(switch::slots(vec![None])));
+        assert!(
+            player.has_trash(),
+            "the chain is freed outside the callback"
+        );
         let out = run(&mut player, 0.5, 480);
         let middle = (out.len() / 2) & !1;
         assert!((out[middle] - 0.5).abs() < 0.01, "{}", out[middle]);

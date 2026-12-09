@@ -29,12 +29,88 @@ pub struct ChainSpec {
 struct Link {
     plugin: Box<dyn Plugin>,
     bypass: bool,
+    /// A switch on or off in progress.
+    ramp: Option<Ramp>,
 }
+
+/// A link fading in (`on`) or out, `done` frames into [`Chain::ramp_len`].
+struct Ramp {
+    on: bool,
+    done: usize,
+}
+
+/// How long switching a link on or off fades, in seconds.
+const RAMP_SECONDS: f64 = 0.01;
+/// Longest block a link fades in; longer blocks switch at once.
+const RAMP_BLOCK: usize = 8192;
 
 /// A chain ready for the audio callback.
 pub struct Chain {
     links: Vec<Link>,
     level: f32,
+    ramp_len: usize,
+    /// The signal before a fading link.
+    dry_left: Vec<f32>,
+    dry_right: Vec<f32>,
+}
+
+/// How one link sounds: on or off, and its parameter values in the plugin's order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkState {
+    pub bypass: bool,
+    pub values: Vec<f64>,
+}
+
+/// Every link's switch and values, and the level: what a scene changes in a chain.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChainState {
+    pub links: Vec<LinkState>,
+    pub level: f32,
+}
+
+fn level_gain(db: f64) -> f32 {
+    if db.is_finite() {
+        db_to_gain(db.clamp(-60.0, 24.0)) as f32
+    } else {
+        1.0
+    }
+}
+
+impl ChainSpec {
+    /// Whether `other` has the same links with the same files: then a chain built from one
+    /// becomes the other by switches and values alone, without loading anything.
+    pub fn same_structure(&self, other: &ChainSpec) -> bool {
+        self.links.len() == other.links.len()
+            && self
+                .links
+                .iter()
+                .zip(&other.links)
+                .all(|(a, b)| a.kind == b.kind && a.files == b.files)
+    }
+
+    /// The switches and values a chain built from this spec has.
+    pub fn state(&self) -> Result<ChainState, String> {
+        let links = self
+            .links
+            .iter()
+            .map(|link| {
+                let params = builtin::params(&link.kind).ok_or_else(|| unknown(&link.kind))?;
+                Ok(LinkState {
+                    bypass: link.bypass,
+                    values: params
+                        .iter()
+                        .map(|info| {
+                            info.clamp(link.params.get(info.id).copied().unwrap_or(info.default))
+                        })
+                        .collect(),
+                })
+            })
+            .collect::<Result<_, String>>()?;
+        Ok(ChainState {
+            links,
+            level: level_gain(self.level_db),
+        })
+    }
 }
 
 fn unknown(kind: &str) -> String {
@@ -56,20 +132,49 @@ impl Chain {
                 if !plugin.files().iter().any(|f| f.id == slot) {
                     return Err(unknown(&format!("{}/{slot}", link.kind)));
                 }
-                plugin.load_file(slot, std::path::Path::new(path))?;
+                plugin.load_file(slot, &super::store::locate(std::path::Path::new(path)))?;
             }
             plugin.activate(rate)?;
             links.push(Link {
                 plugin,
                 bypass: link.bypass,
+                ramp: None,
             });
         }
-        let level = if spec.level_db.is_finite() {
-            db_to_gain(spec.level_db.clamp(-60.0, 24.0)) as f32
-        } else {
-            1.0
-        };
-        Ok(Self { links, level })
+        Ok(Self {
+            links,
+            level: level_gain(spec.level_db),
+            ramp_len: ((rate as f64 * RAMP_SECONDS) as usize).max(1),
+            dry_left: vec![0.0; RAMP_BLOCK],
+            dry_right: vec![0.0; RAMP_BLOCK],
+        })
+    }
+
+    /// Sets switches, values and level as `state` says (made from a spec of the same structure;
+    /// any other is ignored). With `smooth` a link switched on or off fades over 10 ms; one
+    /// switched on starts without the tails of before. No allocation: fit for the callback.
+    pub fn adjust(&mut self, state: &ChainState, smooth: bool) {
+        if state.links.len() != self.links.len() {
+            return;
+        }
+        for (link, want) in self.links.iter_mut().zip(&state.links) {
+            for (info, &value) in link.plugin.params().iter().zip(&want.values) {
+                if link.plugin.param(info.id) != Some(value) {
+                    link.plugin.set_param(info.id, value);
+                }
+            }
+            if want.bypass != link.bypass {
+                if !want.bypass {
+                    link.plugin.reset();
+                }
+                link.bypass = want.bypass;
+                link.ramp = smooth.then_some(Ramp {
+                    on: !want.bypass,
+                    done: 0,
+                });
+            }
+        }
+        self.level = state.level;
     }
 
     pub fn is_empty(&self) -> bool {
@@ -83,19 +188,70 @@ impl Chain {
         }
     }
 
+    /// The kind of every link, in order (bypassed ones too).
+    pub fn kinds(&self) -> Vec<&'static str> {
+        self.links.iter().map(|link| link.plugin.kind()).collect()
+    }
+
     /// Runs the mono signal in `left` through the chain; `right` gets the second channel.
     /// Both slices must have the same length; `right`'s content on entry does not matter.
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32]) {
+        self.process_with(left, right, |_, run| run());
+    }
+
+    /// Like [`Self::process`], adding each link's time in seconds to `spent` (one entry per
+    /// link, as [`Self::kinds`] lists them; bypassed links add nothing). No allocation.
+    pub fn process_measured(&mut self, left: &mut [f32], right: &mut [f32], spent: &mut [f64]) {
+        self.process_with(left, right, |i, run| {
+            let started = std::time::Instant::now();
+            run();
+            if let Some(s) = spent.get_mut(i) {
+                *s += started.elapsed().as_secs_f64();
+            }
+        });
+    }
+
+    #[inline(always)]
+    fn process_with(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        mut around: impl FnMut(usize, &mut dyn FnMut()),
+    ) {
         let mut mono = true;
-        for link in &mut self.links {
-            if link.bypass {
+        let frames = left.len();
+        let ramp_len = self.ramp_len;
+        for (i, link) in self.links.iter_mut().enumerate() {
+            if link.bypass && link.ramp.is_none() {
                 continue;
             }
             if mono && link.plugin.stereo() {
                 right.copy_from_slice(left);
                 mono = false;
             }
-            link.plugin.process(left, right);
+            let Some(ramp) = link.ramp.as_mut().filter(|_| frames <= RAMP_BLOCK) else {
+                // No fade, or a block too long for one: the switch holds at once.
+                link.ramp = None;
+                if !link.bypass {
+                    around(i, &mut || link.plugin.process(left, right));
+                }
+                continue;
+            };
+            let (dry_left, dry_right) =
+                (&mut self.dry_left[..frames], &mut self.dry_right[..frames]);
+            dry_left.copy_from_slice(left);
+            dry_right.copy_from_slice(right);
+            around(i, &mut || link.plugin.process(left, right));
+            for j in 0..frames {
+                let x = ((ramp.done + j + 1) as f32 / ramp_len as f32).min(1.0);
+                let wet = if ramp.on { x } else { 1.0 - x };
+                left[j] = left[j] * wet + dry_left[j] * (1.0 - wet);
+                right[j] = right[j] * wet + dry_right[j] * (1.0 - wet);
+            }
+            ramp.done += frames;
+            if ramp.done >= ramp_len {
+                link.ramp = None;
+            }
         }
         if mono {
             right.copy_from_slice(left);
@@ -122,6 +278,31 @@ mod tests {
     }
 
     #[test]
+    fn measured_processing_sounds_the_same_and_times_each_link() {
+        let mut off = link("reverb", &[]);
+        off.bypass = true;
+        let spec = ChainSpec {
+            links: vec![link("gate", &[]), link("eq", &[]), off, link("reverb", &[])],
+            level_db: -3.0,
+        };
+        let mut plain = Chain::build(&spec, 48_000).unwrap();
+        let mut measured = Chain::build(&spec, 48_000).unwrap();
+        assert_eq!(measured.kinds(), vec!["gate", "eq", "reverb", "reverb"]);
+        let signal: Vec<f32> = (0..4_800).map(|i| (i as f32 * 0.03).sin() * 0.3).collect();
+        let (mut l1, mut r1) = (signal.clone(), vec![0.0; 4_800]);
+        let (mut l2, mut r2) = (signal, vec![0.0; 4_800]);
+        let mut spent = vec![0.0; 4];
+        plain.process(&mut l1, &mut r1);
+        measured.process_measured(&mut l2, &mut r2, &mut spent);
+        assert_eq!((l1, r1), (l2, r2));
+        assert!(
+            spent[0] > 0.0 && spent[1] > 0.0 && spent[3] > 0.0,
+            "{spent:?}"
+        );
+        assert_eq!(spent[2], 0.0, "a bypassed link takes no time");
+    }
+
+    #[test]
     fn an_empty_chain_copies_the_guitar_to_both_sides() {
         let mut chain = Chain::build(&ChainSpec::default(), 48_000).unwrap();
         let mut left = vec![0.5, -0.25, 0.125];
@@ -142,6 +323,45 @@ mod tests {
         let mut right = vec![0.0; 4];
         chain.process(&mut left, &mut right);
         assert!((left[0] - 0.5).abs() < 1e-3 && (right[3] - 0.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_scene_switches_links_and_values_without_a_rebuild_and_fades() {
+        let base = ChainSpec {
+            links: vec![
+                link("eq", &[("bass", 0.0)]),
+                link("reverb", &[("mix", 30.0)]),
+            ],
+            level_db: 0.0,
+        };
+        let mut scene = base.clone();
+        scene.links[1].bypass = true;
+        scene.links[0].params.insert("bass".into(), 6.0);
+        scene.level_db = -6.0;
+        assert!(base.same_structure(&scene));
+        let mut other = base.clone();
+        other.links[1].kind = "gate".into();
+        assert!(!base.same_structure(&other));
+
+        let mut chain = Chain::build(&base, 48_000).unwrap();
+        let mut built = Chain::build(&scene, 48_000).unwrap();
+        chain.adjust(&scene.state().unwrap(), true);
+        assert_eq!(chain.links[0].plugin.param("bass"), Some(6.0));
+        assert!(chain.links[1].bypass && chain.links[1].ramp.is_some());
+        // The reverb fades out over 10 ms (480 frames), then sounds like the chain built so.
+        let signal: Vec<f32> = (0..2_048).map(|i| (i as f32 * 0.07).sin() * 0.3).collect();
+        let (mut l1, mut r1) = (signal.clone(), vec![0.0; 2_048]);
+        chain.process(&mut l1, &mut r1);
+        assert!(chain.links[1].ramp.is_none());
+        let (mut l2, mut r2) = (signal.clone(), vec![0.0; 2_048]);
+        built.process(&mut l2, &mut r2);
+        assert!(l1.iter().all(|v| v.is_finite()));
+        for i in 1_500..2_048 {
+            assert!((l1[i] - l2[i]).abs() < 1e-4, "{i}: {} {}", l1[i], l2[i]);
+        }
+        // A state of another structure is ignored.
+        chain.adjust(&ChainSpec::default().state().unwrap(), true);
+        assert_eq!(chain.links.len(), 2);
     }
 
     #[test]

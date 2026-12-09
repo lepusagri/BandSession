@@ -2,7 +2,7 @@
 
 Stand: 7. November 2026. Eine Android-Version lässt sich mit dem vorhandenen Tauri-/Rust-Kern bauen. Es wurden APKs für ARM64 (`aarch64`, typische aktuelle Telefone) und x86_64 (Emulator) erzeugt. Diese Dateien sind ausdrücklich eine **Android-Vorschau**, kein Ersatz für die vollständige Desktop-Anwendung.
 
-Die Vorschau hat die separate Anwendungs-ID `local.loopstudio.preview` und Versionsbezeichnung `0.8.1-preview.1`. Sie verwendet einen Debug-Schlüssel. Für eine reguläre Veröffentlichung wären ein verwalteter Release-Schlüssel, weitere Geräteprüfungen und die folgenden Portierungsarbeiten nötig.
+Die Vorschau hat die separate Anwendungs-ID `local.loopstudio.preview` und Versionsbezeichnung `0.9.0-preview.1`. Sie verwendet einen Debug-Schlüssel. Für eine reguläre Veröffentlichung wären ein verwalteter Release-Schlüssel, weitere Geräteprüfungen und die folgenden Portierungsarbeiten nötig.
 
 ## Tatsächlich auf diesem Rechner geprüft
 
@@ -19,14 +19,33 @@ Der Test `scripts/smoke-android.mjs` prüft in der installierten App:
 
 Die Dateitests verwenden DevTools zum Setzen des Dateiinputs und ausschließlich erzeugte Dateien im privaten Testverzeichnis der Vorschau. Der vollständige Ablauf durch verschiedene Android-Dokumentanbieter und Cloud-Dateiauswahlen ist damit noch nicht nachgewiesen. Hintergrundwiedergabe, Energiesparverhalten, Telefonunterbrechungen, ältere Android-Versionen und reale ARM64-Geräte sind ebenfalls nicht geprüft.
 
+## Seit Vorschau 2 auf Android
+
+- **Automatische Griffzuordnung**: Das Build-Skript nimmt die offizielle ONNX Runtime für Android (`com.microsoft.onnxruntime:onnxruntime-android:1.23.2`, MIT) ins APK auf und prüft, dass `libonnxruntime.so` für jede Architektur enthalten ist. Das Griffmodell (1,3 MB) wird beim ersten Gebrauch wie am Desktop mit fester Revision geladen.
+- **Downloads**: Android stellt rustls keine System-Zertifikate bereit; dort werden die Mozilla-Wurzelzertifikate (`webpki-roots`) verwendet. Betrifft das Griffmodell und die optionale Klangbibliothek „MS Basic“ (51 MB).
+- **Übungsfunktionen und Klänge**: Speed-Trainer, Einzähler, Audio-Engine (WebAssembly-AudioWorklet) und der SoundFont-Notenplayer laufen im WebView und brauchen keine eigene Portierung. Auf Geräten noch zu prüfen: Latenz und Last der Audio-Engine.
+
+## Seit Vorschau 3 auf Android
+
+- **Noten aus Foto / Scan / PDF** (Werkzeuge → „Noten aus Foto“): Die Rust-Portierung von homr (`native-omr`, AGPL-3.0) ist als Bibliothek in die App eingebaut und läuft im App-Prozess, weil Android keine Hilfsprogramme aus beschreibbaren App-Ordnern starten lässt. Sie nutzt dieselbe ONNX Runtime wie die Griffzuordnung. Die drei homr-Modelle (etwa 140 MB) lädt die App beim ersten Gebrauch auf Knopfdruck aus den homr-Releases und prüft jede Datei per SHA-256; danach arbeitet die Erkennung offline. PDFs rendert PDFium (`bblanchon/pdfium-binaries`, chromium/8179, BSD-3-Clause/Apache-2.0); das Build-Skript lädt die Android-Bibliothek mit fester Prüfsumme und prüft, dass `libpdfium.so` im APK liegt.
+- Im Container geprüft: Die Erkennung im Prozess liefert für die Testseiten dasselbe MusicXML wie das Desktop-Programm (`notes_ocr_mobile`-Tests). Auf Geräten noch zu prüfen: Speicherbedarf (Segmentierung einer ganzen Seite), Dauer und Wärme auf ARM64-Telefonen. „MusicXML speichern“ ist auf Android ausgeblendet, „Im Übungsraum öffnen“ funktioniert.
+- Die anderen Werkzeuge (PDF-to-GP5, Guitar Tab OMR) bleiben auf Android gesperrt.
+
+## Projekte und Jellyfin auf Android
+
+- **Projekte**: „Neues Projekt“ und „Aktuelle Sitzung als Projekt speichern“ sind freigeschaltet. Die Aufnahme kommt aus der Android-Dateiauswahl (bis 512 MB) oder aus Jellyfin und wird ins Projekt kopiert. Projekte liegen im privaten App-Speicher (`app_data_dir/projects`), weil Android keinen frei beschreibbaren gemeinsamen Ordner bietet; eine Ordnerwahl gibt es dort nicht. Geöffnet werden sie über „Zuletzt verwendet“. „Projekt öffnen“ für beliebige `.loopstudio`-Dateien bleibt dem Desktop vorbehalten (Content-URIs des Storage Access Framework werden noch nicht unterstützt).
+- **Jellyfin**: Anmelden, Bibliotheken durchsuchen und Videos/Songs holen funktioniert wie am Desktop, im Übungsraum und bei „Neues Projekt“.
+- **Weitere Funktionen ohne KI**: Globale Einstellungen (Sprache; die Analyse-Modelle sind auf Android ausgeblendet), Werkzeuge in der Handy-Navigation, „Mit leerer Partitur beginnen“, Partitur entfernen und die Tempo-/Takterkennung. Diese dekodiert den Loop auf Android im WebView (mono, 22050 Hz) statt mit ffmpeg und verwendet dieselbe Schätzung (`estimate_rhythm_samples`).
+- Weiterhin gesperrt: KI-gestützte Analyse (Spurtrennung, Notenerkennung) und die Tab-Erkennung (PDF-to-GP5, Guitar Tab OMR, Video-Ausschnitte). Exporte in gemeinsame Ordner (z. B. „MusicXML speichern“) brauchen noch den Storage Access Framework.
+- Noch auf Geräten zu prüfen: Wiedergabe großer Projekt- und Jellyfin-Videos über das Asset-Protokoll, Speicherbedarf beim Kopieren großer Aufnahmen.
+
 ## Noch nicht portierte Funktionen
 
 | Bereich | Aktueller Stand und nötige Arbeit |
 | --- | --- |
 | Demucs, Basic Pitch, MuScriptor, Rhythmusanalyse | Die Desktop-App startet externe Programme und benutzt Desktop-Laufzeitbibliotheken. Für Android sind passende NDK-Bibliotheken und eine mobile Ausführung innerhalb der App sowie Speicher-/Leistungstests nötig. |
-| PDF/OCR und Guitar Tab OMR | Die Desktop-Python-Laufzeit wird nicht in das APK gepackt. Der bisherige Python-Konverter und seine Bibliotheken können nicht unverändert übernommen werden. Eine Android-Laufzeit oder eine nachgewiesen gleichwertige native/ONNX-Pipeline müsste eigens integriert werden. |
-| Automatische Griffzuordnung | Die passende Android-ONNX-Laufzeit ist noch nicht eingebunden. MIDI-Tonhöhen bleiben als Noten erhalten; fehlende Griffzuordnungen werden angezeigt. |
-| Projektordner und externe Dateien | Android liefert über seine Dateiauswahl Content-URIs. Projektimport/-export benötigt eine Behandlung über den Storage Access Framework statt normaler Desktop-Dateipfade. Die Vorschau sperrt Projektaktionen. |
+| PDF-to-GP5 und Guitar Tab OMR | Die Desktop-Python-Laufzeit wird nicht in das APK gepackt. Der bisherige Python-Konverter und seine Bibliotheken können nicht unverändert übernommen werden. Eine Android-Laufzeit oder eine nachgewiesen gleichwertige native/ONNX-Pipeline müsste eigens integriert werden. (Die Notenerkennung aus Fotos ist seit Vorschau 3 portiert.) |
+| Projektimport/-export | Projekte im App-Speicher funktionieren (siehe oben). Projekte von außen öffnen oder in gemeinsame Ordner exportieren braucht noch den Storage Access Framework statt Desktop-Dateipfaden. |
 | Externer Guitar-Pro-Editor | Die Desktop-Integration startet Guitar Pro beziehungsweise Wine. Android benötigt eine eigene Intent-/Dokumentübergabe und ein abgestimmtes Verfahren für den Rückimport. |
 | Benutzeroberfläche | Grundansicht und Wiedergabe funktionieren. Eine vollständige Prüfung von Touch-Bedienung, Tablets, Tastatur, Drehung und allen Notenbearbeitungsfunktionen steht aus. |
 
@@ -50,7 +69,7 @@ Auf diesem Windows-System kann der offizielle Tauri-Build keine Symlinks anlegen
 Beispieltest auf dem Emulator:
 
 ```powershell
-.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/LoopStudio-0.8.1-Android-x86_64-Preview.apk
+.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/LoopStudio-0.9.0-Android-x86_64-Preview.apk
 node scripts/smoke-android.mjs --adb .installer/android/sdk/platform-tools/adb.exe --serial emulator-5554 --output .installer/evidence/android
 ```
 

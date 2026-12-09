@@ -1,14 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
-import { FolderOpen, FolderX, Plus, Play, Repeat2, FileAudio, Server, MoreHorizontal } from 'lucide-react';
+import {
+  FolderOpen,
+  FolderX,
+  Plus,
+  Play,
+  Repeat2,
+  FileAudio,
+  Server,
+  MoreHorizontal,
+  PackageOpen,
+} from 'lucide-react';
 import type { Session } from './music';
 import { projectSize, type NewProject, type RecentProject } from './projects';
-import { androidPreview } from './platform';
+import { fileAccept, mobileApp } from './platform';
 import { locale, t } from './i18n';
 import { JellyfinDialog, type JellyfinFetched } from './JellyfinDialog';
 import { mediaFileName } from './projects';
 import { SetlistPanel } from './SetlistPanel';
+import { stageMedia } from './stageMedia';
+import { MasterButton } from './MasterButton';
+import { ExportPanel, ImportPanel, choosePack } from './ExchangePanels';
 
 type Props = {
   projects: RecentProject[];
@@ -52,6 +65,9 @@ export function ProjectHome({
   const [menu, setMenu] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ project: RecentProject; size: number | null } | null>(null);
   const missing = projects.filter((item) => item.missing);
+  /** The project being exported, and the export file being imported. */
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [importing, setImporting] = useState<string | null>(null);
   function askDelete(project: RecentProject) {
     setMenu(null);
     setConfirm({ project, size: null });
@@ -68,10 +84,37 @@ export function ProjectHome({
   /** Recording picked from Jellyfin: already fetched to the local cache, copied into the project on create. */
   const [jellyfin, setJellyfin] = useState<JellyfinFetched | null>(null),
     [jellyfinOpen, setJellyfinOpen] = useState(false);
-  const jellyfinAvailable = isTauri() && !androidPreview;
+  const jellyfinAvailable = isTauri();
+  /** Android: a recording chosen in the system picker, copied into app storage (file name for the project). */
+  const [localFile, setLocalFile] = useState<string | null>(null),
+    [staging, setStaging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  async function stageAndroidFile(file: File) {
+    setLocalError('');
+    if (file.size > 512 * 1024 * 1024) {
+      setLocalError(t('On Android, recordings up to 512 MB can be used for projects.'));
+      return;
+    }
+    setStaging(true);
+    try {
+      const path = await stageMedia(file);
+      const fileName = file.name.replace(/\.[^.]+$/, '');
+      setSource(path);
+      setLocalFile(mediaFileName(file.name, file.name));
+      setJellyfin(null);
+      setInheritCurrent(false);
+      setName((old) => (!old || old === autoName ? fileName : old));
+      setAutoName(fileName);
+    } catch (e) {
+      setLocalError(String(e));
+    } finally {
+      setStaging(false);
+    }
+  }
   function pickJellyfin(media: JellyfinFetched) {
     setJellyfinOpen(false);
     setJellyfin(media);
+    setLocalFile(null);
     setSource(media.path);
     setInheritCurrent(false);
     setLocalError('');
@@ -99,6 +142,7 @@ export function ProjectHome({
       setForm(true);
       setInheritCurrent(true);
       setJellyfin(null);
+      setLocalFile(null);
       setSource(current.path);
       setName(current.name.replace(/\.[^.]+$/, ''));
     }
@@ -114,7 +158,19 @@ export function ProjectHome({
       setLocalError(String(e));
     }
   }
+  async function chooseImport() {
+    try {
+      const path = await choosePack();
+      if (path) setImporting(path);
+    } catch (e) {
+      setLocalError(String(e));
+    }
+  }
   async function chooseSource() {
+    if (mobileApp) {
+      fileInput.current?.click();
+      return;
+    }
     try {
       const path = await open({
         multiple: false,
@@ -145,6 +201,7 @@ export function ProjectHome({
           .replace(/\.[^.]+$/, '');
         setSource(path);
         setJellyfin(null);
+        setLocalFile(null);
         setInheritCurrent(false);
         if (!name || name === autoName) setName(fileName);
         setAutoName(fileName);
@@ -182,11 +239,12 @@ export function ProjectHome({
         <div className="project-actions">
           <button
             className="button light"
-            disabled={!!busy || !isTauri() || androidPreview}
+            disabled={!!busy || !isTauri()}
             onClick={() => {
               setForm(true);
               setInheritCurrent(false);
               setJellyfin(null);
+              setLocalFile(null);
               setSource('');
               setName('');
               setAutoName('');
@@ -195,13 +253,26 @@ export function ProjectHome({
           >
             <Plus size={17} /> {t('New project')}
           </button>
-          <button
-            className="button subtle"
-            disabled={!!busy || !isTauri() || androidPreview}
-            onClick={() => void chooseProject()}
-          >
-            <FolderOpen size={17} /> {t('Open project')}
-          </button>
+          {!mobileApp && (
+            <button
+              className="button subtle"
+              disabled={!!busy || !isTauri()}
+              onClick={() => void chooseProject()}
+            >
+              <FolderOpen size={17} /> {t('Open project')}
+            </button>
+          )}
+          {!mobileApp && (
+            <button
+              className="button subtle"
+              disabled={!!busy || !isTauri()}
+              title={t('Import projects or a setlist that someone exported')}
+              onClick={() => void chooseImport()}
+            >
+              <PackageOpen size={17} /> {t('Import …')}
+            </button>
+          )}
+          <MasterButton onError={setLocalError} />
           {current && (
             <button
               className="button subtle"
@@ -209,6 +280,7 @@ export function ProjectHome({
               onClick={() => {
                 setForm(true);
                 setJellyfin(null);
+                setLocalFile(null);
                 setSource(current.path);
                 setName(current.name.replace(/\.[^.]+$/, ''));
                 setInheritCurrent(true);
@@ -249,7 +321,9 @@ export function ProjectHome({
                         mediaName: mediaFileName(jellyfin.name, jellyfin.path),
                         sessionKey: jellyfin.key,
                       }
-                    : { name, source, parent, inheritCurrent },
+                    : localFile && !inheritCurrent
+                      ? { name, source, parent, inheritCurrent: false, mediaName: localFile }
+                      : { name, source, parent, inheritCurrent },
                 );
               }}
             >
@@ -274,6 +348,16 @@ export function ProjectHome({
                         <small>{t('From Jellyfin · copied into the project')}</small>
                       </span>
                     </span>
+                  ) : localFile && !inheritCurrent ? (
+                    <span className="project-source-jellyfin" title={localFile}>
+                      <FileAudio size={15} />
+                      <span>
+                        <strong>{localFile}</strong>
+                        <small>{t('Copied into the project')}</small>
+                      </span>
+                    </span>
+                  ) : mobileApp && !inheritCurrent ? (
+                    <span className="analysis-hint">{t('No recording chosen yet')}</span>
                   ) : (
                     <input
                       required
@@ -285,10 +369,10 @@ export function ProjectHome({
                   <button
                     type="button"
                     className="button subtle"
-                    disabled={!!busy || inheritCurrent || !isTauri()}
+                    disabled={!!busy || inheritCurrent || staging || !isTauri()}
                     onClick={() => void chooseSource()}
                   >
-                    {t('Choose recording')}
+                    {staging ? t('Preparing the recording …') : t('Choose recording')}
                   </button>
                   {jellyfinAvailable && (
                     <button
@@ -303,25 +387,29 @@ export function ProjectHome({
                   )}
                 </div>
               </label>
-              <label>
-                {t('Parent folder')}
-                <div className="project-path-control">
-                  <input
-                    required
-                    value={parent}
-                    disabled={!!busy}
-                    onChange={(e) => setParent(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="button subtle"
-                    disabled={!!busy || !isTauri()}
-                    onClick={() => void chooseParent()}
-                  >
-                    {t('Choose folder')}
-                  </button>
-                </div>
-              </label>
+              {mobileApp ? (
+                <p className="analysis-hint">{t('Projects are kept in the app storage on this device.')}</p>
+              ) : (
+                <label>
+                  {t('Parent folder')}
+                  <div className="project-path-control">
+                    <input
+                      required
+                      value={parent}
+                      disabled={!!busy}
+                      onChange={(e) => setParent(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="button subtle"
+                      disabled={!!busy || !isTauri()}
+                      onClick={() => void chooseParent()}
+                    >
+                      {t('Choose folder')}
+                    </button>
+                  </div>
+                </label>
+              )}
               <div className="project-actions">
                 <button
                   className="button light"
@@ -340,6 +428,15 @@ export function ProjectHome({
               </div>
             </form>
           </section>
+        )}
+        {importing && (
+          <ImportPanel
+            key={importing}
+            path={importing}
+            parent={parent}
+            onDone={onRefresh}
+            onClose={() => setImporting(null)}
+          />
         )}
         {busy && (
           <div className="notice" role="status">
@@ -424,6 +521,17 @@ export function ProjectHome({
                   >
                     {t('Remove from the list')}
                   </button>
+                  {!mobileApp && (
+                    <button
+                      className="button subtle"
+                      onClick={() => {
+                        setMenu(null);
+                        setExporting(item.path);
+                      }}
+                    >
+                      {t('Export …')}
+                    </button>
+                  )}
                   {item.path === openPath ? (
                     <small>{t('Open in the studio: to delete it, open another project first.')}</small>
                   ) : (
@@ -433,11 +541,19 @@ export function ProjectHome({
                   )}
                 </div>
               )}
+              {exporting === item.path && (
+                <ExportPanel
+                  paths={[item.path]}
+                  setlistName={null}
+                  name={item.name}
+                  onClose={() => setExporting(null)}
+                />
+              )}
               {confirm?.project.path === item.path && (
                 <div className="project-confirm" role="alertdialog" aria-label={t('Delete project')}>
                   <strong>{t('Delete “{name}”?', { name: item.name })}</strong>
                   <p>
-                    {androidPreview
+                    {mobileApp
                       ? t(
                           'The recording, tracks and notes of the project ({size}) are deleted for good. Other files in its folder stay.',
                           { size: confirm.size === null ? '…' : formatSize(confirm.size) },
@@ -493,6 +609,7 @@ export function ProjectHome({
                   setForm(true);
                   setInheritCurrent(false);
                   setJellyfin(null);
+                  setLocalFile(null);
                   setSource(session.key);
                   setName(
                     session.key
@@ -520,6 +637,19 @@ export function ProjectHome({
           )}
         </p>
       </div>
+      {mobileApp && (
+        <input
+          ref={fileInput}
+          type="file"
+          accept={fileAccept('audio/*,video/*')}
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void stageAndroidFile(file);
+            event.target.value = '';
+          }}
+        />
+      )}
       {jellyfinOpen && (
         <JellyfinDialog
           title={t('Recording from Jellyfin')}

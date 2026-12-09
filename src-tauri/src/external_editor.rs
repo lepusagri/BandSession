@@ -236,7 +236,7 @@ fn read_changes(
     let directory = session_dir(root, id, document_id, context)?;
     let current = gp_bytes(current)?;
     if hash(&current) != baseline {
-        return Err(crate::tr!("The score has since been changed in LoopStudio. Please open a new working copy in Guitar Pro; the previous external file is kept.", "Die Partitur wurde inzwischen in LoopStudio geändert. Bitte eine neue Arbeitskopie in Guitar Pro öffnen; die bisherige externe Datei bleibt erhalten.").into());
+        return Err(crate::tr!("The score has since been changed in BandSession. Please open a new working copy in Guitar Pro; the previous external file is kept.", "Die Partitur wurde inzwischen in BandSession geändert. Bitte eine neue Arbeitskopie in Guitar Pro öffnen; die bisherige externe Datei bleibt erhalten.").into());
     }
     let path = contained(root, &directory.join(WORKING_FILE))?;
     let first = bounded_read(&path)?;

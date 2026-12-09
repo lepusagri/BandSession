@@ -1,6 +1,6 @@
 # BandSession – Handbuch
 
-Version 0.8.1 · Stand Dezember 2026
+Version 0.9.0 · Stand Dezember 2026
 
 **Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band, für drei
 Situationen:
@@ -57,7 +57,7 @@ herunterladen / prüfen** (etwa 450 MB), danach BandSession neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./LoopStudio-0.8.1-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./LoopStudio-0.9.0-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x BandSession*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -367,6 +367,8 @@ Oben rechts:
 - **Songtext-Vollbild** – ganzer Text mit Akkorden.
 - **Noten im Vollbild** – die eigene Spur bildschirmfüllend, Seite für Seite, für die
   Instrumentalisten.
+  Oben wechselst du das Instrument. Ein Tipp auf die Noten blendet die Wiedergabe (±5 s, Play,
+  Loop) und rechts das Panel Üben & Mix (**P** klappt es ein und aus) für zwei Sekunden ein.
 
 ---
 
@@ -479,8 +481,11 @@ Jam übers Netz verbindet Musiker an verschiedenen Orten.
 
 Alle Geräte einer Band im selben WLAN: ein **Master** steuert, die anderen folgen.
 
-1. Am Master: **Globale Einstellungen → Probe**, Gerätename eingeben, **Als Master
-   starten**.
+1. Am Master oben auf **Master** tippen (im Editor, in der Übungsansicht und bei den Projekten).
+   Das startet die Probe und gleich den Web-Zugang für Browser. Der Knopf wird grün und
+   zeigt, wie viele Geräte folgen; ein Tipp darauf zeigt den QR-Code und **Master beenden**.
+   Den Gerätenamen legst du unter **Globale Einstellungen → Probe** fest, dort lässt sich
+   der Master ebenfalls starten.
 2. An den anderen Geräten: Der Master erscheint unter **Master im WLAN**, antippen und
    **Beitreten**. Notfalls die Adresse von Hand eintragen.
 3. Am Master ein Projekt öffnen: Alle Geräte holen es sich (falls nicht vorhanden) und öffnen es.
@@ -503,7 +508,9 @@ Mit einer **Setlist** öffnet „Nächster Song“ am Master den nächsten Song 
 
 Wer BandSession nicht installiert hat, macht im Browser mit.
 
-1. Am Master: **Globale Einstellungen → Web-Zugang → Server an**.
+1. Am Master: **Master** oben tippen, oder ohne Probe **Globale Einstellungen →
+   Web-Zugang → Server an**. Ist der Web-Zugang dort eingeschaltet, bleibt er auch nach
+   **Master beenden** an.
 2. Der Master zeigt Adresse, **Code** und einen QR-Code. QR-Code scannen oder Adresse öffnen, Code
    eingeben.
 3. Im Browser stehen die Projekte des Masters zum Üben bereit. Eigene Loops und Übungsstand

@@ -3,6 +3,12 @@
 #[derive(Default)]
 pub struct JamState;
 
+/// A new song opened the engine: nothing to carry over without sessions.
+#[allow(dead_code)]
+pub fn engine_opened(app: &tauri::AppHandle) {
+    let _ = app;
+}
+
 fn unavailable() -> String {
     crate::tr!(
         "Jam sessions are not available on this device yet.",

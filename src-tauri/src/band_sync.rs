@@ -741,8 +741,8 @@ pub fn band_host_start(
     let port = port.unwrap_or(DEFAULT_PORT);
     let started = Host::start(port).map_err(|e| {
         crate::trf!(
-            "The band session could not open port {}: {}",
-            "Die Band-Session konnte Port {} nicht öffnen: {}",
+            "The rehearsal could not open port {}: {}",
+            "Die Probe konnte Port {} nicht öffnen: {}",
             port,
             e
         )
@@ -779,8 +779,8 @@ pub fn band_peer_command(
 ) -> Result<(), String> {
     let host = state.host.lock().map_err(|e| e.to_string())?;
     let shared = host.as_ref().map(|h| h.shared.clone()).ok_or(crate::tr!(
-        "No band session is running.",
-        "Es läuft keine Band-Session."
+        "No rehearsal is running.",
+        "Es läuft keine Probe."
     ))?;
     peer_command(&shared, id, &action)
 }
@@ -812,8 +812,8 @@ pub async fn band_share_project(app: tauri::AppHandle, path: String) -> Result<V
         host.as_ref().map(|h| h.shared.clone())
     }
     .ok_or(crate::tr!(
-        "No band session is running.",
-        "Es läuft keine Band-Session."
+        "No rehearsal is running.",
+        "Es läuft keine Probe."
     ))?;
     tauri::async_runtime::spawn_blocking(move || share(&shared, Path::new(&path)))
         .await
@@ -833,8 +833,8 @@ pub async fn band_share_setlist(
         host.as_ref().map(|h| h.shared.clone())
     }
     .ok_or(crate::tr!(
-        "No band session is running.",
-        "Es läuft keine Band-Session."
+        "No rehearsal is running.",
+        "Es läuft keine Probe."
     ))?;
     tauri::async_runtime::spawn_blocking(move || share_setlist(&shared, &name, &paths))
         .await

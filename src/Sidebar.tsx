@@ -13,7 +13,7 @@ import { formatTime, type Loop } from './music';
 import { practiceSummary } from './loopPractice';
 import { loopColor } from './loopColors';
 import { LANGUAGES, setLanguage, t, useLanguage, type Language } from './i18n';
-import { androidPreview, webClient } from './platform';
+import { webClient } from './platform';
 import { BrandLogo } from './BrandLogo';
 
 export type Area = 'projects' | 'studio' | 'tools' | 'sound' | 'settings';
@@ -105,7 +105,6 @@ export function Sidebar({
           <button
             className={area === 'tools' ? 'nav-active' : 'nav-button'}
             title={t('Tab and notation tools')}
-            disabled={androidPreview}
             onClick={onTools}
           >
             <Music2 size={18} /> {t('Tools')} {area === 'tools' && <span className="nav-dot" />}
@@ -114,7 +113,6 @@ export function Sidebar({
             <button
               className={area === 'sound' ? 'nav-active' : 'nav-button'}
               title={t('Effect chains for guitar and vocals')}
-              disabled={androidPreview}
               onClick={onSound}
             >
               <AudioWaveform size={18} /> {t('Sound')} {area === 'sound' && <span className="nav-dot" />}
@@ -123,7 +121,6 @@ export function Sidebar({
           <button
             className={area === 'settings' ? 'nav-active' : 'nav-button'}
             title={t('Global settings')}
-            disabled={androidPreview}
             onClick={onSettings}
           >
             <Settings size={18} /> {t('Global settings')}{' '}
