@@ -241,9 +241,21 @@ jobs:
           path: installers/
           compression-level: 0
           retention-days: 30
+  # Android and iPhone only for a release: they take long and have their own workflows otherwise.
+  android:
+    if: ${{ inputs.release != 'none' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+  ios:
+    if: ${{ inputs.release != 'none' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ios-device.yml
   release:
     if: ${{ inputs.release != 'none' }}
-    needs: [windows, linux, linux-arm64]
+    needs: [windows, linux, linux-arm64, android, ios]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -265,7 +277,10 @@ jobs:
           find dist -type f | while read -r file; do
             name="$(basename "$file")"
             variant="$(basename "$(dirname "$file")")"
-            case "$file" in *Windows*) os=Windows ;; *ARM64*) os=Linux-ARM64 ;; *) os=Linux ;; esac
+            case "$file" in
+              *Windows*) os=Windows ;; *ARM64*) os=Linux-ARM64 ;; *android*) os=Android ;;
+              *ios*) os=iOS ;; *) os=Linux ;;
+            esac
             if [ "$name" = SHA256SUMS.txt ]; then
               name="SHA256SUMS-$os.txt"
             elif [ "$variant" = light ] || [ "$variant" = offline ]; then
@@ -282,6 +297,8 @@ jobs:
           - **Windows:** \`Light-Setup\` lädt die großen Analysemodelle bei Bedarf nach, \`Offline-Setup\` enthält sie.
           - **Linux:** DEB für Ubuntu 24.04 oder AppImage, jeweils Light und Offline.
           - **Raspberry Pi 5:** Light-DEB für Raspberry Pi OS 64-Bit (ARM64).
+          - **Android (Tablet-Vorschau):** APK für ARM64, installiert sich über ältere Vorschau-Versionen.
+          - **iPhone/iPad:** unsignierte IPA; signiert wird beim Installieren, z. B. mit Sideloadly und kostenloser Apple-ID (läuft dann 7 Tage).
           - **Handbuch:** \`BandSession-Handbuch.pdf\`, online in [MANUAL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/MANUAL.md).
 
           Prüfsummen stehen in den SHA256SUMS-Dateien.

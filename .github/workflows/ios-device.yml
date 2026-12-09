@@ -4,6 +4,8 @@ name: Build iOS device app (unsigned IPA)
 # (the app then runs for 7 days). See IOS.md.
 on:
   workflow_dispatch:
+  # Called by "Build installers", so a release carries the IPA as well.
+  workflow_call:
   push:
     branches: [feature/ios]
 jobs:

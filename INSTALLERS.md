@@ -59,4 +59,6 @@ Die Installer verwenden das Cargo-Feature `python-tab-tools`, damit der ursprün
 
 Der Workflow *Build installers* baut zusätzlich im Job `linux-arm64` ein leichtes DEB für Raspberry Pi OS 64-Bit (Bookworm oder Trixie), gedacht als Band-Master mit Web-Clients. Es enthält keine Python-Laufzeit; die Tab-Erkennung nutzt die Rust-Werkzeuge, Modelle lädt die App bei Bedarf nach. Installation auf dem Pi: `sudo apt install ./BandSession_<version>_arm64.deb`.
 
+Bei einem Release (Eingabe `release` oder `prerelease`) baut *Build installers* außerdem die Android-APK (`android.yml`) und die unsignierte iPhone-IPA (`ios-device.yml`) und hängt beide an. Für ein schon vorhandenes Release ohne die Apps gibt es den Workflow *Release mobile apps* (Eingabe: Tag, leer = `v<Version>`).
+
 Für einen schnellen Test direkt auf dem Pi: `scripts/build-pi.sh` (dauert auf dem Pi deutlich länger als in GitHub Actions). Spurtrennung und Notenerkennung laufen auf dem Pi langsam; Projekte besser am PC vorbereiten.
