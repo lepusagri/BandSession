@@ -87,7 +87,7 @@ a{color:var(--cyan)}
       <a class="btn main" href="https://github.com/lepusagri/BandSession/releases" data-t="hDl">Download for free</a>
       <a class="btn" href="https://github.com/lepusagri/BandSession" data-t="hSrc">Source on GitHub</a>
     </div>
-    <p class="small" data-t="hSmall">Open source (AGPL-3.0) · Windows, Linux, Android, browser · runs on your own devices</p>
+    <p class="small" data-t="hSmall">Open source (AGPL-3.0) · Windows, Linux, Android, iPhone, browser · runs on your own devices</p>
   </div>
   <div class="pic">
     <svg class="stage" viewBox="0 0 640 440" role="img" aria-labelledby="stageT">
@@ -154,6 +154,22 @@ a{color:var(--cyan)}
 </div></section>
 
 <style>
+.new{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.new .wrap{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:20px 36px;align-items:start}
+.new .tag{font:800 15px Archivo,Inter,sans-serif;color:#16120a;background:var(--amber);border-radius:999px;padding:6px 14px;white-space:nowrap}
+.new h3{font-size:19px;display:flex;gap:10px;align-items:center}
+.new h3 svg{flex:none}
+.new p{color:var(--mute);margin-top:6px;font-size:15px}
+@media(max-width:900px){.new .wrap{grid-template-columns:minmax(0,1fr)}.new .tag{justify-self:start}}
+</style>
+<section class="band new" style="padding-block:32px"><div class="wrap">
+  <span class="tag" data-t="nwTag">New</span>
+  <div><h3><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><rect x="9" y="4" width="8" height="16" rx="2" stroke="#f5a524"/></svg><span data-t="nw1t">Solo sections</span></h3><p data-t="nw1p">BandSession finds the solos in the Guitar Pro track by itself. Whoever takes over a solo gets the solo line in their full-screen notes, with a notice just before it starts.</p></div>
+  <div><h3><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21v-7M8 3v6a4 4 0 0 0 8 0V3"/><path d="M12 14v0" stroke="#f5a524" stroke-width="3"/></svg><span data-t="nw2t">Tuner</span></h3><p data-t="nw2p">In front of the effect chain, listening to the dry input, with adjustable reference pitch.</p></div>
+  <div><h3><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 18 L10 12 L14 15 L20 6"/><path d="M15 6h5v5" stroke="#f5a524"/></svg><span data-t="nw3t">Pitch block</span></h3><p data-t="nw3p">A virtual capo: up to ±12 semitones, with modes for single notes and for chords.</p></div>
+</div></section>
+
+<style>
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,64px);align-items:center}
 .split.flip > :first-child{order:2}
 .kicker{color:var(--amber);font-weight:600;font-size:15px;margin-bottom:10px}
@@ -175,6 +191,7 @@ ul.ticks b{color:var(--ink)}
       <li data-t="r2"><b>Everyone sees their part:</b> full-screen lyrics with chords and a running line for vocals, your own tab or notation track for instruments.</li>
       <li data-t="r3"><b>Setlists:</b> songs are copied to every device beforehand, "next song" switches everywhere at once.</li>
       <li data-t="r4"><b>No install needed:</b> bandmates join from the browser by scanning a QR code.</li>
+      <li data-t="r6"><b>Solo sections:</b> only two guitarists for three parts? Whoever takes over a solo sees the solo track in full screen – instead of their own line, below it, or as chords and lyrics with notes only for the solo.</li>
       <li data-t="r5"><b>A Raspberry Pi 5</b> can be the master that stays in the rehearsal room.</li>
     </ul>
   </div>
@@ -217,12 +234,12 @@ ul.ticks b{color:var(--ink)}
   <div class="text">
     <p class="kicker" data-t="sKick">Sound</p>
     <h2 data-t="sTitle">Your amp, your vocal chain, live.</h2>
-    <p class="intro" data-t="sIntro">Plug into your audio interface and hear yourself with low latency – over ASIO on Windows and directly via USB on Android tablets.</p>
+    <p class="intro" data-t="sIntro">Plug into your audio interface and hear yourself with low latency – over ASIO on Windows and directly via USB on Android tablets. Vocals get a chain of their own.</p>
     <div class="feat" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
       <div><h3 data-t="f1t">NAM and IR</h3><p data-t="f1p">Neural Amp Modeler profiles and cabinet impulse responses, plus gate, compressor, EQ and reverb.</p></div>
       <div><h3 data-t="f2t">Presets via MIDI</h3><p data-t="f2p">99 preset slots with scenes, switched by foot switch – or automatically per loop.</p></div>
-      <div><h3 data-t="f3t">Tuner and capo</h3><p data-t="f3p">A tuner in front of the chain and a virtual capo pitch block.</p></div>
-      <div><h3 data-t="f4t">Vocal chain</h3><p data-t="f4p">A separate effect chain for vocals, also switchable per loop.</p></div>
+      <div><h3 data-t="f3t">Tuner</h3><p data-t="f3p">Listens to the dry input before the chain, adjustable reference A4, output muted while tuning if you like.</p></div>
+      <div><h3 data-t="f4t">Pitch block</h3><p data-t="f4p">A virtual capo: ±12 semitones, one mode for single notes with low latency, one for chords.</p></div>
     </div>
   </div>
   <svg class="chain" viewBox="0 0 520 300" role="img" aria-labelledby="chainT">
@@ -277,7 +294,7 @@ ul.ticks b{color:var(--ink)}
       <tr><td>Raspberry Pi 5</td><td>ARM64 DEB</td><td data-t="p3">As the band's master, everyone else joins via browser.</td></tr>
       <tr><td>Android</td><td>APK</td><td data-t="a3">Tablet preview, including USB audio interfaces.</td></tr>
       <tr><td data-t="b1">Browser</td><td>–</td><td data-t="b3">Join a master by QR code, no install.</td></tr>
-      <tr><td>iPhone</td><td>–</td><td data-t="i3">In development.</td></tr>
+      <tr><td>iPhone</td><td>IPA</td><td data-t="i3">Unsigned test version, installed by sideloading.</td></tr>
     </tbody>
   </table>
   <div class="cta">
@@ -317,13 +334,17 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     hTitle:'Deine ganze Band im selben Takt.',
     hLead:'BandSession hält bei der Probe alle Tablets synchron: gleicher Song, gleiche Stelle, gleiches Tempo. Der Sänger sieht den Songtext mit Akkorden, die Gitarristin ihre Tabs. Zu Hause loopt jeder die schwierigen Stellen, übt langsamer und nimmt sein eigenes Instrument aus dem Original heraus.',
     hDl:'Kostenlos herunterladen',hSrc:'Quellcode auf GitHub',
-    hSmall:'Open Source (AGPL-3.0) · Windows, Linux, Android, Browser · läuft auf deinen eigenen Geräten',
+    hSmall:'Open Source (AGPL-3.0) · Windows, Linux, Android, iPhone, Browser · läuft auf deinen eigenen Geräten',
     rKick:'In der Probe',rTitle:'Ein Master. Alle Geräte folgen.',
     rIntro:'Ein Gerät führt, alle anderen Tablets, Laptops und Handys im WLAN folgen ihm, synchron auf wenige Millisekunden.',
     r1:'<b>Song, Stelle, Tempo und Loop</b> wählt der Master, und alle springen mit.',
     r2:'<b>Jeder sieht seinen Part:</b> Songtext im Vollbild mit Akkorden und mitlaufender Zeile für den Gesang, die eigene Tab- oder Notenspur für die Instrumente.',
     r3:'<b>Setlist:</b> Die Songs werden vorab auf alle Geräte verteilt, „Nächster Song" wechselt überall gleichzeitig.',
     r4:'<b>Ohne Installation:</b> Mitspieler kommen per QR-Code über den Browser dazu.',
+    r6:'<b>Soloabschnitte:</b> Nur zwei Gitarristen für drei Stimmen? Wer ein Solo übernimmt, sieht die Solospur im Vollbild – statt der eigenen Zeile, darunter oder als Akkorde und Text mit Noten nur im Solo.',
+    nwTag:'Neu',nw1t:'Soloabschnitte',nw1p:'Die Solos werden in der Guitar-Pro-Spur selbst gefunden. Wer ein Solo übernimmt, bekommt die Solozeile in seine Vollbild-Noten, mit Hinweis kurz vor dem Einsatz.',
+    nw2t:'Stimmgerät',nw2p:'Vor der Effektkette, hört das trockene Eingangssignal, Kammerton einstellbar.',
+    nw3t:'Pitch-Block',nw3p:'Ein virtueller Kapo: bis ±12 Halbtöne, mit Modi für Einzeltöne und für Akkorde.',
     r5:'<b>Ein Raspberry Pi 5</b> kann der Master sein, der im Proberaum bleibt.',
     shotNote:'Die Screenshots zeigen die deutsche Oberfläche. Die App läuft auch auf Englisch.',
     hmKick:'Zu Hause',hmTitle:'An deinem Part arbeiten, bis er sitzt.',
@@ -335,11 +356,11 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     c5t:'Griffbrett und Piano-Waterfall',c5p:'Die Noten auf dem Hals oder den Tasten sehen, Akkorde mit Kapo für alle.',
     c6t:'Aufnehmen und vergleichen',c6p:'Jeder Loop-Durchgang wird ein eigener Take, auch bei langsamerem Tempo.',
     sKick:'Sound',sTitle:'Dein Amp, deine Gesangskette, live.',
-    sIntro:'Audio-Interface anschließen und dich selbst mit geringer Latenz hören – über ASIO unter Windows und direkt per USB auf Android-Tablets.',
+    sIntro:'Audio-Interface anschließen und dich selbst mit geringer Latenz hören – über ASIO unter Windows und direkt per USB auf Android-Tablets. Der Gesang bekommt eine eigene Kette.',
     f1t:'NAM und IR',f1p:'Neural-Amp-Modeler-Profile und Boxen-Impulsantworten, dazu Gate, Kompressor, EQ und Hall.',
     f2t:'Presets per MIDI',f2p:'99 Preset-Plätze mit Szenen, per Fußschalter umgeschaltet – oder automatisch pro Loop.',
-    f3t:'Stimmgerät und Kapo',f3p:'Ein Stimmgerät vor der Kette und ein virtueller Kapo als Pitch-Block.',
-    f4t:'Gesangskette',f4p:'Eine eigene Effektkette für den Gesang, ebenfalls pro Loop umschaltbar.',
+    f3t:'Stimmgerät',f3p:'Hört das trockene Eingangssignal vor der Kette, Kammerton A4 einstellbar, Ausgang beim Stimmen auf Wunsch stumm.',
+    f4t:'Pitch-Block',f4p:'Ein virtueller Kapo: ±12 Halbtöne, ein Modus für Einzeltöne mit wenig Latenz, einer für Akkorde.',
     oKick:'Online',oTitle:'Proben und unterrichten über Entfernung.',
     oIntro:'Übers Internet zusammenspielen, wenn nicht alle im selben Raum sind, oder Fernunterricht geben. JackTrip-kompatibel, die Gegenseite braucht nicht einmal BandSession. Das Jam-Plugin läuft nur während einer Session.',
     o1:'<b>Läuft lokal:</b> Aufnahmen, Analysen und Projekte bleiben auf deinen Geräten.',
@@ -350,7 +371,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     th1:'Plattform',th2:'Paket',th3:'Gut zu wissen',
     w2:'Setup, Light oder Offline',w3:'Light lädt die Analysemodelle (etwa 450 MB) bei Bedarf nach; Offline enthält sie schon.',
     l3:'Gebaut auf Ubuntu 24.04.',p3:'Als Master der Band, alle anderen kommen über den Browser dazu.',
-    a3:'Tablet-Vorschau, auch mit USB-Audio-Interfaces.',b1:'Browser',b3:'Per QR-Code einem Master beitreten, ohne Installation.',i3:'In Entwicklung.',
+    a3:'Tablet-Vorschau, auch mit USB-Audio-Interfaces.',b1:'Browser',b3:'Per QR-Code einem Master beitreten, ohne Installation.',i3:'Unsignierte Testversion, Installation per Sideloading.',
     dBtn:'Zu den Releases',dMan:'Handbuch',dIss:'Feedback und Ideen',
     foot:'BandSession ist freie Software unter der AGPL-3.0-or-later. Früher LoopStudio.'
   };
