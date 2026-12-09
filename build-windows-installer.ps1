@@ -2,8 +2,8 @@
 .SYNOPSIS
     Baut die Windows-Setups (Light und/oder Offline) aus diesem Ordner, wie der GitHub-Workflow.
 .DESCRIPTION
-    Ergebnis: installers\light\LoopStudio-<Version>-Windows-x64-Light-Setup.exe
-              installers\offline\LoopStudio-<Version>-Windows-x64-Offline-Setup.exe
+    Ergebnis: installers\light\BandSession-<Version>-Windows-x64-Light-Setup.exe
+              installers\offline\BandSession-<Version>-Windows-x64-Offline-Setup.exe
               installers\SHA256SUMS-windows.txt
 .EXAMPLE
     .\build-windows-installer.ps1
@@ -74,7 +74,7 @@ try {
         $setup = Get-ChildItem (Join-Path $bundle '*.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $setup) { throw "Kein Setup in $bundle gefunden." }
         New-Item -ItemType Directory -Force (Join-Path $output $flavor) | Out-Null
-        $target = Join-Path $output "$flavor/LoopStudio-$version-Windows-x64-$name-Setup.exe"
+        $target = Join-Path $output "$flavor/BandSession-$version-Windows-x64-$name-Setup.exe"
         Move-Item -LiteralPath $setup.FullName -Destination $target -Force
         $built += Get-Item $target
     }

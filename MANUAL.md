@@ -57,7 +57,7 @@ herunterladen / prüfen** (etwa 450 MB), danach BandSession neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./LoopStudio-0.9.0-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.9.0-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x BandSession*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -114,7 +114,7 @@ Ein Projekt fasst eine Aufnahme mit allen Loops, Noten, Songtexten und getrennte
 1. **Projekte → Neues Projekt**.
 2. Projektname eingeben.
 3. Quelle wählen: **Audio-/Videodatei** von deinem Rechner oder **Von Jellyfin**.
-4. Übergeordneten Ordner wählen (Vorgabe `Dokumente/LoopStudio/Projekte`).
+4. Übergeordneten Ordner wählen (Vorgabe `Dokumente/BandSession/Projekte`, bei älteren Installationen `Dokumente/LoopStudio/Projekte`).
 5. **Projekt anlegen**. Die Aufnahme wird in den Projektordner kopiert.
 
 **Projekt öffnen** öffnet eine `.loopstudio`-Datei, **Zuletzt verwendet** listet bekannte

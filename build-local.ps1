@@ -22,7 +22,7 @@ if (Test-Path (Join-Path $localToolchain 'cargo/bin/cargo.exe')) {
 $target = if ($env:CARGO_TARGET_DIR) { [IO.Path]::GetFullPath($env:CARGO_TARGET_DIR) } else { Join-Path $PSScriptRoot 'src-tauri/target' }
 $env:CARGO_TARGET_DIR = $target
 $version = (Get-Content (Join-Path $PSScriptRoot 'package.json') -Raw | ConvertFrom-Json).version
-if (-not $Output) { $Output = Join-Path $target "LoopStudio-$version" }
+if (-not $Output) { $Output = Join-Path $target "BandSession-$version" }
 if ($PythonTabTools) {
     $toolsPython = @('python/python.exe','Scripts/python.exe') | ForEach-Object { Join-Path $ToolsRuntime $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $toolsPython -or -not (Test-Path -LiteralPath (Join-Path $ToolsRuntime 'pdf-to-gp5/app/converter.py'))) {
@@ -56,7 +56,7 @@ if ($features.Count) { $tauriArguments += @('--features', ($features -join ','))
 $tauriArguments += @('--','--locked')
 & npm.cmd @tauriArguments
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Copy-Item -LiteralPath (Join-Path $target 'release/loopstudio.exe') -Destination (Join-Path $Output "LoopStudio-$version.exe") -Force
+Copy-Item -LiteralPath (Join-Path $target 'release/loopstudio.exe') -Destination (Join-Path $Output "BandSession-$version.exe") -Force
 foreach ($entry in @(@{Source=$Runtime;Name='LoopStudio-runtime'},@{Source=$ToolsRuntime;Name='LoopStudio-tools-runtime'},@{Source=$OmrRuntime;Name='LoopStudio-omr-runtime'})) {
     $destination = [IO.Path]::GetFullPath((Join-Path $Output $entry.Name))
     if ((Test-Path -LiteralPath $entry.Source) -and [IO.Path]::GetFullPath($entry.Source) -ne $destination) {

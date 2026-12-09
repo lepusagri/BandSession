@@ -1136,8 +1136,8 @@ export const de: Record<string, string> = {
   'Sound on this device too (otherwise only picture, notes and lyrics follow the master, and the separated tracks are not transferred)':
     'Ton auch auf diesem Gerät (sonst folgen nur Bild, Noten und Songtext dem Master, und die getrennten Spuren werden nicht übertragen)',
   'Loading the separated tracks …': 'Getrennte Spuren werden geladen …',
-  'Rehearsal needs access to the local network. Please allow "Nearby devices" for LoopStudio in the Android settings (Apps → LoopStudio → Permissions).':
-    'Die Probe braucht Zugriff auf das lokale Netzwerk. Bitte in den Android-Einstellungen für LoopStudio „Geräte in der Nähe“ erlauben (Apps → LoopStudio → Berechtigungen).',
+  'Rehearsal needs access to the local network. Please allow "Nearby devices" for BandSession in the Android settings (Apps → BandSession → Permissions).':
+    'Die Probe braucht Zugriff auf das lokale Netzwerk. Bitte in den Android-Einstellungen für BandSession „Geräte in der Nähe“ erlauben (Apps → BandSession → Berechtigungen).',
   'In the rehearsal the master controls playback.': 'In der Probe steuert der Master die Wiedergabe.',
   'Score tracks and separated tracks': 'Notenspuren und getrennte Spuren',
   '{count} set by hand': '{count} von Hand gesetzt',
@@ -1476,8 +1476,8 @@ export const de: Record<string, string> = {
   'Hear this input live through its chain': 'Diesen Eingang live durch seine Kette hören',
   'Switch off direct monitoring on the interface, or you hear yourself twice.':
     'Direct Monitoring am Interface ausschalten, sonst hörst du dich doppelt.',
-  'Recording and monitoring need the microphone. Please allow it for LoopStudio in the Android settings (Apps → LoopStudio → Permissions).':
-    'Aufnehmen und Mithören brauchen das Mikrofon. Bitte erlaube es für LoopStudio in den Android-Einstellungen (Apps → LoopStudio → Berechtigungen).',
+  'Recording and monitoring need the microphone. Please allow it for BandSession in the Android settings (Apps → BandSession → Permissions).':
+    'Aufnehmen und Mithören brauchen das Mikrofon. Bitte erlaube es für BandSession in den Android-Einstellungen (Apps → BandSession → Berechtigungen).',
   'Practise with BandSession': 'Mit BandSession üben',
   'Enter the code shown on the master under Global settings → Web access, or scan its QR code.':
     'Gib den Code ein, den der Master unter Globale Einstellungen → Web-Zugang zeigt, oder scanne dort den QR-Code.',

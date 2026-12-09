@@ -20,7 +20,7 @@ export async function ensureMicrophone(): Promise<void> {
   }
   throw new Error(
     t(
-      'Recording and monitoring need the microphone. Please allow it for LoopStudio in the Android settings (Apps → LoopStudio → Permissions).',
+      'Recording and monitoring need the microphone. Please allow it for BandSession in the Android settings (Apps → BandSession → Permissions).',
     ),
   );
 }

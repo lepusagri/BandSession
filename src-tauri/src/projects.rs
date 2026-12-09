@@ -939,12 +939,17 @@ pub fn default_project_dir(app: tauri::AppHandle) -> Result<String, String> {
         .app_data_dir()
         .map_err(|e| e.to_string())?
         .join("projects");
+    // Projects made before the rename stay in the old folder; new installations use BandSession.
     #[cfg(not(target_os = "android"))]
-    let base = app
-        .path()
-        .document_dir()
-        .map_err(|e| e.to_string())?
-        .join("LoopStudio/Projekte");
+    let base = {
+        let documents = app.path().document_dir().map_err(|e| e.to_string())?;
+        let old = documents.join("LoopStudio/Projekte");
+        if old.is_dir() {
+            old
+        } else {
+            documents.join("BandSession/Projekte")
+        }
+    };
     Ok(base.to_string_lossy().into_owned())
 }
 #[tauri::command]

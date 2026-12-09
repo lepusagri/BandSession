@@ -10,7 +10,7 @@ Stand: 1. Dezember 2026. Arbeitszweig `feature/ios`, abgezweigt von `feature/and
   Projekte in der Dateien-App, Wiedergabe bei gesperrtem Bildschirm.
 - Downloads nutzen wie unter Android die Mozilla-Wurzelzertifikate (`webpki-roots`).
 - `.github/workflows/ios.yml`: prüft den Rust-Kern für iOS und baut eine unsignierte App für den
-  iOS-Simulator (Artefakte `LoopStudio-ios-simulator-AppleSilicon` und `-Intel`, jeweils auf einem Runner der passenden Architektur gebaut).
+  iOS-Simulator (Artefakte `BandSession-ios-simulator-AppleSilicon` und `-Intel`, jeweils auf einem Runner der passenden Architektur gebaut).
 
 ## Lokal auf dem Mac
 
@@ -31,7 +31,7 @@ App läuft 7 Tage; Developer-Account: dauerhaft und TestFlight).
 ## Kostenlos aufs eigene iPhone (ohne Mac, ohne Developer-Account)
 
 1. GitHub → Actions → „Build iOS device app (unsigned IPA)“ (läuft bei jedem Push auf
-   `feature/ios`) → Artefakt `LoopStudio-ios-device-ipa` laden und entpacken.
+   `feature/ios`) → Artefakt `BandSession-ios-device-ipa` laden und entpacken.
 2. Windows: iTunes und iCloud **von apple.com** installieren (nicht die Store-Versionen), dann
    Sideloadly (sideloadly.io).
 3. iPhone per USB anschließen, „Diesem Computer vertrauen“. In Sideloadly die `.ipa` wählen,

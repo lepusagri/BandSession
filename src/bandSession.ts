@@ -294,7 +294,7 @@ export async function ensureLocalNetwork(): Promise<boolean> {
   }
   set({
     error: t(
-      'Rehearsal needs access to the local network. Please allow "Nearby devices" for LoopStudio in the Android settings (Apps → LoopStudio → Permissions).',
+      'Rehearsal needs access to the local network. Please allow "Nearby devices" for BandSession in the Android settings (Apps → BandSession → Permissions).',
     ),
   });
   return false;

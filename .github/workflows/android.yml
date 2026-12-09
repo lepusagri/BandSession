@@ -117,14 +117,14 @@ jobs:
           done
           version=$(node -p "require('./src-tauri/tauri.android.conf.json').version")
           mkdir -p installers/android-preview
-          cp "$apk" "installers/android-preview/LoopStudio-$version-Android-aarch64.apk"
+          cp "$apk" "installers/android-preview/BandSession-$version-Android-aarch64.apk"
           (cd installers/android-preview && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
           ls -la installers/android-preview
       - uses: actions/upload-artifact@v4
         # A full artifact quota must not hide a good build; feature branches also get a release.
         continue-on-error: true
         with:
-          name: LoopStudio-android-preview-aarch64
+          name: BandSession-android-preview-aarch64
           path: installers/android-preview/
           retention-days: 14
       # Feature branches: the APK as a pre-release (releases do not count against the artifact

@@ -1,5 +1,5 @@
 {
-  "productName": "LoopStudio Android Preview",
+  "productName": "BandSession",
   "identifier": "local.loopstudio.preview",
   "version": "0.9.0-preview.1",
   "bundle": { "active": false }
