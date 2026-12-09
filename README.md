@@ -1,190 +1,214 @@
 # BandSession
 
-**Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band: für jeden
-Musiker, der zu Hause an seinem Part arbeitet, für die Bandprobe, in der alle Geräte im selben
-Takt laufen, und für das Zusammenspielen übers Internet.
+**Practice. Rehearse. Play together.** BandSession keeps every tablet in your band in sync at
+rehearsal: same song, same bar, same tempo. Everyone sees their own part: lyrics with chords for
+the singer, tabs or notation for the players. At home, each musician loops the tricky bits, slows
+them down and mutes their own instrument out of the original recording.
 
-![BandSession-Editor mit Loop, Akkorden und Übungseinstellungen](docs/manual/img/02-editor-loop.jpg)
+Free and open source (AGPL-3.0). Runs locally on your own devices.
 
-## Wofür
+**[⬇ Download](https://github.com/lepusagri/BandSession/releases)** ·
+[Website](https://lepusagri.github.io/BandSession/) ·
+[Manual (German)](MANUAL.md) ·
+[Deutsch](README.de.md)
 
-### In der Bandprobe: alle im selben Takt
+![Practice view with video, notation and A/B loop](docs/manual/img/11-uebungsansicht.jpg)
 
-Der Höhepunkt von BandSession. Ein Gerät ist der **Master**, alle anderen Tablets, Laptops und
-Handys im WLAN folgen ihm, **synchron auf wenige Millisekunden**.
+> Screenshots show the German interface. The app is in English by default, with German as an
+> option.
 
-- Der Master wählt Song, Stelle, Tempo und Loop, und alle Geräte springen mit.
-- Jeder sieht, was **er** braucht:
-  - Gesang: **Songtext im Vollbild mit Akkorden**, die aktuelle Zeile ist markiert und läuft mit;
-    oder Karaoke Wort für Wort, mit Countdown vor jedem Einsatz.
-  - Instrumente: die **eigene Noten- oder Tab-Spur** im Vollbild, Seite für Seite.
-  - Akkordleiste für alle, auf Wunsch mit Kapo umgerechnet.
-- **Setlist** für den Probenabend: Die Songs werden vorab auf alle Geräte verteilt, „Nächster Song“
-  wechselt überall gleichzeitig.
-- Wer die App nicht installiert hat, macht im **Browser** mit: QR-Code scannen, fertig.
-- Die schwierige Stelle gemeinsam im Loop proben, langsamer anfangen und das Tempo steigern.
+## Why BandSession
 
-![Songtext im Vollbild mit Akkorden, die aktuelle Zeile läuft mit](docs/manual/img/18-songtext-vollbild.jpg)
+### At rehearsal: everyone in the same bar
 
-### Zu Hause: an seinem Part arbeiten
+This is what BandSession was built for. One device is the **master**; every other tablet, laptop
+and phone on the Wi-Fi follows it, **in sync to within a few milliseconds**.
 
-Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
+- The master picks the song, position, tempo and loop, and every device follows.
+- Everyone sees what **they** need:
+  - Vocals: **full-screen lyrics with chords**, the current line highlighted and scrolling; or
+    word-by-word karaoke with a countdown before each entry.
+  - Instruments: **your own notation or tab track** full-screen, page by page.
+  - A chord strip for everyone, transposed for a capo if you like.
+- **Setlists** for the evening: songs are sent to every device ahead of time, and "next song"
+  switches everywhere at once.
+- No app installed? Join from the **browser**: scan the QR code, done.
+- Loop the hard passage together, start slower and work the tempo up.
 
-- Song oder Video öffnen, die Stelle, die noch hakt, als **A/B-Loop** markieren und wiederholen,
-  bis sie sitzt.
-- **Langsamer** ohne Tonhöhenänderung, **transponieren**, Speed-Trainer und Einzähler, alles pro
-  Loop gespeichert.
-- **Das eigene Instrument rausnehmen**: Die KI trennt den Song in Gesang, Gitarre, Bass, Drums,
-  Piano und Rest; das eigene Instrument wird stumm geschaltet, und du spielst den Part selbst.
-- **Noten und Tabs** synchron zum Song: Guitar Pro und MIDI, erkannte Noten, Griffbrett,
-  Piano-Waterfall, Akkorde mit Kapo; Tabs aus PDF, Video oder Foto.
-- **Songtexte** als Karaoke, aus LRCLIB oder automatisch synchronisiert.
-- **Gitarren- und Gesangseffekte**: für Gitarristen NAM-Amps und Impulsantworten (IR), dazu Gate,
-  Kompressor, EQ und Hall; eine eigene Kette für den Gesang. Live über ASIO gehört, pro Loop
-  umschaltbar.
-- **Aufnehmen und vergleichen**: Jeder Loop-Durchgang wird ein Take, auch bei langsamerem Tempo.
-- Was der Master für die Band vorbereitet hat (Loops, Noten, Songtexte), haben alle auch zu Hause.
+![Full-screen lyrics with chords, the current line follows the song](docs/manual/img/18-songtext-vollbild.jpg)
 
-### Online: zusammen spielen über Entfernung
+### At home: work on your part
 
-- **Jam übers Netz** für Proben, wenn nicht alle im selben Raum sind, und für **Fernunterricht**.
-- JackTrip-kompatibel: Die Gegenseite braucht nicht einmal BandSession.
-- Das Jam-Plugin läuft nur während einer Session und belegt sonst keinen Speicher.
+For every musician in the band: guitar, bass, vocals, keys or drums.
 
-### Für alle gilt
+- Open a song or video, mark the passage that still trips you up as an **A/B loop** and repeat it
+  until it sits.
+- **Slow down** without changing pitch, **transpose**, speed trainer and count-in, all saved per
+  loop.
+- **Take your instrument out**: AI splits the song into vocals, guitar, bass, drums, piano and
+  the rest. Mute your part and play it yourself.
+- **Notation and tabs** in sync with the recording: Guitar Pro and MIDI, detected notes,
+  fretboard, piano waterfall, chords with capo; tabs from PDF, video or a photo. Automatic
+  alignment when a Guitar Pro file doesn't quite match the original.
+- **Lyrics** as karaoke, from LRCLIB or aligned automatically.
+- **Guitar and vocal effects**: NAM amp models and impulse responses (IR), plus gate, compressor,
+  EQ and reverb, a separate chain for vocals, tuner and virtual capo. Hear yourself live over
+  ASIO, switch sounds per loop or with presets via MIDI.
+- **Record and compare**: every pass of a loop becomes its own take, even at reduced tempo.
+- Whatever the master prepared for the band (loops, notation, lyrics), everyone has at home too.
 
-- Läuft **lokal**: Aufnahmen, Analysen und Projekte bleiben auf deinen Geräten.
-- **Windows, Linux, Android-Tablets und Browser**, Oberfläche auf Deutsch und Englisch.
-- Steuerbar per **MIDI-Fußschalter**: Hände an der Gitarre, Loops per Fuß.
-- Songs und Videos direkt vom eigenen **Jellyfin**-Server.
+### Online: play together over distance
+
+- **Jam over the internet** for rehearsals when not everyone is in the same room, and for
+  **remote lessons**.
+- JackTrip-compatible: the other side doesn't even need BandSession.
+- The jam plugin only runs during a session and uses no memory otherwise.
+
+### For everyone
+
+- Runs **locally**: recordings, analyses and projects stay on your devices.
+- **Windows, Linux, Android tablets and the browser**; interface in English and German.
+- Hands-free with a **MIDI foot switch**: loops and sounds by foot.
+- Songs and videos straight from your own **Jellyfin** server.
+- A **Raspberry Pi 5** can act as the band's master, with everyone else joining via browser.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.0 (bisher als LoopStudio entwickelt) |
-| **Plattformen** | Windows x64, Linux x64 (DEB, AppImage), Android (Tablet-Vorschau), Browser (über einen Master) |
-| **Technik** | Tauri 2 mit Rust-Kern, React/TypeScript, alphaTab |
-| **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) |
+| **Version** | 0.9.0 (developed as LoopStudio until 0.8.1) |
+| **Platforms** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), browser (via a master); iPhone in development |
+| **Built with** | Tauri 2 with a Rust core, React/TypeScript, alphaTab |
+| **Manual** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) (German) |
 
-## Installation
+## Install
 
-Fertige Pakete entstehen über GitHub Actions (Workflow **Build installers**, Veröffentlichung als
-GitHub-Release) oder lokal:
+Ready-made packages are on the **[Releases](https://github.com/lepusagri/BandSession/releases)**
+page:
 
-| Paket | Bauen |
+| Platform | Package |
 | --- | --- |
-| Windows-Setup (Light / Offline) | `.\build-windows-installer.ps1` → `installers\light`, `installers\offline` |
-| Android-APK | `.\build-android-apk.ps1` → `installers\android` |
-| Linux DEB / AppImage | GitHub Actions, siehe [INSTALLERS.md](INSTALLERS.md) |
+| Windows x64 | `Setup.exe`, **Light** or **Offline** |
+| Linux x64 | DEB (Ubuntu 24.04) or AppImage, Light or Offline |
+| Raspberry Pi 5 | ARM64 DEB for Raspberry Pi OS 64-bit |
+| Android tablet | APK (preview) |
 
-**Light** lädt die großen Analysemodelle bei Bedarf nach (Globale Einstellungen → Modelle und
-Erkennung → Standardmodelle einrichten, etwa 450 MB). **Offline** enthält sie bereits. Details:
+**Light** downloads the large analysis models when you first need them (Global settings → Models
+and detection → Set up standard models, about 450 MB). **Offline** already includes them. The
+installers are not code-signed; checksums are in `SHA256SUMS.txt` next to the packages. Details:
 [INSTALLERS.md](INSTALLERS.md), Android: [ANDROID.md](ANDROID.md).
 
-## Aus dem Quellcode starten (Windows)
+You can also build the packages yourself:
 
-Voraussetzungen: Node.js 22, Rust ab 1.92, Windows-C++-Buildtools mit Windows SDK, WebView2 und
-für ASIO einmalig `winget install LLVM.LLVM`.
+| Package | Build |
+| --- | --- |
+| Windows setup (Light / Offline) | `.\build-windows-installer.ps1` → `installers\light`, `installers\offline` |
+| Android APK | `.\build-android-apk.ps1` → `installers\android` |
+| Linux DEB / AppImage / ARM64 | GitHub Actions workflow **Build installers**, see [INSTALLERS.md](INSTALLERS.md) |
+
+## Run from source (Windows)
+
+Requirements: Node.js 22, Rust 1.92 or later, Windows C++ build tools with the Windows SDK,
+WebView2, and for ASIO a one-time `winget install LLVM.LLVM`.
 
 ```powershell
 npm ci
-./setup-analysis.ps1          # Analyse-Laufzeit: ONNX Runtime, OpenVINO, Demucs-Modell
-./setup-tab-tools.ps1 -SkipOmr # optional: native Tab-Werkzeuge
-./setup-notes-ocr.ps1          # optional: Noten aus Foto (homr in Rust)
-./build-local.ps1              # baut App, Analyse-, Tab- und Jam-Programm, mit ASIO
+./setup-analysis.ps1           # analysis runtime: ONNX Runtime, OpenVINO, Demucs model
+./setup-tab-tools.ps1 -SkipOmr # optional: native tab tools
+./setup-notes-ocr.ps1          # optional: notation from photos (homr in Rust)
+./build-local.ps1              # builds app, analysis, tab and jam programs, with ASIO
 ```
 
-Zum Entwickeln: `.\scripts\dev.ps1` (setzt die Laufzeitpfade, richtet ASIO ein und startet
-`tauri dev`; `-NoAsio` ohne ASIO, `-Install` führt vorher `npm ci` aus).
+For development: `.\scripts\dev.ps1` (sets the runtime paths, sets up ASIO and starts
+`tauri dev`; `-NoAsio` without ASIO, `-Install` runs `npm ci` first).
 
-Laufzeitordner neben der EXE, alternativ über Umgebungsvariablen:
+Runtime folders next to the EXE, or set via environment variables:
 
-| Ordner | Inhalt | Variable |
+| Folder | Contents | Variable |
 | --- | --- | --- |
-| `LoopStudio-runtime` | Spurtrennung, Notenerkennung, FFmpeg | `LOOPSTUDIO_RUNTIME` |
-| `LoopStudio-tools-runtime` | Tab-Werkzeuge (PDF, OCR, OMR) | `LOOPSTUDIO_TOOLS_RUNTIME` |
-| `LoopStudio-omr-runtime` | Noten aus Foto | `LOOPSTUDIO_OMR_RUNTIME` |
-| `LoopStudio-jam` | Jam-Plugin `loopstudio-jam` | – |
+| `LoopStudio-runtime` | stem separation, note detection, FFmpeg | `LOOPSTUDIO_RUNTIME` |
+| `LoopStudio-tools-runtime` | tab tools (PDF, OCR, OMR) | `LOOPSTUDIO_TOOLS_RUNTIME` |
+| `LoopStudio-omr-runtime` | notation from photos | `LOOPSTUDIO_OMR_RUNTIME` |
+| `LoopStudio-jam` | jam plugin `loopstudio-jam` | – |
 
-BandSession hieß bis Version 0.8.1 LoopStudio. Seit 0.9.0 tragen App-Name und Installer
-(Setup, DEB, AppImage, APK, IPA) den neuen Namen. Interne Bezeichner – App-Kennung
-(`local.loopstudio.*`), Laufzeitordner, Umgebungsvariablen (`LOOPSTUDIO_…`) und die Projektendung
-`.loopstudio` – bleiben, damit vorhandene Projekte, Einstellungen und Tablets ohne Umzug
-weiterlaufen. Unter Windows wird BandSession neben einer älteren LoopStudio-Installation
-eingerichtet; die alte lässt sich danach deinstallieren.
+BandSession was called LoopStudio up to version 0.8.1. Since 0.9.0 the app name and installers
+(setup, DEB, AppImage, APK, IPA) carry the new name. Internal identifiers – the app ID
+(`local.loopstudio.*`), runtime folders, environment variables (`LOOPSTUDIO_…`) and the
+`.loopstudio` project extension – stay the same, so existing projects, settings and tablets keep
+working without migration. On Windows, BandSession installs next to an older LoopStudio
+installation, which you can uninstall afterwards.
 
-Modellgewichte und Laufzeitbibliotheken liegen nicht im Repository; die Setup-Skripte laden sie
-mit festen Revisionen und SHA-256-Prüfsummen.
+Model weights and runtime libraries are not in the repository; the setup scripts download them at
+pinned revisions with SHA-256 checksums.
 
-## Projektaufbau
-
-```text
-src/               Oberfläche (React/TypeScript), Texte englisch, Deutsch in src/i18n.de.ts
-src-tauri/         Rust-Kern: Projekte, Audio-Engine (native_audio/), Probe, Web-Zugang, Jellyfin
-native-analysis/   Spurtrennung (Demucs ONNX), Basic Pitch, MuScriptor, Griffsuche
-native-tab-tools/  Tab-Erkennung aus PDF, Bild und Video
-native-omr/        Notenerkennung aus Fotos (Rust-Portierung von homr)
-native-jam/        Jam-Plugin, JackTrip-kompatibel
-vendor/fretwork/   eingebetteter Noteneditor
-```
-
-Ein Übungsprojekt ist ein Ordner:
+## Project layout
 
 ```text
-Mein Song/
-  project.loopstudio   Name, Loops, Tempo und letzter Arbeitsstand
-  media/               Kopie der Aufnahme
-  materials/           Noten und Loop-Daten (inhaltsadressiert)
-  assets/audio/        getrennte Spuren (Ogg Vorbis)
-  assets/notation/     GP7-Partituren, MIDI-Originale
+src/               UI (React/TypeScript), English strings, German in src/i18n.de.ts
+src-tauri/         Rust core: projects, audio engine (native_audio/), rehearsal, web access, Jellyfin
+native-analysis/   stem separation (Demucs ONNX), Basic Pitch, MuScriptor, fingering search
+native-tab-tools/  tab detection from PDF, image and video
+native-omr/        notation from photos (Rust port of homr)
+native-jam/        jam plugin, JackTrip-compatible
+vendor/fretwork/   embedded notation editor
 ```
 
-Pfade sind relativ; zum Sichern oder Umziehen den ganzen Ordner kopieren.
+A practice project is a folder:
 
-## Prüfen
+```text
+My Song/
+  project.loopstudio   name, loops, tempo and last working state
+  media/               copy of the recording
+  materials/           notation and loop data (content-addressed)
+  assets/audio/        separated stems (Ogg Vorbis)
+  assets/notation/     GP7 scores, original MIDI files
+```
+
+Paths are relative; to back up or move a project, copy the whole folder.
+
+## Tests
 
 ```powershell
-npm test                     # Vitest, inkl. Übersetzungstest
-npm run check                # Prettier, ESLint, TypeScript, Tests
+npm test                     # Vitest, including the translation test
+npm run check                # Prettier, ESLint, TypeScript, tests
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path native-analysis/Cargo.toml --locked
 cargo test --manifest-path native-tab-tools/Cargo.toml --locked
 ```
 
-Integrationstests mit echten Modellen sind mit `--ignored` markiert und brauchen die
-eingerichteten Laufzeiten (`LOOPSTUDIO_TEST_RUNTIME`, `LOOPSTUDIO_TOOLS_RUNTIME`).
+Integration tests with real models are marked `--ignored` and need the runtimes set up
+(`LOOPSTUDIO_TEST_RUNTIME`, `LOOPSTUDIO_TOOLS_RUNTIME`).
 
-## Branches
+## Feedback and contributing
 
-`main` ist die Desktop-Linie, `feature/android` die Android-Linie; `main` wird regelmäßig nach
-`feature/android` gemergt. Neue Funktionen entstehen auf eigenen `feature/…`-Branches. Hinweise
-für die Arbeit mit Claude stehen in [CLAUDE.md](CLAUDE.md).
+Bug reports, ideas and pull requests are welcome via
+[Issues](https://github.com/lepusagri/BandSession/issues). New features are developed on their
+own `feature/…` branches. Notes for working with Claude are in [CLAUDE.md](CLAUDE.md).
 
-## Lizenz
+## License
 
-BandSession steht unter der **GNU Affero General Public License v3.0 oder später**
-(AGPL-3.0-or-later), siehe [LICENSE](LICENSE). Wer eine veränderte Fassung weitergibt oder über
-das Netz anbietet, muss ihren Quellcode ebenfalls offenlegen.
+BandSession is licensed under the **GNU Affero General Public License v3.0 or later**
+(AGPL-3.0-or-later), see [LICENSE](LICENSE). If you distribute a modified version or offer it
+over a network, you must publish its source code as well.
 
-## Quellen und Lizenzen der Abhängigkeiten
+## Third-party components
 
-| Komponente | Lizenz | Verwendung |
+| Component | License | Used for |
 | --- | --- | --- |
-| [Demucs](https://github.com/facebookresearch/demucs), [htdemucs_6s ONNX](https://huggingface.co/StemSplitio/htdemucs-6s-onnx) | MIT | Spurtrennung |
-| [basic-pitch-rs](https://github.com/AThevon/basic-pitch-rs) | Apache-2.0 | Notenerkennung |
-| [MuScriptor](https://github.com/muscriptor/muscriptor) | Code MIT, Gewichte **CC BY-NC 4.0** | Notenerkennung (optional) |
-| [tab-labeler v3](https://huggingface.co/cstr/tab-labeler-onnx) | CC BY 4.0 | Griffzuordnung |
-| [homr](https://github.com/liebharc/homr) | **AGPL-3.0** | Noten aus Foto (`native-omr`) |
-| [Guitar Tab OMR](https://huggingface.co/kk9293/guitar-tab-omr) | Modelllizenz „other“ | Tab-Zeile (experimentell) |
-| [PDF-to-GP5](https://github.com/F100Pilot/PDF-to-GP5), [RapidOCR / PP-OCRv4](https://github.com/RapidAI/RapidOCR) | MIT, Apache-2.0 | Tabs aus PDF/Bild |
-| MMS Forced Aligner (int8-ONNX) | **CC BY-NC** | automatische Songtext-Synchronisation |
-| [alphaTab](https://github.com/CoderLine/alphaTab) | MPL-2.0 | Notendarstellung |
-| [Fretwork](vendor/fretwork/UPSTREAM.md) | MIT | Noteneditor |
-| [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT | Time-Stretch und Pitch-Shift |
-| [spessasynth_lib](https://github.com/spessasus/spessasynth_lib), MuseScore „MS Basic“ | Apache-2.0, MIT | Instrumentenklänge |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime), [OpenVINO](https://github.com/openvinotoolkit/openvino) | MIT, Apache-2.0 | Modell-Laufzeit |
-| [PDFium-Builds](https://github.com/bblanchon/pdfium-binaries) | BSD-3/Apache-2.0 | PDF lesen |
-| [FFmpeg-Build](https://www.gyan.dev/ffmpeg/builds/) | enthält GPL-Komponenten | Audio/Video dekodieren |
+| [Demucs](https://github.com/facebookresearch/demucs), [htdemucs_6s ONNX](https://huggingface.co/StemSplitio/htdemucs-6s-onnx) | MIT | stem separation |
+| [basic-pitch-rs](https://github.com/AThevon/basic-pitch-rs) | Apache-2.0 | note detection |
+| [MuScriptor](https://github.com/muscriptor/muscriptor) | code MIT, weights **CC BY-NC 4.0** | note detection (optional) |
+| [tab-labeler v3](https://huggingface.co/cstr/tab-labeler-onnx) | CC BY 4.0 | fingering assignment |
+| [homr](https://github.com/liebharc/homr) | **AGPL-3.0** | notation from photos (`native-omr`) |
+| [Guitar Tab OMR](https://huggingface.co/kk9293/guitar-tab-omr) | model license "other" | tab line (experimental) |
+| [PDF-to-GP5](https://github.com/F100Pilot/PDF-to-GP5), [RapidOCR / PP-OCRv4](https://github.com/RapidAI/RapidOCR) | MIT, Apache-2.0 | tabs from PDF/image |
+| MMS Forced Aligner (int8 ONNX) | **CC BY-NC** | automatic lyrics alignment |
+| [alphaTab](https://github.com/CoderLine/alphaTab) | MPL-2.0 | notation rendering |
+| [Fretwork](vendor/fretwork/UPSTREAM.md) | MIT | notation editor |
+| [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT | time stretch and pitch shift |
+| [spessasynth_lib](https://github.com/spessasus/spessasynth_lib), MuseScore "MS Basic" | Apache-2.0, MIT | instrument sounds |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime), [OpenVINO](https://github.com/openvinotoolkit/openvino) | MIT, Apache-2.0 | model runtime |
+| [PDFium builds](https://github.com/bblanchon/pdfium-binaries) | BSD-3/Apache-2.0 | reading PDFs |
+| [FFmpeg build](https://www.gyan.dev/ffmpeg/builds/) | contains GPL components | audio/video decoding |
 
-Gepinnte Revisionen und Prüfsummen stehen in den Setup-Skripten, in `scripts/prepare-installer.py`
-und in `native-analysis/src/muscriptor/mod.rs`. Nicht-kommerzielle Modelle (CC BY-NC) werden in
-der App vor dem Download genannt.
+Pinned revisions and checksums are in the setup scripts, in `scripts/prepare-installer.py` and in
+`native-analysis/src/muscriptor/mod.rs`. Non-commercial models (CC BY-NC) are named in the app
+before they are downloaded.
