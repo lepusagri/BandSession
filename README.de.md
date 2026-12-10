@@ -13,6 +13,16 @@ Kostenlos und Open Source (AGPL-3.0). Läuft lokal auf deinen eigenen Geräten.
 
 ![Übungsansicht mit Video, Noten und A/B-Loop](docs/manual/img/11-uebungsansicht.jpg)
 
+## Neu
+
+- **Soloabschnitte**: BandSession findet die Solos in einer Guitar-Pro-Spur selbst. Wer ein Solo
+  übernimmt, bekommt die Solozeile in seine Vollbild-Noten, ohne die leeren Takte davor und
+  danach, mit einem Hinweis kurz vor dem Einsatz.
+- **Stimmgerät** vor der Effektkette, mit einstellbarem Kammerton.
+- **Pitch-Block (virtueller Kapo)**: bis ±12 Halbtöne, mit Modi für Einzeltöne und Akkorde.
+- **Presets 1–99 mit Szenen**, per MIDI umschaltbar, und automatische Synchronisation von
+  Guitar-Pro-Dateien mit der Originalaufnahme.
+
 ## Wofür
 
 ### In der Bandprobe: alle im selben Takt
@@ -26,6 +36,10 @@ Handys im WLAN folgen ihm, **synchron auf wenige Millisekunden**.
     oder Karaoke Wort für Wort, mit Countdown vor jedem Einsatz.
   - Instrumente: die **eigene Noten- oder Tab-Spur** im Vollbild, Seite für Seite.
   - Akkordleiste für alle, auf Wunsch mit Kapo umgerechnet.
+- **Soloabschnitte**: Nur zwei Gitarristen für drei Gitarrenstimmen? Wer ein Solo übernimmt, sieht
+  die Solospur in seinem Vollbild, statt der eigenen Zeile, darunter oder als Akkorde und Text mit
+  Noten nur im Solo. Die Solos werden aus der Guitar-Pro-Datei erkannt; jeder Musiker wählt an
+  seinem Tablet.
 - **Setlist** für den Probenabend: Die Songs werden vorab auf alle Geräte verteilt, „Nächster Song“
   wechselt überall gleichzeitig.
 - Wer die App nicht installiert hat, macht im **Browser** mit: QR-Code scannen, fertig.
@@ -48,7 +62,11 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 - **Songtexte** als Karaoke, aus LRCLIB oder automatisch synchronisiert.
 - **Gitarren- und Gesangseffekte**: für Gitarristen NAM-Amps und Impulsantworten (IR), dazu Gate,
   Kompressor, EQ und Hall; eine eigene Kette für den Gesang. Live über ASIO gehört, pro Loop
-  umschaltbar.
+  umschaltbar oder über Presets 1–99 mit Szenen per MIDI.
+- **Stimmgerät** vor der Effektkette: hört das trockene Eingangssignal, Kammerton einstellbar,
+  Ausgang beim Stimmen auf Wunsch stumm.
+- **Pitch-Block als virtueller Kapo**: die Gitarre um bis zu ±12 Halbtöne verschieben, mit einem
+  Modus für Einzeltöne (wenig Latenz) und einem für Akkorde.
 - **Aufnehmen und vergleichen**: Jeder Loop-Durchgang wird ein Take, auch bei langsamerem Tempo.
 - Was der Master für die Band vorbereitet hat (Loops, Noten, Songtexte), haben alle auch zu Hause.
 
@@ -68,13 +86,13 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 | | |
 | --- | --- |
 | **Version** | 0.9.0 (bisher als LoopStudio entwickelt) |
-| **Plattformen** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (Tablet-Vorschau), Browser (über einen Master); iPhone in Entwicklung |
+| **Plattformen** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (Tablet-Vorschau), iPhone (unsignierte Testversion), Browser (über einen Master) |
 | **Technik** | Tauri 2 mit Rust-Kern, React/TypeScript, alphaTab |
 | **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) |
 
 ## Installation
 
-Fertige Pakete (Windows-Setup, Linux DEB/AppImage, Raspberry-Pi-DEB, Android-APK) gibt es unter
+Fertige Pakete (Windows-Setup, Linux DEB/AppImage, Raspberry-Pi-DEB, Android-APK, iPhone-IPA) gibt es unter
 **[Releases](https://github.com/lepusagri/BandSession/releases)**. Sie entstehen über GitHub
 Actions (Workflow **Build installers**) oder lokal:
 

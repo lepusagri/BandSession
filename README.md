@@ -17,6 +17,16 @@ Free and open source (AGPL-3.0). Runs locally on your own devices.
 > Screenshots show the German interface. The app is in English by default, with German as an
 > option.
 
+## New
+
+- **Solo sections**: BandSession finds the solos in a Guitar Pro track by itself. The guitarist who
+  takes over a solo gets the solo line in their full-screen notes, without the empty bars before
+  and after, with a notice shortly before it starts.
+- **Tuner** in front of the effect chain, with adjustable reference pitch.
+- **Pitch block (virtual capo)**: up to ±12 semitones, with modes for single notes and chords.
+- **Presets 1–99 with scenes**, switched via MIDI, and automatic alignment of Guitar Pro files to
+  the original recording.
+
 ## Why BandSession
 
 ### At rehearsal: everyone in the same bar
@@ -30,6 +40,10 @@ and phone on the Wi-Fi follows it, **in sync to within a few milliseconds**.
     word-by-word karaoke with a countdown before each entry.
   - Instruments: **your own notation or tab track** full-screen, page by page.
   - A chord strip for everyone, transposed for a capo if you like.
+- **Solo sections**: only two guitarists for three guitar parts? Whoever takes over a solo sees the
+  solo track in their full-screen view, either instead of their own line, below it, or as chords
+  and lyrics with notes only for the solo. Solos are detected from the Guitar Pro file; each
+  musician chooses on their own tablet.
 - **Setlists** for the evening: songs are sent to every device ahead of time, and "next song"
   switches everywhere at once.
 - No app installed? Join from the **browser**: scan the QR code, done.
@@ -52,8 +66,12 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
   alignment when a Guitar Pro file doesn't quite match the original.
 - **Lyrics** as karaoke, from LRCLIB or aligned automatically.
 - **Guitar and vocal effects**: NAM amp models and impulse responses (IR), plus gate, compressor,
-  EQ and reverb, a separate chain for vocals, tuner and virtual capo. Hear yourself live over
-  ASIO, switch sounds per loop or with presets via MIDI.
+  EQ and reverb, and a separate chain for vocals. Hear yourself live over ASIO, switch sounds per
+  loop or with presets 1–99 and scenes via MIDI.
+- **Tuner** in front of the effect chain: listens to the dry input, adjustable reference A4,
+  output muted while tuning if you like.
+- **Pitch block as a virtual capo**: shift your guitar by up to ±12 semitones, with one mode for
+  single notes (low latency) and one for chords.
 - **Record and compare**: every pass of a loop becomes its own take, even at reduced tempo.
 - Whatever the master prepared for the band (loops, notation, lyrics), everyone has at home too.
 
@@ -75,7 +93,7 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
 | | |
 | --- | --- |
 | **Version** | 0.9.0 (developed as LoopStudio until 0.8.1) |
-| **Platforms** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), browser (via a master); iPhone in development |
+| **Platforms** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), iPhone (unsigned test version), browser (via a master) |
 | **Built with** | Tauri 2 with a Rust core, React/TypeScript, alphaTab |
 | **Manual** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) (German) |
 
@@ -90,6 +108,7 @@ page:
 | Linux x64 | DEB (Ubuntu 24.04) or AppImage, Light or Offline |
 | Raspberry Pi 5 | ARM64 DEB for Raspberry Pi OS 64-bit |
 | Android tablet | APK (preview) |
+| iPhone | unsigned IPA for sideloading (test version) |
 
 **Light** downloads the large analysis models when you first need them (Global settings → Models
 and detection → Set up standard models, about 450 MB). **Offline** already includes them. The
