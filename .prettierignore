@@ -26,3 +26,6 @@ LoopStudio-omr-runtime/
 
 # Dokumentation bleibt unverändert
 *.md
+
+# Landingpage (GitHub Pages) wird von Hand gepflegt
+docs/
