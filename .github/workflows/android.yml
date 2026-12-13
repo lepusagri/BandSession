@@ -5,9 +5,7 @@ on:
   workflow_dispatch:
   # Called by "Build installers", so a release carries the APK as well.
   workflow_call:
-  push:
-    # feature/android-engine: the native engine on Android, built for testing before it joins.
-    branches: [main, feature/android-engine]
+  # No push trigger: builds start only by hand.
 jobs:
   apk:
     runs-on: ubuntu-24.04

@@ -1,7 +1,28 @@
 name: Build installers
 on:
+  # Only started by hand; tick the builds you want (Windows alone by default).
   workflow_dispatch:
     inputs:
+      windows:
+        description: Windows Setup (light and offline)
+        type: boolean
+        default: true
+      linux:
+        description: Linux x64 (AppImage, DEB, RPM)
+        type: boolean
+        default: false
+      linux_arm64:
+        description: Linux ARM64 (Raspberry Pi 5)
+        type: boolean
+        default: false
+      android:
+        description: Android APK
+        type: boolean
+        default: false
+      ios:
+        description: iPhone IPA (unsigned)
+        type: boolean
+        default: false
       release:
         description: Publish the installers as a GitHub release (tag v<version> from package.json)
         type: choice
@@ -9,6 +30,7 @@ on:
         default: none
 jobs:
   windows:
+    if: ${{ inputs.windows }}
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -82,6 +104,7 @@ jobs:
           compression-level: 0
           retention-days: 30
   linux:
+    if: ${{ inputs.linux }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -190,6 +213,7 @@ jobs:
   linux-arm64:
     # Raspberry Pi 5 (Raspberry Pi OS 64-bit, Bookworm or Trixie): light DEB, Rust tab tools.
     # Ubuntu 22.04 keeps glibc at 2.35, below Bookworm's 2.36.
+    if: ${{ inputs.linux_arm64 }}
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 60
     permissions:
@@ -243,20 +267,21 @@ jobs:
           path: installers/
           compression-level: 0
           retention-days: 30
-  # Android and iPhone only for a release: they take long and have their own workflows otherwise.
+  # Android and iPhone also have their own workflows (android.yml, ios-device.yml).
   android:
-    if: ${{ inputs.release != 'none' }}
+    if: ${{ inputs.android }}
     permissions:
       contents: write
     uses: ./.github/workflows/android.yml
     secrets: inherit
   ios:
-    if: ${{ inputs.release != 'none' }}
+    if: ${{ inputs.ios }}
     permissions:
       contents: read
     uses: ./.github/workflows/ios-device.yml
+  # Publishes whatever was built; builds left unticked are skipped, a failed one stops it.
   release:
-    if: ${{ inputs.release != 'none' }}
+    if: ${{ always() && inputs.release != 'none' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [windows, linux, linux-arm64, android, ios]
     runs-on: ubuntu-24.04
     permissions:

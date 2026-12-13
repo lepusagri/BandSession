@@ -6,9 +6,7 @@ on:
   workflow_dispatch:
   # Called by "Build installers", so a release carries the IPA as well.
   workflow_call:
-  push:
-    # Like the Android build: every push to main gives a new IPA to install.
-    branches: [main, feature/ios]
+  # No push trigger: builds start only by hand.
 jobs:
   ipa:
     # Intel Macs: the Apple Silicon runners were often unavailable for 15 minutes and more.
