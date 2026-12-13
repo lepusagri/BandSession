@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Moon, Plus, Sun, X } from 'lucide-react';
 import { karaokeAt, lineMelody, vocalSections, voiceLines } from './karaoke';
 import {
@@ -11,6 +11,7 @@ import {
 } from './lyrics';
 import { usePlaybackTime, type PlaybackClock } from './playbackClock';
 import { t } from './i18n';
+import { holdScreenAwake } from './keepAwake';
 
 export type KaraokeSettings = { size: 0 | 1 | 2; theme: 'dark' | 'light'; voice: 1 | 2 };
 const KEY = 'loopstudio.karaoke';
@@ -51,8 +52,6 @@ type Props = {
   bpm?: number | null;
   /** The A/B loop, marked on the timeline. */
   loop?: { a: number; b: number } | null;
-  /** The chord line, if the song has chords. */
-  chords?: ReactNode;
   onClose: () => void;
 };
 
@@ -61,17 +60,7 @@ type Props = {
  * filling up word by word, the next line, and a countdown before each entry after a pause.
  * Follows the playback clock, so on a band tablet it follows the master by itself.
  */
-export function KaraokeView({
-  lyrics,
-  melody = [],
-  clock,
-  duration,
-  title,
-  bpm,
-  loop,
-  chords,
-  onClose,
-}: Props) {
+export function KaraokeView({ lyrics, melody = [], clock, duration, title, bpm, loop, onClose }: Props) {
   const time = usePlaybackTime(clock);
   const [settings, setSettings] = useState(loadKaraokeSettings);
   const [controls, setControls] = useState(true);
@@ -114,24 +103,12 @@ export function KaraokeView({
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', close);
-    // Keep the tablet screen on while singing; not every web view offers this.
-    let lock: { release: () => Promise<void> } | null = null;
-    let closed = false;
-    const wake = (
-      navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<typeof lock> } }
-    ).wakeLock;
-    wake
-      ?.request('screen')
-      .then((sentinel) => {
-        if (closed) void sentinel?.release();
-        else lock = sentinel;
-      })
-      .catch(() => {});
+    // Keep the screen on while singing.
+    const release = holdScreenAwake();
     return () => {
-      closed = true;
       if (hide.current) clearTimeout(hide.current);
       window.removeEventListener('keydown', close);
-      void lock?.release().catch(() => {});
+      release();
     };
   }, [onClose]);
 
@@ -150,7 +127,6 @@ export function KaraokeView({
           </button>
         </div>
         <div className="karaoke-meta">
-          {chords}
           <span>
             {bpm ? `${Math.round(bpm)} bpm · ` : ''}
             {clockTime(time)} / {clockTime(length)}

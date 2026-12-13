@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { CircleCheck, Info, LoaderCircle, MapPin, Play, Sparkles } from 'lucide-react';
 import type { StemKind } from './analysisTrack';
 import { formatTime } from './music';
@@ -12,6 +12,7 @@ import {
 } from './scoreAutoSync';
 import { mediaTimeAt, type CheckReason, type ScoreBar, type ScoreSync, type SyncAnchor } from './scoreSync';
 import { t } from './i18n';
+import { takeStart, type WizardNext } from './wizardStart';
 
 const STEM_NAMES: Record<StemKind, string> = {
   guitar: 'Guitar',
@@ -62,7 +63,10 @@ export function AutoSyncPanel({
   onSeparateSong,
   onApply,
   onReset,
+  wizardNext,
 }: {
+  /** Shown once a sync the new-project wizard asked for is done. */
+  wizardNext?: WizardNext;
   doc: ScoreDocument;
   sync: ScoreSync | undefined;
   bars: ScoreBar[];
@@ -81,6 +85,7 @@ export function AutoSyncPanel({
   const [stage, setStage] = useState<AutoSyncStage | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
+  const [fromWizard, setFromWizard] = useState(false);
   const auto = sync?.auto;
   const fixed = auto?.fixed ?? [];
   const busy = stage !== null;
@@ -98,6 +103,22 @@ export function AutoSyncPanel({
       setStage(null);
     }
   };
+  // The new-project wizard can ask for the sync right after a score was imported.
+  const latestRun = useRef(run);
+  useEffect(() => {
+    latestRun.current = run;
+  });
+  const fresh = !auto;
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => {
+      if (takeStart('score')) {
+        setFromWizard(true);
+        void latestRun.current([]);
+      }
+    });
+    return () => clearTimeout(timer);
+  }, [fresh]);
   const seek = (at: number, play = false) => seekMedia(media.current, at, play);
 
   const progress = busy && (
@@ -231,6 +252,11 @@ export function AutoSyncPanel({
           <button className="button subtle small" disabled={busy} onClick={onReset}>
             {t('Reset')}
           </button>
+          {fromWizard && wizardNext && !busy && !error && (
+            <button className="button light small" onClick={wizardNext.run}>
+              {wizardNext.label}
+            </button>
+          )}
         </div>
       </div>
 

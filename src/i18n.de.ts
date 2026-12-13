@@ -23,12 +23,22 @@ export const de: Record<string, string> = {
   'input and output in one callback': 'Ein- und Ausgabe gemeinsam',
   'Running now:': 'Läuft gerade:',
   'NAM through Apple Accelerate (matrix unit)': 'NAM über Apple Accelerate (Matrix-Rechenblock)',
-  'Loops, lyrics, tempo, analysis and notes': 'Loops, Songtext, Tempo, Analyse und Noten',
+  'Loops, lyrics, score and sound': 'Loops, Songtext, Noten und Klang',
+  'Please choose a BandSession export (.lspack).': 'Bitte eine BandSession-Exportdatei (.lspack) wählen.',
+  'Copying the file into the app …': 'Datei wird in die App kopiert …',
+  'In the Files app under On My iPhone › BandSession › {folder} – share it from there.':
+    'In der Dateien-App unter Auf meinem iPhone › BandSession › {folder} – von dort teilen.',
   'This track has no tablature; it shows the notes.': 'Diese Spur hat keine Tabulatur; sie zeigt die Noten.',
   'The sound runs through the browser part of the app. With the audio engine, loops play without a gap and the pitch can be changed; without it the player plays and the pitch stays fixed.':
     'Der Ton läuft über den Browser-Teil der App. Mit der Audio-Engine spielen Loops ohne Lücke und die Tonhöhe lässt sich ändern; ohne sie spielt der Player und die Tonhöhe bleibt fest.',
   'Chords on': 'Akkorde an',
   'Chords off': 'Akkorde aus',
+  'Show as': 'Anzeigen als',
+  'Words on': 'Text an',
+  'Words off': 'Text aus',
+  'Bars per row': 'Takte pro Zeile',
+  '{count} bars per row': '{count} Takte/Zeile',
+  'Play from bar {bar}': 'Ab Takt {bar} abspielen',
   'This song has no timed lyrics yet.': 'Dieser Song hat noch keinen synchronisierten Songtext.',
   'Play from here': 'Ab hier abspielen',
   'Turn on the audio engine under Settings › Playback to change the pitch.':
@@ -107,8 +117,6 @@ export const de: Record<string, string> = {
     'Ein PDF wird einzeln erkannt; weitere Dateien wurden nicht übernommen.',
   'A project contains a .loopstudio file and its media and notes folders. To move or back it up, take the whole project folder. Changes in the practice room are saved automatically.':
     'Ein Projekt enthält eine .loopstudio-Datei und die zugehörigen Medien- und Notenordner. Zum Verschieben oder Sichern den gesamten Projektordner mitnehmen. Änderungen im Übungsraum werden automatisch gespeichert.',
-  'A project folder is created in the target folder and the recording is copied into it. Existing loops of this recording are taken over.':
-    'Im Zielordner wird ein eigener Projektordner angelegt. Die Aufnahme wird hineinkopiert. Vorhandene Loops dieser Aufnahme werden übernommen.',
   'A score editor is already open.': 'Ein Noteneditor ist bereits geöffnet.',
   'A: {a} s · B: {b} s · length: {length} s': 'A: {a} s · B: {b} s · Länge: {length} s',
   'Acoustic sketch': 'Akustische Skizze',
@@ -140,8 +148,6 @@ export const de: Record<string, string> = {
   'At most eight clips per PDF.': 'Maximal acht Ausschnitte pro PDF.',
   'At most {pages} pages; extra pages were not taken over.':
     'Maximal {pages} Seiten; überzählige Seiten wurden nicht übernommen.',
-  'Audio / video file': 'Audio-/Videodatei',
-  'Audio could not be enabled.': 'Audio konnte nicht aktiviert werden.',
   'Audio engine (beta)': 'Audio-Engine (Beta)',
   'Automatic analysis is available in the desktop app.':
     'Die automatische Analyse ist in der Desktop-App verfügbar.',
@@ -168,7 +174,6 @@ export const de: Record<string, string> = {
   'Check report': 'Prüfbericht',
   'Check the bar count and loop data first.': 'Taktumfang und Loop-Daten zuerst prüfen.',
   'Checking the external score …': 'Externe Partitur wird geprüft …',
-  'Choose a passage in both players.': 'In beiden Playern eine Passage auswählen.',
   'Choose a single track to edit.': 'Zum Bearbeiten eine einzelne Notenspur auswählen.',
   'Choose a track to change its sound': 'Eine Notenspur wählen, um ihren Klang zu ändern',
   'Choose another PDF / tab image': 'Anderes PDF / Tab-Bild wählen',
@@ -179,7 +184,6 @@ export const de: Record<string, string> = {
   'Choose GuitarPro.exe': 'GuitarPro.exe auswählen',
   'Choose PDF / image': 'PDF / Bild auswählen',
   'Choose photo / scan': 'Foto / Scan auswählen',
-  'Choose recording': 'Aufnahme auswählen',
   'Choose tab image': 'Tab-Bild auswählen',
   'Choose the original file of the current recording': 'Originaldatei der aktuellen Aufnahme auswählen',
   'Choose video': 'Video auswählen',
@@ -211,6 +215,8 @@ export const de: Record<string, string> = {
   'Demo notes': 'Demo-Noten',
   'On Android, recordings up to 512 MB can be used for projects.':
     'Auf Android lassen sich Aufnahmen bis 512 MB für Projekte verwenden.',
+  'Recordings over 512 MB cannot be dropped in. Please use “Choose recording”.':
+    'Aufnahmen über 512 MB lassen sich nicht hineinziehen. Bitte „Aufnahme auswählen“ verwenden.',
   'Copied into the project': 'Wird ins Projekt kopiert',
   'No recording chosen yet': 'Noch keine Aufnahme gewählt',
   'Preparing the recording …': 'Aufnahme wird vorbereitet …',
@@ -245,7 +251,6 @@ export const de: Record<string, string> = {
   'Electric guitar clean': 'E-Gitarre clean',
   'Electric guitar distortion': 'E-Gitarre Distortion',
   'Electric guitar overdrive': 'E-Gitarre Overdrive',
-  'End here': 'Hier enden',
   'Enter a pitch of 0–127, a valid start, a duration of at least 0.01 s and a velocity of 0–100 % within the passage.':
     'Tonhöhe 0–127, gültigen Anfang, Dauer ab 0,01 s und Lautstärke 0–100 % innerhalb der Notenpassage eingeben.',
   'Estimating rhythm …': 'Rhythmus wird geschätzt …',
@@ -261,8 +266,6 @@ export const de: Record<string, string> = {
   'Fit the loop duration to the score': 'Loopdauer an Partitur anpassen',
   'Follow recording': 'Aufnahme folgen',
   'follows the video': 'folgt dem Video',
-  'For a different recording please create a new project. You can still load MIDI / Guitar Pro into this project.':
-    'Für eine andere Aufnahme bitte ein neues Projekt anlegen. MIDI / Guitar Pro kannst du weiterhin zu diesem Projekt laden.',
   'For the light installation: download stem separation, tab OMR and fingering (about 450 MB). The offline installation already contains these models. MuScriptor stays separate.':
     'Für die Light-Installation: Audio-Trennung, Tab-OMR und Griffzuordnung herunterladen (etwa 450 MB). Die Offline-Installation enthält diese Modelle bereits. MuScriptor bleibt separat.',
   'Forward 5 seconds (→)': '5 Sekunden vor (→)',
@@ -306,14 +309,12 @@ export const de: Record<string, string> = {
   'Keep A ({seconds} s)': 'A beibehalten ({seconds} s)',
   Language: 'Sprache',
   'Left-handed': 'Linkshändig',
-  'Link score passage with recording A/B': 'Notenpassage mit Aufnahme A/B verknüpfen',
   'Load better sounds (51 MB)': 'Bessere Klänge laden (51 MB)',
   'Load demo': 'Demo laden',
   'Load MIDI / Guitar Pro': 'MIDI / Guitar Pro laden',
   'Loading better sounds …': 'Bessere Klänge werden geladen …',
   'Loading global settings …': 'Globale Einstellungen werden geladen …',
   'Loading projects …': 'Projekte werden geladen …',
-  'Loading saved tracks and notes …': 'Gespeicherte Spuren und Noten werden geladen …',
   'Loading settings …': 'Einstellungen werden geladen …',
   'Loading sound …': 'Klang wird geladen …',
   'Loading the score file …': 'Notendatei wird geladen …',
@@ -324,10 +325,7 @@ export const de: Record<string, string> = {
   'Loop and score are matched to {seconds} s. A: {a} s · B: {b} s. Turn on “Follow recording” in the score player.':
     'Loop und Partitur sind auf {seconds} s abgestimmt. A: {a} s · B: {b} s. Im Notenplayer „Aufnahme folgen“ aktivieren.',
   'Loop duration and the whole score taken over.': 'Loopdauer und gesamte Partitur übernommen.',
-  'Loop loaded. No note data is saved for this passage yet.':
-    'Loop geladen. Für diese Passage sind noch keine Notendaten gespeichert.',
   'Loop name': 'Name des Loops',
-  'Loop notes': 'Noten loopen',
   'Loop on / off': 'Loop an / aus',
   'Loop passage': 'Passage loopen',
   'Loop score': 'Loop-Partitur',
@@ -361,7 +359,6 @@ export const de: Record<string, string> = {
   'Native analysis not ready yet. Run build-local.ps1 and setup-analysis.ps1 in the project folder.':
     'Native Analyse noch nicht bereit. build-local.ps1 und setup-analysis.ps1 im Projektordner ausführen.',
   'New note': 'Neue Note',
-  'New practice project': 'Neues Übungsprojekt',
   'New project': 'Neues Projekt',
   'New working copy': 'Neue Arbeitskopie',
   Next: 'Weiter',
@@ -374,8 +371,6 @@ export const de: Record<string, string> = {
   'No playable notes were recognised in the image.': 'Im Bild wurden keine spielbaren Noten erkannt.',
   'No recording loaded.': 'Keine Aufnahme geladen.',
   'No sheet music image chosen yet': 'Noch kein Notenbild ausgewählt',
-  'No tracks or note files are saved for this passage yet.':
-    'Für diese Passage sind noch keine Spuren oder Notendateien gespeichert.',
   'Not available: {reason} Playback runs through the player.':
     'Nicht verfügbar: {reason} Wiedergabe läuft über den Player.',
   Notation: 'Noten',
@@ -418,6 +413,8 @@ export const de: Record<string, string> = {
   'Parent folder': 'Übergeordneter Ordner',
   'Pass {passes}': 'Durchlauf {passes}',
   'Pause (space)': 'Pause (Leertaste)',
+  Play: 'Abspielen',
+  Pause: 'Pause',
   'Pause notes': 'Noten pausieren',
   'PDF saved. The clips stay with the loop.': 'PDF gespeichert. Die Ausschnitte bleiben beim Loop erhalten.',
   'per track': 'je Spur',
@@ -515,8 +512,6 @@ export const de: Record<string, string> = {
   Remove: 'Entfernen',
   'Replace only {track}': 'Nur {track} ersetzen',
   'Reset loop': 'Loop zurücksetzen',
-  'Show the large player': 'Großen Player zeigen',
-  'Make the player compact': 'Player verkleinern',
   'Restore defaults': 'Standardwerte einsetzen',
   'Restore the previous score': 'Vorherige Partitur wiederherstellen',
   'Restoring notes …': 'Noten werden wiederhergestellt …',
@@ -541,7 +536,6 @@ export const de: Record<string, string> = {
   'SAVED LOOPS': 'GESPEICHERTE LOOPS',
   'Saved note data is missing.': 'Gespeicherte Notendaten fehlen.',
   'Saved practice settings': 'Gespeicherte Übungseinstellungen',
-  'Saved tracks and notes restored.': 'Gespeicherte Spuren und Noten wiederhergestellt.',
   'Saved. Used for the next analysis.': 'Gespeichert. Wird für die nächste Analyse verwendet.',
   'Saving failed': 'Speichern fehlgeschlagen',
   'Saving failed – the editor stays open': 'Speichern fehlgeschlagen – Editor bleibt geöffnet',
@@ -553,9 +547,6 @@ export const de: Record<string, string> = {
   'Score files may be at most 20 MB.': 'Notendateien dürfen maximal 20 MB groß sein.',
   'Score opened from the tools. To keep it with a loop, save the passage or use a saved loop.':
     'Notenfassung aus den Werkzeugen geöffnet. Zum Hinterlegen beim Loop die Passage speichern oder einen gespeicherten Loop verwenden.',
-  'Score passage end': 'Notenpassage Ende',
-  'Score passage from': 'Notenpassage von',
-  'Score passage start': 'Notenpassage Anfang',
   'Score playback could not be started.': 'Notenwiedergabe konnte nicht gestartet werden.',
   'Score ready': 'Partitur bereit',
   'Score sound not available: {reason}': 'Notenklang nicht verfügbar: {reason}',
@@ -606,7 +597,6 @@ export const de: Record<string, string> = {
   Start: 'Anfang',
   'Start %': 'Start %',
   'Start (s)': 'Anfang (s)',
-  'Start here': 'Hier starten',
   'Start point': 'Startpunkt',
   'Start recognition': 'Erkennung starten',
   'steady pulse': 'regelmäßiger Puls',
@@ -688,7 +678,6 @@ export const de: Record<string, string> = {
   'The local recording is missing.': 'Die lokale Aufnahme fehlt.',
   'The local tab tools are available in the desktop app.':
     'Die lokalen Tab-Werkzeuge sind in der Desktop-App verfügbar.',
-  'The loop could not be saved: {reason}': 'Loop konnte nicht gespeichert werden: {reason}',
   'The loop has a lead-in or pickup; align the matching passage manually.':
     'Loop enthält einen Vorlauf oder Auftakt; die passende Notenpassage manuell zuordnen.',
   'The loop or the score has changed.': 'Der Loop oder die Partitur wurde gewechselt.',
@@ -697,7 +686,6 @@ export const de: Record<string, string> = {
   'The metronome could not be started.': 'Metronom konnte nicht gestartet werden.',
   'The MIDI file is too large (at most 200,000 notes).':
     'Die MIDI-Datei ist zu groß (maximal 200.000 Noten).',
-  'The note data could not be saved: {reason}': 'Notendaten konnten nicht gespeichert werden: {reason}',
   'The note length or rhythm has changed. Please link the score passage with the recording again.':
     'Die Notenlänge oder der Rhythmus hat sich geändert. Bitte die Notenpassage erneut mit der Aufnahme verknüpfen.',
   'The number of bars in the score is unknown.': 'Taktzahl der Partitur ist unbekannt.',
@@ -712,15 +700,11 @@ export const de: Record<string, string> = {
   'The recognition result could not be read as MusicXML.':
     'Das Erkennungsergebnis ließ sich nicht als MusicXML lesen.',
   'The recognition result is empty or too large.': 'Das Erkennungsergebnis ist leer oder zu groß.',
-  'The recording controls position and tempo of the notes. Start playback above. Outside the linked passage the score sound stays silent.':
-    'Die Aufnahme steuert Position und Tempo der Noten. Wiedergabe oben starten. Außerhalb der verknüpften Passage bleibt der Notenklang stumm.',
   'The recording could not be read for the waveform.':
     'Die Aufnahme konnte für die Wellenform nicht gelesen werden.',
   'The recording is missing.': 'Die Aufnahme fehlt.',
   'The recording is too long for the audio engine (max. 15 minutes).':
     'Aufnahme ist für die Audio-Engine zu lang (max. 15 Minuten).',
-  'The saved note data could not be loaded: {reason}':
-    'Gespeicherte Notendaten konnten nicht geladen werden: {reason}',
   'The score could not be opened': 'Partitur konnte nicht geöffnet werden',
   'The score exceeds 20 MB.': 'Die Partitur überschreitet 20 MB.',
   'The score file could not be read.': 'Die Notendatei konnte nicht gelesen werden.',
@@ -821,8 +805,6 @@ export const de: Record<string, string> = {
     '{name}: Das Analysemodell hat für diese Passage keine sicheren Tonnoten erkannt. Die Audiospur kann trotzdem gehört werden.',
   '{notes} notes in {bars} bars recognised. Please compare with the original.':
     '{notes} Noten in {bars} Takten erkannt. Bitte mit der Vorlage vergleichen.',
-  '{scoreStart}–{scoreEnd} notes ↔ {mediaStart}–{mediaEnd} recording':
-    '{scoreStart}–{scoreEnd} Noten ↔ {mediaStart}–{mediaEnd} Aufnahme',
   '{seconds} s longer': '{seconds} s länger',
   '{seconds} s shorter': '{seconds} s kürzer',
   '{track}: fingering not available; pitches are kept as notes.':
@@ -850,9 +832,6 @@ export const de: Record<string, string> = {
   'The recording sets the tempo while the notes follow it.':
     'Die Aufnahme bestimmt das Tempo, solange die Noten ihr folgen.',
   'Follows the recording': 'Folgt der Aufnahme',
-  'Not linked': 'Nicht verknüpft',
-  'Linked notes start with the big play button above.':
-    'Verknüpfte Noten starten mit dem großen Play-Button oben.',
   'Saved loops': 'Gespeicherte Loops',
   'Playback position': 'Wiedergabeposition',
   'Back to preparing (Esc)': 'Zurück zum Vorbereiten (Esc)',
@@ -921,6 +900,7 @@ export const de: Record<string, string> = {
     'Tempo (BPM bei Originalgeschwindigkeit) und Taktart festlegen',
   'Set BPM': 'BPM festlegen',
   Loop: 'Loop',
+  Loops: 'Loops',
   Song: 'Song',
   'at {percent} %: {bpm} BPM': 'bei {percent} %: {bpm} BPM',
   'Tempo and time signature': 'Tempo und Taktart',
@@ -1066,6 +1046,9 @@ export const de: Record<string, string> = {
   'Set loop start (A)': 'Loop-Start setzen (A)',
   'Set loop end (B)': 'Loop-Ende setzen (B)',
   'Back to loop start': 'Zurück zum Loop-Start',
+  'Back to song start': 'Zurück zum Songanfang',
+  Home: 'Pos1',
+  'To the song start (Home)': 'Zum Songanfang (Pos1)',
   'Back 5 seconds': '5 Sekunden zurück',
   'Forward 5 seconds': '5 Sekunden vor',
   'Previous saved loop': 'Vorheriger gespeicherter Loop',
@@ -1268,7 +1251,6 @@ export const de: Record<string, string> = {
   'First bar at {time}': 'Erster Takt bei {time}',
   'First bar starts at': 'Erster Takt beginnt bei',
   'Fit to song length': 'An Songlänge anpassen',
-  'Link a passage (A/B)': 'Abschnitt verknüpfen (A/B)',
   'Not adjusted': 'Nicht angepasst',
   'Notes (file)': 'Noten (Datei)',
   'Notes at {time}': 'Noten bei {time}',
@@ -1326,10 +1308,6 @@ export const de: Record<string, string> = {
   'Fine tuning': 'Feinstimmung',
   '{cents} cents': '{cents} Cent',
   Chords: 'Akkorde',
-  'Transposed {semitones} (original {chords})': 'Transponiert {semitones} (Original {chords})',
-  Capo: 'Kapo',
-  '{fret}. fret': '{fret}. Bund',
-  'Small: shapes to play with the capo': 'Klein: Griffe mit Kapo',
   '1 project whose folder is missing': '1 Projekt, dessen Ordner fehlt',
   '{count} projects whose folder is missing': '{count} Projekte, deren Ordner fehlt',
   'Remove all from the list': 'Alle aus der Liste entfernen',
@@ -1422,14 +1400,12 @@ export const de: Record<string, string> = {
     'Der Übungsraum nutzt dieses Preset, wo ein Loop es wählt.',
   'Add effects, then save the chain as a preset.': 'Effekte hinzufügen, dann die Kette als Preset speichern.',
   Level: 'Pegel',
-  'Effect to add': 'Effekt zum Hinzufügen',
-  'Choose an effect…': 'Effekt wählen …',
   'Add effect': 'Effekt hinzufügen',
   Library: 'Bibliothek',
   'Amp models and impulse responses are kept in the app; presets point to them.':
     'Amp-Modelle und Impulsantworten liegen in der App; Presets verweisen darauf.',
-  'Import amp model…': 'Amp-Modell importieren …',
-  'Import impulse response…': 'Impulsantwort importieren …',
+  'Import amp models…': 'Amp-Modelle importieren …',
+  'Import impulse responses…': 'Impulsantworten importieren …',
   'Remove “{name}” from the library': '„{name}“ aus der Bibliothek entfernen',
   '{name} on': '{name} an',
   'Unknown effect': 'Unbekannter Effekt',
@@ -1443,9 +1419,11 @@ export const de: Record<string, string> = {
   'Move later': 'Nach hinten',
   'Remove {name}': '{name} entfernen',
   'Default ({name})': 'Standard ({name})',
-  Range: 'Bereich',
-  '{role} sound': 'Sound {role}',
   'whole song': 'ganzer Song',
+  'Sound for': 'Klang für',
+  'No {role} presets yet – make them on the Sound page.':
+    'Noch keine Presets für {role} – auf der Klang-Seite anlegen.',
+  'Open the Sound page': 'Klang-Seite öffnen',
   'Default {role} sound': 'Standard-Sound {role}',
   '{role} sound of {loop}': 'Sound {role} für {loop}',
   'No loops yet. Each loop can have its own sound.':
@@ -1718,7 +1696,35 @@ export const de: Record<string, string> = {
   'Places in use': 'Belegte Plätze',
   'All 99 places': 'Alle 99 Plätze',
   free: 'frei',
+  'off here': 'hier aus',
+  'on here': 'hier an',
+  Places: 'Plätze',
+  Changed: 'Geändert',
+  'Hold to hear the saved version': 'Gedrückt halten: gespeicherten Stand hören',
+  'Move blocks with the handle. Switched-off blocks cost no processing time.':
+    'Blöcke am Griff verschieben. Ausgeschaltete Blöcke kosten keine Rechenzeit.',
+  'Inputs are chosen in the settings (Recording).': 'Die Eingänge wählst du in den Einstellungen (Aufnahme).',
+  'Changes apply only in this scene.': 'Änderungen gelten nur in dieser Szene.',
+  'The base setting: the other scenes start from it.':
+    'Die Grundeinstellung: Die anderen Szenen bauen darauf auf.',
+  'Scene options': 'Szenen-Optionen',
+  'Rename scene': 'Szene umbenennen',
+  'Same as scene {number}': 'Wie Szene {number}',
+  'Reset to scene 1': 'Zurück auf Szene 1',
+  Insert: 'Einfügen',
+  'At the start': 'Am Anfang',
+  'After {name}': 'Nach {name}',
+  'At the end': 'Am Ende',
+  'A chain holds at most 32 blocks.': 'Eine Kette hat höchstens 32 Blöcke.',
   'Change place…': 'Platz ändern…',
+  'New preset': 'Neues Preset',
+  'Save the changes to “{name}”?': 'Änderungen an „{name}“ speichern?',
+  'Save the new chain first?': 'Die neue Kette zuerst speichern?',
+  'Name and save…': 'Benennen und speichern …',
+  '+ free – new preset here': '+ frei – hier neues Preset',
+  'Without MIDI place': 'Ohne MIDI-Platz',
+  'Puts “{name}” on place {number}.': 'Legt „{name}“ auf Platz {number}.',
+  'Give place': 'Platz geben',
   'Place (1–99)': 'Platz (1–99)',
   Move: 'Verschieben',
   'Swaps places with “{name}”.': 'Tauscht den Platz mit „{name}“.',
@@ -1749,6 +1755,14 @@ export const de: Record<string, string> = {
   'Import …': 'Importieren …',
   'Import: setlist “{name}”': 'Import: Setlist „{name}“',
   'Import: {file}': 'Import: {file}',
+  'Include the sound ({presets} presets, {files} files) – {size}':
+    'Klang mitnehmen ({presets} Presets, {files} Dateien) – {size}',
+  'Bought amp models and impulse responses often may not be passed on.':
+    'Gekaufte Amp-Modelle und Impulsantworten dürfen oft nicht weitergegeben werden.',
+  'Sound: {presets} presets, {files} files – all already here':
+    'Klang: {presets} Presets, {files} Dateien – alles schon vorhanden',
+  'Sound: {presets} presets, {files} files – new here: {newPresets} presets, {newFiles} files':
+    'Klang: {presets} Presets, {files} Dateien – neu hier: {newPresets} Presets, {newFiles} Dateien',
   'Include your recorded takes – {size}': 'Eigene Aufnahmen (Takes) mitnehmen – {size}',
   'Keep the existing one': 'Vorhandenes behalten',
   'BandSession export': 'BandSession-Export',
@@ -1897,4 +1911,91 @@ export const de: Record<string, string> = {
   '{count} anchors': '{count} Anker',
   '{count} anchors set by hand': '{count} Anker von Hand',
   '{count} bars placed': '{count} Takte zugeordnet',
+  // New-project wizard
+  Project: 'Projekt',
+  'Audio or video': 'Audio oder Video',
+  optional: 'optional',
+  'Finish: work out the instruments': 'Fertig: Instrumente heraushören',
+  'Finish: sync the notes': 'Fertig: Noten synchronisieren',
+  'Finish: sync the lyrics': 'Fertig: Songtext synchronisieren',
+  'Finish: start practising': 'Fertig: jetzt üben',
+  'Next: sync the lyrics': 'Weiter: Songtext synchronisieren',
+  'To the practice view': 'Zur Übungsansicht',
+  'Import Guitar Pro or MIDI': 'Guitar Pro oder MIDI importieren',
+  'Choose a file; the notes are then synced with the recording automatically.':
+    'Datei wählen; die Noten werden danach automatisch mit der Aufnahme synchronisiert.',
+  'Choose a file; sync it with the recording on the Notes page.':
+    'Datei wählen; synchronisiert wird sie auf der Seite „Noten“.',
+  'Work out the instruments': 'Instrumente heraushören',
+  'Separates the whole song into tracks for the mixer and suggests notes for you to check. Starts on the Notes page.':
+    'Trennt den ganzen Song in Spuren für den Mixer und schlägt Noten vor, die du prüfst. Startet auf der Seite „Noten“.',
+  'desktop only': 'nur PC',
+  Later: 'Später',
+  'Go on without notes. Loops and lyrics work without them too.':
+    'Ohne Noten weiter. Loops und Songtext funktionieren auch so.',
+  'Step {n} of 4': 'Schritt {n} von 4',
+  Steps: 'Schritte',
+  'What should the project be called?': 'Wie soll das Projekt heißen?',
+  'Usually the song title. It shows in the project list and in setlists.':
+    'Meist der Songtitel. Er steht in der Projektliste und in Setlists.',
+  'Which recording do you want to practise?': 'Welche Aufnahme willst du üben?',
+  'The recording open in the studio, with its loops, lyrics and notes.':
+    'Die Aufnahme, die im Studio offen ist, mit ihren Loops, dem Songtext und den Noten.',
+  'Audio or video. The file is copied into the project; the original stays unchanged.':
+    'Audio oder Video. Die Datei wird ins Projekt kopiert, das Original bleibt unverändert.',
+  'Current recording': 'Aktuelle Aufnahme',
+  'Add lyrics': 'Songtext hinzufügen',
+  'Paste the text, load a file or search LRCLIB. Without time markers, BandSession can set them.':
+    'Text einfügen, eine Datei laden oder in LRCLIB suchen. Fehlen die Zeitmarken, kann BandSession sie setzen.',
+  '{count} lines': '{count} Zeilen',
+  'Lyrics taken over without markers.': 'Songtext ohne Zeitmarken übernommen.',
+  'Then sync automatically': 'Danach automatisch synchronisieren',
+  'The first time, a speech model is downloaded (356 MB, licence CC BY-NC 4.0, non-commercial use only). The sync runs on the Lyrics page.':
+    'Beim ersten Mal wird ein Sprachmodell geladen (356 MB, Lizenz CC BY-NC 4.0, nur nicht-kommerziell). Die Synchronisation läuft auf der Seite „Songtext“.',
+  'The lyrics already have time markers; no sync needed.':
+    'Der Songtext hat schon Zeitmarken; synchronisieren ist nicht nötig.',
+  'Add notes': 'Noten hinzufügen',
+  'Notes belong to the whole song. You can change them on the Notes page at any time.':
+    'Noten gelten für den ganzen Song. Auf der Seite „Noten“ kannst du sie jederzeit ändern.',
+  'Choose another file': 'Andere Datei wählen',
+  'Choose score file': 'Notendatei wählen',
+  loaded: 'geladen',
+  'The project is created with this step.': 'Mit diesem Schritt wird das Projekt angelegt.',
+  'Project created. Lyrics can also be added later.': 'Projekt angelegt. Songtext geht auch später.',
+  'Then the practice view opens.': 'Danach öffnet sich die Übungsansicht.',
+  'The editor opens where it runs, then you go on to the practice view.':
+    'Der Editor öffnet sich dort, wo es läuft; danach geht es weiter zur Übungsansicht.',
+  Done: 'Fertig',
+  'Bring the lyrics into the project. Then set the times by tapping or let the app set them.':
+    'Hol den Text ins Projekt. Danach setzt du die Zeiten per Tippen oder lässt sie automatisch setzen.',
+  'Often with the times already set': 'Oft schon mit Zeiten',
+  'Paste or type the text': 'Text einfügen oder tippen',
+  'One sung line per row': 'Eine gesungene Zeile pro Zeile',
+  'Load a file': 'Datei laden',
+  'Text, LRC or UltraStar': 'Text, LRC oder UltraStar',
+  'Display and karaoke': 'Anzeige und Karaoke',
+  next: 'nächste',
+  'Tap: the next word begins': 'Tippen: nächstes Wort beginnt',
+  'Tap: the next line begins': 'Tippen: nächste Zeile beginnt',
+  'Set the times again by tapping': 'Zeiten neu per Tippen setzen',
+  'Set the times by tapping': 'Zeiten per Tippen setzen',
+  'Edit the text': 'Text bearbeiten',
+  'Change lines, paste text or LRC': 'Zeilen ändern, Text oder LRC einfügen',
+  'Replaces the text, often with the times already set': 'Ersetzt den Text, oft schon mit Zeiten',
+  'The text stays': 'Der Text bleibt',
+  On: 'An',
+  Preparing: 'Vorbereiten',
+  'Changes are saved automatically': 'Änderungen werden automatisch gespeichert',
+  'Edit loop {name}': 'Loop {name} bearbeiten',
+  'Save passage A–B as a new loop': 'Abschnitt A–B als neuen Loop speichern',
+  'Set A and B for a new loop': 'A und B setzen für einen neuen Loop',
+  Rename: 'Umbenennen',
+  'Delete loop': 'Loop löschen',
+  'Align with the recording': 'Mit der Aufnahme abgleichen',
+  'The notes follow the recording.': 'Die Noten folgen der Aufnahme.',
+  'Set where the bars lie in the recording.': 'Festlegen, wo die Takte in der Aufnahme liegen.',
+  'Load other notes': 'Andere Noten laden',
+  'Guitar Pro, MIDI or MusicXML': 'Guitar Pro, MIDI oder MusicXML',
+  'Picking notes out of the recording and separating tracks works on the computer. The result comes along with the project.':
+    'Noten aus der Aufnahme heraushören und Spuren trennen geht am Computer. Das Ergebnis kommt mit dem Projekt mit.',
 };

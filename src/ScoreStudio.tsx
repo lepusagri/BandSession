@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ChevronRight, Trash2 } from 'lucide-react';
 import { FretworkEditor } from './FretworkEditor';
 import { ExternalScoreEditor } from './ExternalScoreEditor';
 import { mobileApp } from './platform';
@@ -7,12 +7,11 @@ import { reconcileScoreState, type ScoreOrigin, type ScoreSource } from './gp7Do
 import { Notation } from './Notation';
 import { Fretboard, Waterfall } from './Instrument';
 import { formatTime, isActive, noteName, type Note, type NoteTrack } from './music';
-import { mappedTime, validAlignment, alignmentForPractice, type Alignment } from './scoreTransport';
+import { mappedTime, alignmentForPractice, type Alignment } from './scoreTransport';
 import { SOUNDS, type SoundId } from './scoreSynth';
 import { canInstallFullBank } from './soundBank';
 import { useScoreSynth } from './useScoreSynth';
 import { t } from './i18n';
-import { Fold } from './Fold';
 import { ScoreSongSync } from './ScoreSongSync';
 import { SoloMenu } from './SoloMenu';
 import { soloStack, takenSections, useSoloPrefs } from './soloSections';
@@ -82,7 +81,8 @@ export function ScoreStudio({
   selectedTrack,
   onTrackChange,
   compact = false,
-  trackChips = false,
+  phoneBar = false,
+  phonePrepare = false,
   audioOnly = false,
   projectPath,
   externalContext,
@@ -91,7 +91,10 @@ export function ScoreStudio({
   onSyncChange,
   autoSyncSource,
   onSeparateSong,
+  wizardNext,
 }: {
+  /** The way on after a sync the new-project wizard started. */
+  wizardNext?: import('./wizardStart').WizardNext;
   /** What the automatic sync listens to; none where it cannot run. */
   autoSyncSource?: import('./scoreAutoSync').AutoSyncSource | null;
   /** Leads to separating the whole song into tracks. */
@@ -103,8 +106,10 @@ export function ScoreStudio({
   projectPath?: string;
   externalContext?: string;
   compact?: boolean;
-  /** Phone: the tracks as chips to tap instead of a list. */
-  trackChips?: boolean;
+  /** Phone: only the track list, without the hint beside it. */
+  phoneBar?: boolean;
+  /** Phone, preparing: the notes, then the few things to do with them as a list. */
+  phonePrepare?: boolean;
   /** The recording is audio only: the notes follow the song, not a video. */
   audioOnly?: boolean;
   loadLabel?: string;
@@ -159,13 +164,15 @@ export function ScoreStudio({
       setTrack(selectedTrack);
   }, [selectedTrack, doc.tracks, track]);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  /** Phone: the sync with the recording opens below its entry. */
+  const [syncOpen, setSyncOpen] = useState(false);
   const [speed, setSpeed] = useState(initialState?.speed ?? 1),
     [volume, setVolume] = useState(0.3),
     [view, setView] = useState(initialView),
     [leftHanded, setLeftHanded] = useState(false);
   const [start, setStart] = useState(initialState?.start ?? 0),
     [end, setEnd] = useState(initialState?.end ?? doc.duration),
-    [loop, setLoop] = useState(initialState?.loop ?? false);
+    [loop] = useState(initialState?.loop ?? false);
   const [alignment, setAlignment] = useState<Alignment | null>(initialState?.alignment ?? null),
     [linked, setLinked] = useState(!!initialState?.alignment && doc.origin?.kind === 'analysis'),
     // Whether the notes should join in when the recording starts.
@@ -396,7 +403,6 @@ export function ScoreStudio({
       }
     }
   }, [compact]);
-  const candidate = { scoreStart: start, scoreEnd: end, mediaStart: a ?? -1, mediaEnd: b ?? -1 };
   const [practiceScale, setPracticeScale] = useState(loadPracticeScale);
   const changePracticeScale = (value: number) => {
     setPracticeScale(value);
@@ -406,6 +412,56 @@ export function ScoreStudio({
       // Without storage the size lasts for this session.
     }
   };
+  const songSync = (
+    <ScoreSongSync
+      doc={doc}
+      media={media}
+      time={time}
+      songDuration={songDuration}
+      songBpm={songBpm}
+      following={linked && songFollow && !!doc.recordingSync}
+      autoSource={autoSyncSource}
+      onSeparateSong={onSeparateSong}
+      wizardNext={wizardNext}
+      onChange={(next, options) => {
+        onSyncChange?.(next);
+        if (next && options?.follow) {
+          // An automatic sync: follow it at once, in place of any A/B passage link.
+          setPlaying(false);
+          setAlignment(null);
+          setSongFollow(true);
+          setFollow(true);
+          setLinked(true);
+          return;
+        }
+        if (!next && songFollow) {
+          setLinked(false);
+          setSongFollow(false);
+          setFollow(false);
+        } else if (next && !linked) {
+          setSongFollow(true);
+          setFollow(true);
+        }
+      }}
+      onFollow={async (on) => {
+        if (on && !doc.recordingSync) onSyncChange?.({ rate: 1, anchors: [] });
+        setPlaying(false);
+        // Following the whole song replaces an older link of the score with an A/B
+        // passage. Kept, that link would win again in the practice view whenever the
+        // A/B passage matches it (e.g. the whole recording).
+        if (on) setAlignment(null);
+        setSongFollow(on);
+        setFollow(on);
+        setLinked(on);
+        if (on)
+          try {
+            await enableAudio();
+          } catch {
+            // The notes still follow the recording visually.
+          }
+      }}
+    />
+  );
   return (
     <section
       className={`score-studio instrument-card ${compact ? 'score-practice' : ''}`}
@@ -414,23 +470,7 @@ export function ScoreStudio({
       {compact ? (
         <div className="practice-score-bar">
           <span className="practice-score-track">
-            {doc.tracks.length > 1 && trackChips ? (
-              <span className="practice-track-chips" role="group" aria-label={t('Track')}>
-                {doc.tracks.map((item) => (
-                  <button
-                    key={item.id}
-                    className={`phone-chip ${item.id === track ? 'on' : ''}`}
-                    aria-pressed={item.id === track}
-                    onClick={() => {
-                      setTrack(item.id);
-                      onTrackChange?.(item.id);
-                    }}
-                  >
-                    {item.name}
-                  </button>
-                ))}
-              </span>
-            ) : doc.tracks.length > 1 ? (
+            {doc.tracks.length > 1 ? (
               <select
                 aria-label={t('Track')}
                 value={track}
@@ -449,13 +489,37 @@ export function ScoreStudio({
             ) : (
               (doc.tracks.find((item) => item.id === track)?.name ?? doc.name)
             )}{' '}
-            {!trackChips && <> · {audioOnly ? t('follows the song') : t('follows the video')}</>}
+            {!phoneBar && <> · {audioOnly ? t('follows the song') : t('follows the video')}</>}
           </span>
           <SoloMenu doc={doc} ownTrack={track} />
         </div>
       ) : (
         <>
-          <div className="score-header">
+          {phonePrepare && (
+            <div className="phone-score-head">
+              <strong>{doc.name}</strong>
+              {doc.tracks.length > 1 && (
+                <label>
+                  <span>{t('Track')}</span>
+                  <select
+                    value={track}
+                    onChange={(e) => {
+                      const next = +e.target.value;
+                      setTrack(next);
+                      onTrackChange?.(next);
+                    }}
+                  >
+                    {doc.tracks.map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+          <div className="score-header" hidden={phonePrepare}>
             <div className="score-title">
               <h2>{t('Score')}</h2>
               <span>{doc.name}</span>
@@ -520,7 +584,7 @@ export function ScoreStudio({
                 </button>
               ))}
           </div>
-          <div className="score-toolbar">
+          <div className="score-toolbar" hidden={phonePrepare}>
             <button
               className="button light"
               title={t(
@@ -628,6 +692,7 @@ export function ScoreStudio({
             {sampler.error && <span className="engine-error">{sampler.error}</span>}
           </div>
           <input
+            hidden={phonePrepare}
             className="score-seek"
             aria-label={t('Position in the score file')}
             disabled={linked}
@@ -641,161 +706,8 @@ export function ScoreStudio({
               setTime(clock.current);
             }}
           />
-          <ScoreSongSync
-            doc={doc}
-            media={media}
-            time={time}
-            songDuration={songDuration}
-            songBpm={songBpm}
-            following={linked && songFollow && !!doc.recordingSync}
-            autoSource={autoSyncSource}
-            onSeparateSong={onSeparateSong}
-            onChange={(next, options) => {
-              onSyncChange?.(next);
-              if (next && options?.follow) {
-                // An automatic sync: follow it at once, in place of any A/B passage link.
-                setPlaying(false);
-                setAlignment(null);
-                setSongFollow(true);
-                setFollow(true);
-                setLinked(true);
-                return;
-              }
-              if (!next && songFollow) {
-                setLinked(false);
-                setSongFollow(false);
-                setFollow(false);
-              } else if (next && !linked) {
-                setSongFollow(true);
-                setFollow(true);
-              }
-            }}
-            onFollow={async (on) => {
-              if (on && !doc.recordingSync) onSyncChange?.({ rate: 1, anchors: [] });
-              setPlaying(false);
-              // Following the whole song replaces an older link of the score with an A/B
-              // passage. Kept, that link would win again in the practice view whenever the
-              // A/B passage matches it (e.g. the whole recording).
-              if (on) setAlignment(null);
-              setSongFollow(on);
-              setFollow(on);
-              setLinked(on);
-              if (on)
-                try {
-                  await enableAudio();
-                } catch {
-                  // The notes still follow the recording visually.
-                }
-            }}
-          />
-          <Fold
-            id="score-sync"
-            defaultOpen={!alignment}
-            className="score-sync"
-            title={t('Link a passage (A/B)')}
-            meta={
-              linked && !songFollow
-                ? t('Follows the recording')
-                : alignment
-                  ? t('{scoreStart}–{scoreEnd} notes ↔ {mediaStart}–{mediaEnd} recording', {
-                      scoreStart: formatTime(alignment.scoreStart),
-                      scoreEnd: formatTime(alignment.scoreEnd),
-                      mediaStart: formatTime(alignment.mediaStart),
-                      mediaEnd: formatTime(alignment.mediaEnd),
-                    })
-                  : t('Not linked')
-            }
-          >
-            <div className="score-controls">
-              <label>
-                {t('Score passage from')}{' '}
-                <input
-                  aria-label={t('Score passage start')}
-                  type="number"
-                  min="0"
-                  max={doc.duration}
-                  step=".1"
-                  value={start}
-                  onChange={(e) => setStart(+e.target.value)}
-                />{' '}
-                s
-              </label>
-              <button className="button subtle small" onClick={() => setStart(time)}>
-                {t('Start here')}
-              </button>
-              <label>
-                {t('to')}{' '}
-                <input
-                  aria-label={t('Score passage end')}
-                  type="number"
-                  min="0"
-                  max={doc.duration}
-                  step=".1"
-                  value={end}
-                  onChange={(e) => setEnd(+e.target.value)}
-                />{' '}
-                s
-              </label>
-              <button className="button subtle small" onClick={() => setEnd(time)}>
-                {t('End here')}
-              </button>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={loop}
-                  disabled={end <= start}
-                  onChange={(e) => setLoop(e.target.checked)}
-                />{' '}
-                {t('Loop notes')}
-              </label>
-            </div>
-            <div className="score-controls">
-              <button
-                className="button subtle"
-                disabled={!validAlignment(candidate) || end > doc.duration}
-                title={!validAlignment(candidate) ? t('Choose a passage in both players.') : undefined}
-                onClick={async () => {
-                  setAlignment(candidate);
-                  setSongFollow(false);
-                  setFollow(true);
-                  try {
-                    await enableAudio();
-                  } catch {
-                    // The notes still follow the recording visually.
-                  }
-                  setPlaying(false);
-                  setLinked(true);
-                }}
-              >
-                {t('Link score passage with recording A/B')}
-              </button>
-              <button
-                className="button subtle"
-                disabled={!alignment}
-                onClick={async () => {
-                  try {
-                    await enableAudio();
-                    setPlaying(false);
-                    setSongFollow(false);
-                    setFollow(!linked);
-                    setLinked(!linked);
-                  } catch {
-                    setError(t('Audio could not be enabled.'));
-                  }
-                }}
-              >
-                {linked ? t('Unlink') : t('Follow recording')}
-              </button>
-              <span className="muted">
-                {linked
-                  ? t(
-                      'The recording controls position and tempo of the notes. Start playback above. Outside the linked passage the score sound stays silent.',
-                    )
-                  : t('Linked notes start with the big play button above.')}
-              </span>
-            </div>
-          </Fold>
-          {!mobileApp && (
+          {!phonePrepare && songSync}
+          {!mobileApp && !phonePrepare && (
             <ExternalScoreEditor
               document={doc}
               project={projectPath}
@@ -814,7 +726,7 @@ export function ScoreStudio({
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {(compact || view === 'notation') && (
+      {(compact || phonePrepare || view === 'notation') && (
         <Notation
           compact={compact}
           scale={compact ? practiceScale : 0.9}
@@ -827,12 +739,13 @@ export function ScoreStudio({
       )}
       {compact && <ScaleHandle value={practiceScale} onChange={changePracticeScale} />}
       {!compact &&
+        !phonePrepare &&
         (view === 'guitar' ? (
           <Fretboard notes={notes} time={time} leftHanded={leftHanded} originalPositions={!!doc.gp} />
         ) : view === 'piano' ? (
           <Waterfall notes={notes} time={time} playing={playing || linked} />
         ) : null)}
-      {!compact && (
+      {!compact && !phonePrepare && (
         <div className="note-status">
           <span>{t('NOW')}</span>
           <div className="note-chips">
@@ -843,6 +756,60 @@ export function ScoreStudio({
             )}
           </div>
           <span className="note-source">{doc.name}</span>
+        </div>
+      )}
+      {phonePrepare && !compact && (
+        <div className="phone-actions">
+          <strong className="phone-actions-title">{t('Score')}</strong>
+          <button aria-expanded={syncOpen} onClick={() => setSyncOpen((open) => !open)}>
+            <span>
+              <strong>{t('Align with the recording')}</strong>
+              <small>
+                {doc.recordingSync
+                  ? t('The notes follow the recording.')
+                  : t('Set where the bars lie in the recording.')}
+              </small>
+            </span>
+            <ChevronRight size={18} className={syncOpen ? 'open' : ''} aria-hidden="true" />
+          </button>
+          {syncOpen && <div className="phone-actions-body">{songSync}</div>}
+          <button disabled={externalBusy} onClick={onLoad}>
+            <span>
+              <strong>{t('Load other notes')}</strong>
+              <small>{t('Guitar Pro, MIDI or MusicXML')}</small>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+          {onRemove &&
+            (confirmRemove ? (
+              <span className="score-remove-confirm" role="group">
+                <button
+                  className="button danger"
+                  onClick={() => {
+                    setConfirmRemove(false);
+                    onRemove();
+                  }}
+                >
+                  {t('Yes, remove score')}
+                </button>
+                <button className="button subtle" onClick={() => setConfirmRemove(false)}>
+                  {t('Cancel')}
+                </button>
+              </span>
+            ) : (
+              <button className="danger" onClick={() => setConfirmRemove(true)}>
+                <span>
+                  <strong>{t('Remove score')}</strong>
+                </span>
+              </button>
+            ))}
+          {mobileApp && (
+            <p className="phone-actions-hint">
+              {t(
+                'Picking notes out of the recording and separating tracks works on the computer. The result comes along with the project.',
+              )}
+            </p>
+          )}
         </div>
       )}
       {!compact && doc.conversionNote && (

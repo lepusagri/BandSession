@@ -1,12 +1,24 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Minus, Pause, Play, Plus, Repeat2, X } from 'lucide-react';
+import { formatTime } from './music';
 import { chordName, type ChordEvent } from './chords';
 import { timeLyrics, type LyricLine } from './lyrics';
 import { voiceLines } from './karaoke';
 import { usePlaybackTime, type PlaybackClock } from './playbackClock';
+import { chartBars } from './barChart';
+import { BarChartView } from './BarChartView';
 import { t } from './i18n';
 
-type Settings = { size: number; chords: boolean };
+type Settings = {
+  size: number;
+  chords: boolean;
+  /** Lyrics line by line, or the chords bar by bar. */
+  mode: 'lines' | 'bars';
+  /** Bars to a row in the bar chart. */
+  perRow: 4 | 8;
+  /** Words small above the bars. */
+  words: boolean;
+};
 const KEY = 'loopstudio.lyricsView';
 const SIZES = [24, 30, 36, 44, 54];
 
@@ -16,14 +28,19 @@ function loadSettings(): Settings {
     return {
       size: typeof raw.size === 'number' && SIZES.includes(raw.size) ? raw.size : 36,
       chords: raw.chords !== false,
+      mode: raw.mode === 'bars' ? 'bars' : 'lines',
+      perRow: raw.perRow === 8 ? 8 : 4,
+      words: raw.words !== false,
     };
   } catch {
-    return { size: 36, chords: true };
+    return { size: 36, chords: true, mode: 'lines', perRow: 4, words: true };
   }
 }
 
 /** A pause this long between two lines leaves a gap, like a new verse. */
 const VERSE_GAP = 4;
+/** How long the playback bar stays over the lyrics after the last touch. */
+const HIDE_AFTER = 2000;
 
 type Props = {
   lyrics: LyricLine[];
@@ -33,9 +50,22 @@ type Props = {
   chords: ChordEvent[];
   /** Turns a time in the recording into the score's time (chords are in score time). */
   toScore: (time: number) => number;
+  /** Turns a score time into the recording's time; the reverse of `toScore`. */
+  toMedia: (time: number) => number;
+  /** Played bars of the score in score time (none: no bar chart). */
+  bars: { time: number; bar: number }[];
+  scoreDuration: number;
+  beatsPerBar: number;
   /** Transposition of the playback, so the chords match what sounds. */
   semitones: number;
   onSeek: (time: number) => void;
+  playing: boolean;
+  onPlayPause: () => void;
+  /** Moves the playback by this many seconds. */
+  onSkip: (delta: number) => void;
+  looping: boolean;
+  /** Switches the loop on or off; missing while no loop passage is set. */
+  onLoop?: () => void;
   onClose: () => void;
 };
 
@@ -50,11 +80,41 @@ export function LyricsView({
   title,
   chords,
   toScore,
+  toMedia,
+  bars,
+  scoreDuration,
+  beatsPerBar,
   semitones,
   onSeek,
+  playing,
+  onPlayPause,
+  onSkip,
+  looping,
+  onLoop,
   onClose,
 }: Props) {
   const [settings, setSettings] = useState(loadSettings);
+  const time = usePlaybackTime(clock);
+  const timed = useMemo(
+    () => timeLyrics(voiceLines(lyrics, 1), duration || Infinity).filter((line) => line.text.trim()),
+    [lyrics, duration],
+  );
+  const chart = useMemo(
+    () =>
+      bars.length && chords.length ? chartBars(bars, scoreDuration, chords, timed, toScore, semitones) : [],
+    [bars, scoreDuration, chords, timed, toScore, semitones],
+  );
+  const barMode = settings.mode === 'bars' && chart.length > 0;
+  // The playback bar lies over the lyrics: a touch, the mouse or a key shows it, it hides again
+  // shortly after, but not while the pointer is on it.
+  const [controls, setControls] = useState(true);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onBar = useRef(false);
+  const showControls = useCallback(() => {
+    setControls(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = onBar.current ? null : setTimeout(() => setControls(false), HIDE_AFTER);
+  }, []);
 
   function change(next: Settings) {
     setSettings(next);
@@ -70,15 +130,27 @@ export function LyricsView({
   };
 
   useEffect(() => {
+    hideTimer.current = setTimeout(() => setControls(false), HIDE_AFTER);
     const close = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
+      else showControls();
     };
     window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [onClose]);
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      window.removeEventListener('keydown', close);
+    };
+  }, [onClose, showControls]);
 
   return (
-    <div className="lyrics-view" style={{ ['--lyrics-size' as string]: `${settings.size}px` }}>
+    <div
+      className="lyrics-view"
+      style={{ ['--lyrics-size' as string]: `${settings.size}px` }}
+      onPointerMove={(event) => {
+        if (event.pointerType === 'mouse') showControls();
+      }}
+      onPointerDown={showControls}
+    >
       <header className="lyrics-view-head">
         <div className="fullscreen-titlebar">
           <h1 className="fullscreen-title">{title}</h1>
@@ -87,7 +159,45 @@ export function LyricsView({
           </button>
         </div>
         <span className="lyrics-view-spacer" />
-        {chords.length > 0 && (
+        {chart.length > 0 && (
+          <div className="segmented" role="radiogroup" aria-label={t('Show as')}>
+            {(
+              [
+                ['lines', t('Lyrics')],
+                ['bars', t('Bars')],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                role="radio"
+                aria-checked={barMode === (mode === 'bars')}
+                className={barMode === (mode === 'bars') ? 'button light' : 'button subtle'}
+                onClick={() => change({ ...settings, mode })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {barMode && timed.length > 0 && (
+          <button
+            className="button subtle"
+            aria-pressed={settings.words}
+            onClick={() => change({ ...settings, words: !settings.words })}
+          >
+            {settings.words ? t('Words on') : t('Words off')}
+          </button>
+        )}
+        {barMode && (
+          <button
+            className="button subtle"
+            title={t('Bars per row')}
+            onClick={() => change({ ...settings, perRow: settings.perRow === 4 ? 8 : 4 })}
+          >
+            {t('{count} bars per row', { count: settings.perRow })}
+          </button>
+        )}
+        {!barMode && chords.length > 0 && (
           <button
             className="button subtle"
             aria-pressed={settings.chords}
@@ -118,15 +228,67 @@ export function LyricsView({
           <X size={16} /> {t('Close')}
         </button>
       </header>
-      <LyricsLines
-        lyrics={lyrics}
-        clock={clock}
-        duration={duration}
-        chords={settings.chords ? chords : []}
-        toScore={toScore}
-        semitones={semitones}
-        onSeek={onSeek}
-      />
+      {barMode ? (
+        <BarChartView
+          chart={chart}
+          clock={clock}
+          toScore={toScore}
+          onSeek={(at) => onSeek(toMedia(at))}
+          perRow={settings.perRow}
+          words={settings.words}
+          beatsPerBar={beatsPerBar}
+        />
+      ) : (
+        <LyricsLines
+          lyrics={lyrics}
+          clock={clock}
+          duration={duration}
+          chords={settings.chords ? chords : []}
+          toScore={toScore}
+          semitones={semitones}
+          onSeek={onSeek}
+        />
+      )}
+      <div
+        className={`instrument-bar lyrics-view-bar${controls ? ' shown' : ''}`}
+        onPointerEnter={() => {
+          onBar.current = true;
+          showControls();
+        }}
+        onPointerLeave={() => {
+          onBar.current = false;
+          showControls();
+        }}
+      >
+        <div className="instrument-playback">
+          <button className="karaoke-button" title={t('Back 5 seconds (←)')} onClick={() => onSkip(-5)}>
+            <ArrowLeft size={20} />
+          </button>
+          <button
+            className="karaoke-button play"
+            title={playing ? t('Pause (space)') : t('Play (space)')}
+            disabled={!duration}
+            onClick={onPlayPause}
+          >
+            {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+          </button>
+          <button className="karaoke-button" title={t('Forward 5 seconds (→)')} onClick={() => onSkip(5)}>
+            <ArrowRight size={20} />
+          </button>
+          <span className="instrument-time">
+            {formatTime(time)} / {formatTime(duration)}
+          </span>
+          <button
+            className={`karaoke-button${looping && onLoop ? ' active' : ''}`}
+            title={t('Toggle loop (L)')}
+            aria-pressed={looping}
+            disabled={!onLoop}
+            onClick={onLoop}
+          >
+            <Repeat2 size={20} />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

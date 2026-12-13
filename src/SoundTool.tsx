@@ -5,11 +5,17 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  GripVertical,
+  Headphones,
+  ListOrdered,
+  MoreHorizontal,
   Plus,
   Power,
   RotateCcw,
   Trash2,
+  Undo2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   ROLES,
@@ -23,7 +29,6 @@ import {
   previewChain,
   removeFromLibrary,
   roleName,
-  saveRoleInputs,
   savePreset,
   shiftLabel,
   useFx,
@@ -39,9 +44,12 @@ import {
 import { inputName } from './nativeAudio';
 import {
   applyScene,
+  clearScene,
+  copyScene,
   editScene,
   freePlace,
   guitarBank,
+  insertInScenes,
   moveInScenes,
   movePlace,
   PLACES,
@@ -57,11 +65,14 @@ import {
   type Scene,
 } from './presetBank';
 import { mobileApp } from './platform';
-import { pickAndStage } from './stageMedia';
+import { usePhoneLayout } from './PhoneUi';
+import { pickAndStageMany } from './stageMedia';
 import { t } from './i18n';
 
 const empty: ChainSpec = { links: [], levelDb: 0 };
 const kindOfSlot = (slot: string): LibraryKind => (slot === 'model' ? 'model' : 'ir');
+/** The unsaved state of one role before a change, for "undo". */
+type Snapshot = { draft: ChainSpec | undefined; scenes: { scenes: Scene[] | undefined } | undefined };
 
 function formatValue(param: ParamInfo, value: number): string {
   const rounded =
@@ -81,7 +92,7 @@ function category(kind: string): { label: string; color: string } {
     case 'cabinet':
       return { label: t('Cabinet'), color: '#c9a46b' };
     case 'eq':
-      return { label: t('EQ'), color: '#4cc9f0' };
+      return { label: t('EQ'), color: '#2dd4bf' };
     case 'reverb':
       return { label: t('Reverb'), color: '#a78bfa' };
     case 'pitch':
@@ -96,13 +107,29 @@ function category(kind: string): { label: string; color: string } {
  * presets. While it is open, the chain shown is what the practice room hears for that role.
  * `view` shows the chain or the library of amp models and impulse responses.
  */
-export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 'library' }) {
+export function SoundTool({
+  active,
+  view,
+  monitor,
+  onMonitor,
+  onInputs,
+}: {
+  active: boolean;
+  view: 'chains' | 'library';
+  /** Which roles are heard live; with `onMonitor` the page can switch it. */
+  monitor?: Partial<Record<Role, boolean>>;
+  onMonitor?: (role: Role) => void;
+  /** Opens the settings where the inputs are chosen. */
+  onInputs?: () => void;
+}) {
   const fx = useFx();
   const [role, setRole] = useState<Role>('guitar');
   const [presetId, setPresetId] = useState<Partial<Record<Role, string>>>({});
   const [drafts, setDrafts] = useState<Partial<Record<Role, ChainSpec>>>({});
   const [naming, setNaming] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  /** Where "add effect" puts the new block. */
+  const [insertAt, setInsertAt] = useState(0);
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -110,6 +137,18 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
   const [sceneDrafts, setSceneDrafts] = useState<Partial<Record<Role, { scenes: Scene[] | undefined }>>>({});
   /** The place a new guitar chain gets when it is saved (chosen in the bank). */
   const [newPlace, setNewPlace] = useState<number | undefined>();
+  /** A change of preset waiting for the answer to "save the changes?". */
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const { phone } = usePhoneLayout();
+  const [menu, setMenu] = useState<'preset' | 'scene' | null>(null);
+  /** On a phone the place list and a block's settings open as sheets. */
+  const [bankOpen, setBankOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [renamingScene, setRenamingScene] = useState(false);
+  /** Held down: the saved version is heard instead of the changes. */
+  const [comparing, setComparing] = useState(false);
+  const [history, setHistory] = useState<Partial<Record<Role, Snapshot[]>>>({});
+  const lastChange = useRef(0);
   const presets =
     role === 'guitar' ? guitarBank(fx.presets) : fx.presets.filter((preset) => preset.role === role);
   const preset = presets.find((p) => p.id === presetId[role]) ?? null;
@@ -128,6 +167,10 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
     for (const r of ROLES) {
       const stored = fx.presets.find((p) => p.id === presetId[r] && p.role === r);
       const n = r === 'guitar' ? sceneNo : 1;
+      if (comparing && dirty && r === role) {
+        out[r] = applyScene(stored?.chain ?? empty, stored?.scenes, n);
+        continue;
+      }
       const own = sceneDrafts[r];
       const edited = !!drafts[r] || !!own || (!!stored && n > 1);
       out[r] = edited
@@ -135,20 +178,52 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
         : null;
     }
     return out;
-  }, [fx.presets, presetId, drafts, sceneDrafts, sceneNo]);
+  }, [fx.presets, presetId, drafts, sceneDrafts, sceneNo, comparing, dirty, role]);
   useEffect(() => {
     if (!active) return;
     for (const r of ROLES) previewChain(r, previews[r] ?? null);
     return () => ROLES.forEach((r) => previewChain(r, null));
   }, [active, previews]);
 
-  const change = (next: ChainSpec) => setDrafts((old) => ({ ...old, [role]: next }));
-  const setScenes = (next: Scene[] | undefined) =>
+  /** Keeps the state before a change for "undo"; quick changes in a row (a knob turned) are one. */
+  const remember = () => {
+    const now = Date.now();
+    const quick = now - lastChange.current < 400;
+    lastChange.current = now;
+    if (quick) return;
+    const snapshot: Snapshot = { draft: drafts[role], scenes: sceneDrafts[role] };
+    setHistory((old) => ({ ...old, [role]: [...(old[role] ?? []), snapshot].slice(-50) }));
+  };
+  const change = (next: ChainSpec) => {
+    remember();
+    setDrafts((old) => ({ ...old, [role]: next }));
+  };
+  const setScenes = (next: Scene[] | undefined) => {
+    remember();
     setSceneDrafts((old) => ({ ...old, [role]: { scenes: next } }));
+  };
   const forget = () => {
     setDrafts((old) => ({ ...old, [role]: undefined }));
     setSceneDrafts((old) => ({ ...old, [role]: undefined }));
+    setHistory((old) => ({ ...old, [role]: undefined }));
   };
+  const steps = history[role] ?? [];
+  const undo = () => {
+    const last = steps[steps.length - 1];
+    if (!last) return;
+    setHistory((old) => ({ ...old, [role]: steps.slice(0, -1) }));
+    setDrafts((old) => ({ ...old, [role]: last.draft }));
+    setSceneDrafts((old) => ({ ...old, [role]: last.scenes }));
+    lastChange.current = 0;
+  };
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: Event) => {
+      if (!(event.target as Element | null)?.closest?.('.fx-menu-wrap')) setMenu(null);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menu]);
   const defaultsOf = (index: number) =>
     Object.fromEntries(
       (fx.infos.find((info) => info.kind === base.links[index]?.kind)?.params ?? []).map((p) => [
@@ -185,13 +260,16 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
   const move = (index: number, by: number) => moveTo(index, index + by);
   const chosen = Math.min(selected, Math.max(0, chain.links.length - 1));
 
-  async function run(work: () => Promise<void>) {
+  /** Runs `work` with the page locked; false when it failed (the error is shown). */
+  async function run(work: () => Promise<void>): Promise<boolean> {
     setBusy(true);
     setError('');
     try {
       await work();
+      return true;
     } catch (e) {
       setError(String(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -217,33 +295,62 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
     run(async () => {
       for (const changed of movePlace(fx.presets, target, to)) await savePreset(changed);
     });
-  /** A file for the library: the system dialog, on Android the web view's chooser. */
-  async function pickLibraryFile(kind: LibraryKind): Promise<{ path: string; name?: string } | null> {
-    if (mobileApp) return pickAndStage(kind === 'ir' ? '.wav,audio/wav,audio/x-wav' : '');
-    const path = await open({
-      multiple: false,
+  /** Files for the library: the system dialog, on phones and tablets the web view's chooser. */
+  async function pickLibraryFiles(
+    kind: LibraryKind,
+    multiple: boolean,
+  ): Promise<{ path: string; name?: string }[]> {
+    if (mobileApp) return pickAndStageMany(kind === 'ir' ? '.wav,audio/wav,audio/x-wav' : '', multiple);
+    const picked = await open({
+      multiple,
       filters: [
         kind === 'model'
           ? { name: t('Amp model'), extensions: ['nam'] }
           : { name: t('Impulse response'), extensions: ['wav'] },
       ],
     });
-    return typeof path === 'string' ? { path } : null;
+    const paths = picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+    return paths.map((path) => ({ path }));
   }
-  const chooseFile = (index: number, slot: string, kind: LibraryKind) =>
-    run(async () => {
-      const picked = await pickLibraryFile(kind);
-      if (!picked) return;
+  /**
+   * Chooses files without locking the page: a chooser that never reports back (iOS after a
+   * cancel) must not leave the buttons disabled. Only the import itself counts as busy.
+   */
+  async function pickFiles(kind: LibraryKind, multiple: boolean) {
+    setError('');
+    try {
+      return await pickLibraryFiles(kind, multiple);
+    } catch (e) {
+      setError(String(e));
+      return [];
+    }
+  }
+  const chooseFile = async (index: number, slot: string, kind: LibraryKind) => {
+    const [picked] = await pickFiles(kind, false);
+    if (!picked) return;
+    await run(async () => {
       const item = await importToLibrary(picked.path, kind, picked.name);
       changeLink(index, { files: { ...chain.links[index].files, [slot]: item.file } });
     });
-  const importOnly = (kind: LibraryKind) =>
-    run(async () => {
-      const picked = await pickLibraryFile(kind);
-      if (picked) await importToLibrary(picked.path, kind, picked.name);
+  };
+  /** Imports every chosen file; one that cannot be read does not stop the others. */
+  const importOnly = async (kind: LibraryKind) => {
+    const chosen = await pickFiles(kind, true);
+    if (!chosen.length) return;
+    await run(async () => {
+      const failed: string[] = [];
+      for (const picked of chosen) {
+        try {
+          await importToLibrary(picked.path, kind, picked.name);
+        } catch (e) {
+          const name = picked.name ?? picked.path.split(/[\\/]/).pop() ?? picked.path;
+          failed.push(`${name}: ${String(e)}`);
+        }
+      }
+      if (failed.length) throw new Error(failed.join('\n'));
     });
+  };
 
-  const recorded = fx.settings?.inputs ?? [0];
   const inputLabel = (channel: number) =>
     fx.settings
       ? inputName(fx.settings, channel, t('Input {number}', { number: channel + 1 }))
@@ -264,11 +371,44 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
     setSelected(0);
     setSceneNo(1);
     setNewPlace(undefined);
+    setEditorOpen(false);
+    setRenamingScene(false);
   };
-  const stepPreset = (by: number) => {
+  /** Leaving the shown chain: with unsaved changes only after asking. */
+  const leave = (action: () => void) => (dirty ? setPending(() => action) : action());
+  const pick = (id: string) => leave(() => choosePreset(id));
+  /** An empty chain; on guitar on `place`, else on the lowest free place. */
+  const startNew = (place?: number) =>
+    leave(() => {
+      choosePreset(undefined);
+      if (role === 'guitar') setNewPlace(place ?? freePlace(fx.presets));
+    });
+  /** The arrows go through the saved presets; from a new chain, on from its place. */
+  const stepPreset = (by: 1 | -1) => {
     if (!presets.length) return;
-    const next = presetIndex < 0 ? (by > 0 ? 0 : presets.length - 1) : presetIndex + by;
-    choosePreset(presets[(next + presets.length) % presets.length].id);
+    let next = presetIndex >= 0 ? (presetIndex + by + presets.length) % presets.length : -1;
+    if (next < 0) {
+      const at = role === 'guitar' ? (newPlace ?? 0) : 0;
+      const places = presets.map((p) => p.number ?? PLACES + 1);
+      if (by > 0) next = places.findIndex((n) => n > at);
+      else for (let i = places.length - 1; i >= 0 && next < 0; i--) if (places[i] < at) next = i;
+      if (next < 0) next = by > 0 ? 0 : presets.length - 1;
+    }
+    pick(presets[next].id);
+  };
+  /** The answer to "save the changes?". */
+  const answer = (choice: 'save' | 'discard' | 'cancel') => {
+    const action = pending;
+    setPending(null);
+    if (choice === 'discard') action?.();
+    else if (choice === 'save') {
+      // A new chain needs a name first; the change of preset then waits for the next try.
+      if (preset)
+        void save(preset.name, preset.id).then((saved) => {
+          if (saved) action?.();
+        });
+      else setNaming('');
+    }
   };
   const libraryName = (link: LinkSpec) => {
     if (link.kind === 'pitch') return pitchSummary(link.params);
@@ -297,7 +437,7 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
               </small>
               <button className="button subtle small" disabled={busy} onClick={() => void importOnly(kind)}>
                 <Upload size={13} />{' '}
-                {kind === 'model' ? t('Import amp model…') : t('Import impulse response…')}
+                {kind === 'model' ? t('Import amp models…') : t('Import impulse responses…')}
               </button>
             </div>
             {byKind[kind].length === 0 ? (
@@ -331,42 +471,115 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
 
   const link = chain.links[chosen];
   const shownPlace = role === 'guitar' ? (preset ? preset.number : newPlace) : undefined;
+  const input = fx.inputs[role];
+  const live = !!monitor?.[role] && input !== null;
+  /** What the chosen scene changes in block `index`, in short ("on here", "Gain 6.0 dB"). */
+  const sceneNote = (index: number) => {
+    if (scene < 2) return '';
+    const own = sceneChanges(scenes, scene, index);
+    const shown = chain.links[index];
+    const info = fx.infos.find((i) => i.kind === shown?.kind);
+    const parts: string[] = [];
+    if (own.bypass) parts.push(shown?.bypass ? t('off here') : t('on here'));
+    for (const id of own.params) {
+      const param = info?.params.find((p) => p.id === id);
+      if (param)
+        parts.push(`${nativeText(param.name)} ${formatValue(param, shown?.params?.[id] ?? param.default)}`);
+    }
+    return parts.length > 2 ? `${parts.slice(0, 2).join(' · ')} …` : parts.join(' · ');
+  };
+  const select = (index: number) => {
+    setSelected(index);
+    setEditorOpen(true);
+  };
+  const addEffect = (info: BuiltinInfo) => {
+    const at = Math.min(insertAt, base.links.length);
+    const links = [...base.links];
+    links.splice(at, 0, newLink(info));
+    change({ ...base, links });
+    if (scenes && at < base.links.length) setScenes(insertInScenes(scenes, at));
+    setAdding(false);
+    select(at);
+  };
+  const bank = role === 'guitar' && (!phone || bankOpen) && (
+    <PresetBank
+      presets={fx.presets}
+      current={preset}
+      newPlace={preset ? undefined : newPlace}
+      busy={busy}
+      onPick={(id) => {
+        setBankOpen(false);
+        pick(id);
+      }}
+      onNew={(at) => {
+        setBankOpen(false);
+        startNew(at);
+      }}
+      onPlace={(target, to) => void place(target, to)}
+    />
+  );
   return (
     <div className="sound-tool">
       <div className="sound-columns">
-        {role === 'guitar' && (
-          <PresetBank
-            presets={fx.presets}
-            current={preset}
-            newPlace={preset ? undefined : newPlace}
-            busy={busy}
-            onPick={(id) => choosePreset(id)}
-            onFree={(n) => {
-              choosePreset(undefined);
-              setNewPlace(n);
-            }}
-            onPlace={(target, to) => void place(target, to)}
-          />
-        )}
+        {phone
+          ? bank && (
+              <div className="fx-sheet-backdrop" onClick={() => setBankOpen(false)}>
+                <div
+                  className="fx-sheet"
+                  role="dialog"
+                  aria-label={t('Guitar presets')}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="fx-sheet-head end">
+                    <button
+                      className="icon-button"
+                      aria-label={t('Close')}
+                      title={t('Close')}
+                      onClick={() => setBankOpen(false)}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                  {bank}
+                </div>
+              </div>
+            )
+          : bank}
         <section className="fx-rack" aria-label={t('Chain')}>
           <div className="fx-rack-head">
-            <div role="tablist" aria-label={t('Chain')} className="sound-tabs">
-              {ROLES.map((r) => (
+            <div className="fx-head-row">
+              <div role="tablist" aria-label={t('Chain')} className="sound-tabs">
+                {ROLES.map((r) => (
+                  <button
+                    key={r}
+                    role="tab"
+                    aria-selected={r === role}
+                    className={r === role ? 'active' : ''}
+                    onClick={() => {
+                      setRole(r);
+                      setNaming(null);
+                      setSelected(0);
+                      setEditorOpen(false);
+                      setRenamingScene(false);
+                      setMenu(null);
+                    }}
+                  >
+                    {roleName(r)}
+                    {drafts[r] ? ' •' : ''}
+                  </button>
+                ))}
+              </div>
+              {onMonitor && (
                 <button
-                  key={r}
-                  role="tab"
-                  aria-selected={r === role}
-                  className={r === role ? 'active' : ''}
-                  onClick={() => {
-                    setRole(r);
-                    setNaming(null);
-                    setSelected(0);
-                  }}
+                  className={live ? 'fx-monitor on' : 'fx-monitor'}
+                  aria-pressed={live}
+                  disabled={input === null}
+                  title={input === null ? t('No input') : t('Hear this input live through its chain')}
+                  onClick={() => onMonitor(role)}
                 >
-                  {roleName(r)}
-                  {drafts[r] ? ' •' : ''}
+                  <Headphones size={15} /> {t('Monitor')}
                 </button>
-              ))}
+              )}
             </div>
             <div className="fx-preset">
               <button
@@ -387,9 +600,13 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
                 <small>{t('Preset')}</small>
                 <select
                   value={preset?.id ?? ''}
-                  onChange={(event) => choosePreset(event.target.value || undefined)}
+                  onChange={(event) => event.target.value && pick(event.target.value)}
                 >
-                  <option value="">{t('New chain')}</option>
+                  {!preset && (
+                    <option value="" disabled>
+                      {t('New chain')}
+                    </option>
+                  )}
                   {presets.map((p) => (
                     <option key={p.id} value={p.id}>
                       {presetLabel(p)}
@@ -409,63 +626,238 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
               >
                 <ChevronRight size={16} />
               </button>
+              {role === 'guitar' && phone && (
+                <button
+                  className="icon-button"
+                  aria-label={t('Places')}
+                  title={t('Places')}
+                  onClick={() => setBankOpen(true)}
+                >
+                  <ListOrdered size={16} />
+                </button>
+              )}
+              <div className="fx-menu-wrap">
+                <button
+                  className="icon-button"
+                  aria-label={t('More')}
+                  title={t('More')}
+                  aria-expanded={menu === 'preset'}
+                  onClick={() => setMenu(menu === 'preset' ? null : 'preset')}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {menu === 'preset' && (
+                  <div className="fx-menu" role="menu">
+                    <button
+                      role="menuitem"
+                      disabled={busy}
+                      onClick={() => {
+                        setMenu(null);
+                        startNew();
+                      }}
+                    >
+                      <Plus size={14} /> {t('New preset')}
+                    </button>
+                    <button
+                      role="menuitem"
+                      disabled={busy}
+                      onClick={() => {
+                        setMenu(null);
+                        setNaming(preset ? `${preset.name} 2` : '');
+                      }}
+                    >
+                      {t('Save as…')}
+                    </button>
+                    {dirty && (
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          setMenu(null);
+                          forget();
+                        }}
+                      >
+                        <RotateCcw size={14} /> {t('Discard changes')}
+                      </button>
+                    )}
+                    {preset && (
+                      <button
+                        role="menuitem"
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => {
+                          setMenu(null);
+                          void remove(preset);
+                        }}
+                      >
+                        <Trash2 size={14} /> {t('Delete preset “{name}”', { name: preset.name })}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-            <label className="sound-inline">
-              <span>{t('Input')}</span>
-              <select
-                value={fx.inputs[role] ?? ''}
-                onChange={(event) =>
-                  saveRoleInputs({
-                    ...fx.inputs,
-                    [role]: event.target.value === '' ? null : Number(event.target.value),
-                  })
-                }
-              >
-                <option value="">{t('None')}</option>
-                {[...new Set([...recorded, fx.inputs[role] ?? recorded[0]])].map((channel) => (
-                  <option key={channel} value={channel}>
-                    {inputLabel(channel)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="fx-rack-actions">
+          </div>
+
+          {pending && (
+            <div className="fx-leave" role="alertdialog" aria-label={t('Unsaved changes')}>
+              <span>
+                {preset
+                  ? t('Save the changes to “{name}”?', { name: preset.name })
+                  : t('Save the new chain first?')}
+              </span>
+              <div>
+                <button className="button light small" disabled={busy} onClick={() => answer('save')}>
+                  {preset ? t('Save') : t('Name and save…')}
+                </button>
+                <button className="button subtle small" onClick={() => answer('discard')}>
+                  {t('Discard')}
+                </button>
+                <button className="button subtle small" onClick={() => answer('cancel')}>
+                  {t('Cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {role === 'guitar' && (
+            <SceneBar
+              scenes={scenes}
+              scene={sceneNo}
+              onScene={(n) => {
+                setSceneNo(n);
+                setRenamingScene(false);
+              }}
+              renaming={renamingScene}
+              onRenaming={setRenamingScene}
+              menuOpen={menu === 'scene'}
+              onMenu={(open) => setMenu(open ? 'scene' : null)}
+              onRename={(name) => setScenes(renameScene(scenes, sceneNo, name))}
+              onCopy={(from) => setScenes(copyScene(scenes, from, sceneNo))}
+              onClear={() => setScenes(clearScene(scenes, sceneNo))}
+            />
+          )}
+
+          <SignalPath
+            links={chain.links}
+            marked={(index) => sceneChanges(scenes, scene, index).bypass || !!sceneNote(index)}
+            note={sceneNote}
+            infos={fx.infos}
+            selected={chosen}
+            detail={libraryName}
+            inputText={input === null ? t('No input') : inputLabel(input)}
+            onInputs={onInputs}
+            onSelect={select}
+            onToggle={(index) => changeLink(index, { bypass: !chain.links[index].bypass })}
+            onMove={moveTo}
+            adding={adding}
+            onAdd={() => {
+              setInsertAt(base.links.length);
+              setAdding(true);
+            }}
+            levelDb={chain.levelDb ?? 0}
+            onLevel={(levelDb) =>
+              scene > 1
+                ? setScenes(setSceneLevel(base, scenes, scene, levelDb))
+                : change({ ...base, levelDb })
+            }
+          />
+
+          {adding && (
+            <AddSheet
+              infos={fx.infos}
+              links={chain.links}
+              at={Math.min(insertAt, chain.links.length)}
+              full={chain.links.length >= 32}
+              onAt={setInsertAt}
+              onPick={addEffect}
+              onClose={() => setAdding(false)}
+            />
+          )}
+
+          {link ? (
+            (!phone || editorOpen) && (
+              <div className={phone ? 'fx-editor-sheet' : 'fx-editor-wrap'}>
+                {phone && (
+                  <div className="fx-sheet-head">
+                    <button className="button subtle" onClick={() => setEditorOpen(false)}>
+                      <ChevronLeft size={16} /> {t('Back')}
+                    </button>
+                  </div>
+                )}
+                <LinkEditor
+                  key={`${role}-${chosen}`}
+                  index={chosen}
+                  link={link}
+                  info={fx.infos.find((i) => i.kind === link.kind)}
+                  last={chosen === chain.links.length - 1}
+                  library={byKind}
+                  busy={busy}
+                  slider={phone}
+                  onChange={(patch) => changeLink(chosen, patch)}
+                  own={sceneChanges(scenes, scene, chosen).params}
+                  onReset={(id) => setScenes(resetInScene(scenes, scene, chosen, id))}
+                  onMove={(by) => move(chosen, by)}
+                  onRemove={() => {
+                    change({ ...base, links: base.links.filter((_, i) => i !== chosen) });
+                    if (scenes) setScenes(removeFromScenes(scenes, chosen));
+                    setSelected(Math.max(0, chosen - 1));
+                    setEditorOpen(false);
+                  }}
+                  onChooseFile={(slot) => void chooseFile(chosen, slot, kindOfSlot(slot))}
+                />
+              </div>
+            )
+          ) : (
+            <p className="fx-empty">{t('Add effects with “+”, then save the chain as a preset.')}</p>
+          )}
+
+          {(dirty || naming !== null) && (
+            <div className="fx-savebar" role="region" aria-label={t('Unsaved changes')}>
               {naming === null ? (
                 <>
+                  <span className="fx-savebar-state">
+                    <span className="fx-dirty" aria-hidden="true" /> {t('Changed')}
+                  </span>
+                  <button
+                    className="icon-button"
+                    disabled={!steps.length}
+                    aria-label={t('Undo')}
+                    title={t('Undo')}
+                    onClick={undo}
+                  >
+                    <Undo2 size={16} />
+                  </button>
+                  <button
+                    className={comparing ? 'button subtle fx-compare on' : 'button subtle fx-compare'}
+                    aria-pressed={comparing}
+                    aria-label={t('Hold to hear the saved version')}
+                    title={t('Hold to hear the saved version')}
+                    onPointerDown={() => setComparing(true)}
+                    onPointerUp={() => setComparing(false)}
+                    onPointerLeave={() => setComparing(false)}
+                    onPointerCancel={() => setComparing(false)}
+                    onContextMenu={(event) => event.preventDefault()}
+                    onKeyDown={(event) => {
+                      if (event.key === ' ' || event.key === 'Enter') {
+                        event.preventDefault();
+                        setComparing(true);
+                      }
+                    }}
+                    onKeyUp={() => setComparing(false)}
+                  >
+                    A/B
+                  </button>
                   <button
                     className="button light"
-                    disabled={busy || (!!preset && !dirty)}
+                    disabled={busy}
                     onClick={() => (preset ? void save(preset.name, preset.id) : setNaming(''))}
                   >
                     {t('Save')}
                   </button>
-                  <button
-                    className="button subtle"
-                    disabled={busy}
-                    onClick={() => setNaming(preset ? `${preset.name} 2` : '')}
-                  >
-                    {t('Save as…')}
-                  </button>
-                  {dirty && (
-                    <button className="button subtle" disabled={busy} onClick={forget}>
-                      {t('Discard changes')}
-                    </button>
-                  )}
-                  {preset && (
-                    <button
-                      className="icon-button"
-                      disabled={busy}
-                      aria-label={t('Delete preset “{name}”', { name: preset.name })}
-                      title={t('Delete preset “{name}”', { name: preset.name })}
-                      onClick={() => void remove(preset)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
                 </>
               ) : (
                 <form
-                  className="sound-inline"
+                  className="fx-savebar-name"
                   onSubmit={(event) => {
                     event.preventDefault();
                     if (naming.trim()) void save(naming, '');
@@ -488,93 +880,6 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
                 </form>
               )}
             </div>
-          </div>
-
-          {role === 'guitar' && (
-            <SceneBar
-              scenes={scenes}
-              scene={sceneNo}
-              onScene={setSceneNo}
-              onRename={(name) => setScenes(renameScene(scenes, sceneNo, name))}
-            />
-          )}
-
-          <SignalPath
-            links={chain.links}
-            marked={(index) => sceneChanges(scenes, scene, index).bypass}
-            infos={fx.infos}
-            selected={chosen}
-            detail={libraryName}
-            onSelect={setSelected}
-            onToggle={(index) => changeLink(index, { bypass: !chain.links[index].bypass })}
-            onMove={moveTo}
-            adding={adding !== null}
-            onAdd={() => setAdding(adding === null ? '' : null)}
-            levelDb={chain.levelDb ?? 0}
-            onLevel={(levelDb) =>
-              scene > 1
-                ? setScenes(setSceneLevel(base, scenes, scene, levelDb))
-                : change({ ...base, levelDb })
-            }
-          />
-
-          {adding !== null && (
-            <div className="sound-add">
-              <select
-                autoFocus
-                value={adding}
-                onChange={(event) => setAdding(event.target.value)}
-                aria-label={t('Effect to add')}
-              >
-                <option value="">{t('Choose an effect…')}</option>
-                {fx.infos.map((info) => (
-                  <option key={info.kind} value={info.kind}>
-                    {category(info.kind).label} · {nativeText(info.name)}
-                  </option>
-                ))}
-              </select>
-              <button
-                className="button light"
-                disabled={!adding || chain.links.length >= 32}
-                onClick={() => {
-                  const info = fx.infos.find((i) => i.kind === adding);
-                  if (info) {
-                    change({ ...base, links: [...base.links, newLink(info)] });
-                    setSelected(chain.links.length);
-                  }
-                  setAdding(null);
-                }}
-              >
-                <Plus size={14} /> {t('Add effect')}
-              </button>
-              <button className="button subtle" onClick={() => setAdding(null)}>
-                {t('Cancel')}
-              </button>
-            </div>
-          )}
-
-          {link ? (
-            <LinkEditor
-              key={`${role}-${chosen}`}
-              index={chosen}
-              link={link}
-              info={fx.infos.find((i) => i.kind === link.kind)}
-              last={chosen === chain.links.length - 1}
-              library={byKind}
-              busy={busy}
-              onChange={(patch) => changeLink(chosen, patch)}
-              own={sceneChanges(scenes, scene, chosen).params}
-              onReset={(id) => setScenes(resetInScene(scenes, scene, chosen, id))}
-              onMove={(by) => move(chosen, by)}
-              onRemove={() => {
-                change({ ...base, links: base.links.filter((_, i) => i !== chosen) });
-                if (scenes) setScenes(removeFromScenes(scenes, chosen));
-                setSelected(Math.max(0, chosen - 1));
-              }}
-              onChooseFile={(slot) => void chooseFile(chosen, slot, kindOfSlot(slot))}
-            />
-          ) : (
-            <p className="fx-empty">{t('Add effects with “+”, then save the chain as a preset.')}</p>
           )}
         </section>
       </div>
@@ -585,7 +890,9 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
           : preset
             ? t('The practice room uses this preset where a loop chooses it.')
             : t('Add effects, then save the chain as a preset.')}{' '}
-        {t('Drag blocks to change the order. Switched-off blocks cost no processing time.')}
+        {phone
+          ? t('Move blocks with the handle. Switched-off blocks cost no processing time.')
+          : t('Drag blocks to change the order. Switched-off blocks cost no processing time.')}
       </p>
       {error && (
         <p className="sound-error" role="alert">
@@ -600,9 +907,12 @@ export function SoundTool({ active, view }: { active: boolean; view: 'chains' | 
 function SignalPath({
   links,
   marked,
+  note,
   infos,
   selected,
   detail,
+  inputText,
+  onInputs,
   onSelect,
   onToggle,
   onMove,
@@ -614,9 +924,14 @@ function SignalPath({
   links: LinkSpec[];
   /** Whether the chosen scene switches link `index` (shown with a dot). */
   marked: (index: number) => boolean;
+  /** What the chosen scene changes in link `index`, in short. */
+  note: (index: number) => string;
   infos: BuiltinInfo[];
   selected: number;
   detail: (link: LinkSpec) => string;
+  /** The input this role hears, and where it is chosen. */
+  inputText: string;
+  onInputs?: () => void;
   onSelect: (index: number) => void;
   onToggle: (index: number) => void;
   onMove: (from: number, to: number) => void;
@@ -625,29 +940,44 @@ function SignalPath({
   levelDb: number;
   onLevel: (levelDb: number) => void;
 }) {
+  const path = useRef<HTMLDivElement | null>(null);
   const blocks = useRef<(HTMLDivElement | null)[]>([]);
-  const drag = useRef<{ index: number; x: number; moved: boolean } | null>(null);
+  const drag = useRef<{ index: number; x: number; y: number; grip: boolean; moved: boolean } | null>(null);
   const [target, setTarget] = useState<{ from: number; to: number } | null>(null);
-  const slotAt = (x: number) => {
+  /** On a phone the path runs downwards; there only the handle moves a block, so the page scrolls. */
+  const vertical = () => !!path.current && getComputedStyle(path.current).flexDirection === 'column';
+  const slotAt = (x: number, y: number) => {
+    const down = vertical();
     let to = 0;
     blocks.current.forEach((block, i) => {
       if (!block) return;
       const box = block.getBoundingClientRect();
-      if (x > box.left + box.width / 2) to = i + 1;
+      const after = down
+        ? y > box.top + box.height / 2
+        : y > box.bottom || (y >= box.top && x > box.left + box.width / 2);
+      if (after) to = i + 1;
     });
     return to;
   };
   const down = (event: PointerEvent<HTMLDivElement>, index: number) => {
-    if ((event.target as HTMLElement).closest('.fx-led')) return;
-    drag.current = { index, x: event.clientX, moved: false };
+    const element = event.target as HTMLElement;
+    if (element.closest('.fx-led')) return;
+    drag.current = {
+      index,
+      x: event.clientX,
+      y: event.clientY,
+      grip: !!element.closest('.fx-grip'),
+      moved: false,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    if (!d.moved && Math.abs(event.clientX - d.x) < 8) return;
+    if (!d.grip && vertical()) return;
+    if (!d.moved && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 8) return;
     d.moved = true;
-    const slot = slotAt(event.clientX);
+    const slot = slotAt(event.clientX, event.clientY);
     setTarget({ from: d.index, to: slot > d.index ? slot - 1 : slot });
   };
   const up = (index: number) => {
@@ -658,8 +988,15 @@ function SignalPath({
     setTarget(null);
   };
   return (
-    <div className="fx-path">
-      <span className="fx-node">IN</span>
+    <div className="fx-path" ref={path}>
+      <button
+        className="fx-node fx-in"
+        disabled={!onInputs}
+        title={t('Inputs are chosen in the settings (Recording).')}
+        onClick={onInputs}
+      >
+        IN <small>{inputText}</small>
+      </button>
       {links.map((link, index) => {
         const info = infos.find((i) => i.kind === link.kind);
         const cat = category(link.kind);
@@ -702,7 +1039,11 @@ function SignalPath({
               <small>{cat.label}</small>
               <strong>{name}</strong>
               <span className="fx-detail">{detail(link)}</span>
+              {note(index) && <span className="fx-scene-note">{note(index)}</span>}
               {marked(index) && <span className="fx-scene-dot" title={t('Switched in this scene')} />}
+              <span className="fx-grip" aria-hidden="true">
+                <GripVertical size={16} />
+              </span>
               <button
                 className={on ? 'fx-led on' : 'fx-led'}
                 role="switch"
@@ -755,9 +1096,12 @@ function Knob({
   onChange,
   own,
   onReset,
+  slider,
 }: {
   param: ParamInfo;
   value: number;
+  /** A slider across instead of a dial: on a phone a dial fights the page's scrolling. */
+  slider?: boolean;
   onChange: (value: number) => void;
   /** Changed in the chosen scene. */
   own?: boolean;
@@ -776,6 +1120,35 @@ function Knob({
   const arc = (from: number, to: number) =>
     `M ${point(from, 22)} A 22 22 0 ${to - from > 180 ? 1 : 0} 1 ${point(to, 22)}`;
   const name = nativeText(param.name);
+  const reset = own && onReset && (
+    <button
+      className="fx-knob-reset"
+      title={t('Changed in this scene: back to scene 1')}
+      aria-label={t('{name}: back to scene 1', { name })}
+      onClick={onReset}
+    >
+      <RotateCcw size={11} />
+    </button>
+  );
+  if (slider)
+    return (
+      <div className={own ? 'fx-slider own' : 'fx-slider'}>
+        <span>{name}</span>
+        <input
+          type="range"
+          min={param.min}
+          max={param.max}
+          step={step}
+          value={value}
+          aria-label={name}
+          aria-valuetext={formatValue(param, value)}
+          onChange={(event) => onChange(clamp(Number(event.target.value)))}
+          onDoubleClick={() => onChange(param.default)}
+        />
+        <output>{formatValue(param, value)}</output>
+        {reset}
+      </div>
+    );
   return (
     <div className={own ? 'fx-knob own' : 'fx-knob'}>
       <div
@@ -836,16 +1209,7 @@ function Knob({
       </div>
       <span>{name}</span>
       <output>{formatValue(param, value)}</output>
-      {own && onReset && (
-        <button
-          className="fx-knob-reset"
-          title={t('Changed in this scene: back to scene 1')}
-          aria-label={t('{name}: back to scene 1', { name })}
-          onClick={onReset}
-        >
-          <RotateCcw size={11} />
-        </button>
-      )}
+      {reset}
     </div>
   );
 }
@@ -858,6 +1222,7 @@ function LinkEditor({
   last,
   library,
   busy,
+  slider,
   onChange,
   own,
   onReset,
@@ -865,6 +1230,7 @@ function LinkEditor({
   onRemove,
   onChooseFile,
 }: {
+  slider?: boolean;
   index: number;
   link: LinkSpec;
   info: BuiltinInfo | undefined;
@@ -1050,10 +1416,11 @@ function LinkEditor({
         })}
       </div>
       {!!knobs?.length && (
-        <div className="fx-knobs">
+        <div className={slider ? 'fx-knobs sliders' : 'fx-knobs'}>
           {knobs.map((param) => (
             <Knob
               key={param.id}
+              slider={slider}
               param={param}
               value={value(param)}
               onChange={(v) => setParam(param.id, v)}
@@ -1067,14 +1434,17 @@ function LinkEditor({
   );
 }
 
-/** The guitar presets by place, 1 to 99; a place is changed or swapped here. */
+/**
+ * The guitar presets by place, 1 to 99: picks one, starts a new one on a free place, and changes
+ * or swaps places. Presets without a place stand apart; a MIDI program change cannot call them.
+ */
 function PresetBank({
   presets,
   current,
   newPlace,
   busy,
   onPick,
-  onFree,
+  onNew,
   onPlace,
 }: {
   presets: Preset[];
@@ -1083,7 +1453,8 @@ function PresetBank({
   newPlace: number | undefined;
   busy: boolean;
   onPick: (id: string) => void;
-  onFree: (place: number) => void;
+  /** A new chain, on this place or the lowest free one. */
+  onNew: (place?: number) => void;
   onPlace: (preset: Preset, to: number) => void;
 }) {
   const [all, setAll] = useState(false);
@@ -1091,6 +1462,9 @@ function PresetBank({
   const bank = guitarBank(presets);
   const byPlace = new Map<number, Preset>();
   for (const p of bank) if (p.number) byPlace.set(p.number, p);
+  /** The lowest place neither taken nor held by the new chain. */
+  let free: number | undefined;
+  for (let n = 1; n <= PLACES && free === undefined; n++) if (!byPlace.has(n) && n !== newPlace) free = n;
   const places = all ? Array.from({ length: PLACES }, (_, i) => i + 1) : [...byPlace.keys()];
   if (!all && newPlace && !byPlace.has(newPlace)) places.push(newPlace);
   places.sort((x, y) => x - y);
@@ -1105,6 +1479,13 @@ function PresetBank({
         <strong>{t('Guitar presets')}</strong>
         <small>{t('{count} of 99 used', { count: byPlace.size })}</small>
       </div>
+      <button
+        className="button light small fx-bank-new"
+        disabled={busy || free === undefined}
+        onClick={() => onNew(free)}
+      >
+        <Plus size={14} /> {t('New preset')}
+      </button>
       <label className="fx-bank-show">
         <small>{t('Show')}</small>
         <select value={all ? 'all' : 'used'} onChange={(event) => setAll(event.target.value === 'all')}>
@@ -1121,7 +1502,8 @@ function PresetBank({
               <button
                 className={['fx-bank-item', mine ? 'current' : '', p ? '' : 'free'].join(' ')}
                 aria-current={mine ? 'true' : undefined}
-                onClick={() => (p ? onPick(p.id) : onFree(n))}
+                disabled={busy}
+                onClick={() => (p ? onPick(p.id) : onNew(n))}
               >
                 <span className="fx-bank-no">{two(n)}</span>
                 <span>{p ? p.name : n === newPlace ? t('New chain') : t('free')}</span>
@@ -1129,19 +1511,46 @@ function PresetBank({
             </li>
           );
         })}
-        {loose.map((p) => (
-          <li key={p.id}>
-            <button
-              className={['fx-bank-item', p.id === current?.id ? 'current' : ''].join(' ')}
-              aria-current={p.id === current?.id ? 'true' : undefined}
-              onClick={() => onPick(p.id)}
-            >
-              <span className="fx-bank-no">–</span>
-              <span>{p.name}</span>
+        {/* Among the places in use, always a way to a free one. */}
+        {!all && free !== undefined && (
+          <li>
+            <button className="fx-bank-item free add" disabled={busy} onClick={() => onNew(free)}>
+              <span className="fx-bank-no">{two(free)}</span>
+              <span>{t('+ free – new preset here')}</span>
             </button>
           </li>
-        ))}
+        )}
       </ol>
+      {loose.length > 0 && (
+        <div className="fx-bank-loose">
+          <small>{t('Without MIDI place')}</small>
+          <ol className="fx-bank-list">
+            {loose.map((p) => (
+              <li key={p.id} className="fx-bank-row">
+                <button
+                  className={['fx-bank-item', p.id === current?.id ? 'current' : ''].join(' ')}
+                  aria-current={p.id === current?.id ? 'true' : undefined}
+                  disabled={busy}
+                  onClick={() => onPick(p.id)}
+                >
+                  <span className="fx-bank-no">–</span>
+                  <span>{p.name}</span>
+                </button>
+                {free !== undefined && (
+                  <button
+                    className="button subtle small"
+                    disabled={busy}
+                    title={t('Puts “{name}” on place {number}.', { name: p.name, number: free })}
+                    onClick={() => onPlace(p, free)}
+                  >
+                    {t('Give place')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {current &&
         (placing === null ? (
           <button
@@ -1164,6 +1573,7 @@ function PresetBank({
             <input
               autoFocus
               type="number"
+              inputMode="numeric"
               min={1}
               max={PLACES}
               aria-label={t('Place (1–99)')}
@@ -1187,56 +1597,213 @@ function PresetBank({
     </aside>
   );
 }
-
 /** Scenes 1 to 8 of the guitar preset: which one is shown and heard, and its name. */
 function SceneBar({
   scenes,
   scene,
   onScene,
+  renaming,
+  onRenaming,
+  menuOpen,
+  onMenu,
   onRename,
+  onCopy,
+  onClear,
 }: {
   scenes: Scene[] | undefined;
   scene: number;
   onScene: (n: number) => void;
+  renaming: boolean;
+  onRenaming: (on: boolean) => void;
+  menuOpen: boolean;
+  onMenu: (open: boolean) => void;
   onRename: (name: string) => void;
+  /** Scene `scene` changes the same as scene `from`. */
+  onCopy: (from: number) => void;
+  onClear: () => void;
 }) {
+  const name = sceneName(scenes, scene);
+  const others = Array.from({ length: SCENE_COUNT }, (_, i) => i + 1).filter(
+    (n) => n !== scene && n > 1 && sceneUsed(scenes, n),
+  );
   return (
     <div className="fx-scenes">
-      <div className="fx-scenes-head">
-        <strong>{t('Scenes')}</strong>
-        <small>
-          {t(
+      <div className="fx-scene-row">
+        <strong
+          title={t(
             'Scene 1 is the preset itself. Scenes 2–8 switch blocks and change values of the same chain; they change at once, without loading.',
           )}
-        </small>
+        >
+          {t('Scene')}
+        </strong>
+        <div className="fx-scene-buttons" role="tablist" aria-label={t('Scenes')}>
+          {Array.from({ length: SCENE_COUNT }, (_, i) => i + 1).map((n) => {
+            const label = sceneName(scenes, n);
+            const used = sceneUsed(scenes, n);
+            return (
+              <button
+                key={n}
+                role="tab"
+                aria-selected={n === scene}
+                aria-label={label ? `${t('Scene {number}', { number: n })} · ${label}` : undefined}
+                title={label || (used ? undefined : t('free'))}
+                className={['fx-scene', n === scene ? 'active' : '', used ? '' : 'unused'].join(' ')}
+                onClick={() => onScene(n)}
+              >
+                {n}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="fx-scene-buttons" role="tablist" aria-label={t('Scenes')}>
-        {Array.from({ length: SCENE_COUNT }, (_, i) => i + 1).map((n) => {
-          const name = sceneName(scenes, n);
-          const used = sceneUsed(scenes, n);
-          return (
-            <button
-              key={n}
-              role="tab"
-              aria-selected={n === scene}
-              className={['fx-scene', n === scene ? 'active' : '', used ? '' : 'unused'].join(' ')}
-              onClick={() => onScene(n)}
-            >
-              <small>{t('Scene {number}', { number: n })}</small>
-              <strong>{name || (used ? '–' : t('free'))}</strong>
-            </button>
-          );
-        })}
+      <div className={scene > 1 ? 'fx-scene-band own' : 'fx-scene-band'}>
+        {renaming ? (
+          <input
+            autoFocus
+            aria-label={t('Name of scene {number}', { number: scene })}
+            value={name}
+            maxLength={40}
+            placeholder={scene === 1 ? t('e.g. Clean') : t('e.g. Lead')}
+            onChange={(event) => onRename(event.target.value)}
+            onBlur={() => onRenaming(false)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === 'Escape') onRenaming(false);
+            }}
+          />
+        ) : (
+          <span>
+            <strong>
+              {t('Scene {number}', { number: scene })}
+              {name ? ` · ${name}` : ''}
+            </strong>
+            <small>
+              {scene > 1
+                ? t('Changes apply only in this scene.')
+                : t('The base setting: the other scenes start from it.')}
+            </small>
+          </span>
+        )}
+        <div className="fx-menu-wrap">
+          <button
+            className="icon-button"
+            aria-label={t('Scene options')}
+            title={t('Scene options')}
+            aria-expanded={menuOpen}
+            onClick={() => onMenu(!menuOpen)}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+          {menuOpen && (
+            <div className="fx-menu" role="menu">
+              <button
+                role="menuitem"
+                onClick={() => {
+                  onMenu(false);
+                  onRenaming(true);
+                }}
+              >
+                {t('Rename scene')}
+              </button>
+              {scene > 1 &&
+                others.map((n) => (
+                  <button
+                    key={n}
+                    role="menuitem"
+                    onClick={() => {
+                      onMenu(false);
+                      onCopy(n);
+                    }}
+                  >
+                    {t('Same as scene {number}', { number: n })}
+                    {sceneName(scenes, n) ? ` · ${sceneName(scenes, n)}` : ''}
+                  </button>
+                ))}
+              {scene > 1 && sceneUsed(scenes, scene) && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    onMenu(false);
+                    onClear();
+                  }}
+                >
+                  <RotateCcw size={14} /> {t('Reset to scene 1')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      <label className="fx-scene-name">
-        <small>{t('Name of scene {number}', { number: scene })}</small>
-        <input
-          value={sceneName(scenes, scene)}
-          maxLength={40}
-          placeholder={scene === 1 ? t('e.g. Clean') : t('e.g. Lead')}
-          onChange={(event) => onRename(event.target.value)}
-        />
-      </label>
+    </div>
+  );
+}
+
+/** "Add effect": the built-in effects as tiles, and where the new block goes. */
+function AddSheet({
+  infos,
+  links,
+  at,
+  full,
+  onAt,
+  onPick,
+  onClose,
+}: {
+  infos: BuiltinInfo[];
+  links: LinkSpec[];
+  at: number;
+  full: boolean;
+  onAt: (at: number) => void;
+  onPick: (info: BuiltinInfo) => void;
+  onClose: () => void;
+}) {
+  const nameOf = (link: LinkSpec) => nativeText(infos.find((i) => i.kind === link.kind)?.name ?? link.kind);
+  return (
+    <div className="fx-sheet-backdrop" onClick={onClose}>
+      <div
+        className="fx-sheet fx-add-sheet"
+        role="dialog"
+        aria-label={t('Add effect')}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.key === 'Escape' && onClose()}
+      >
+        <div className="fx-sheet-head">
+          <strong>{t('Add effect')}</strong>
+          <button className="icon-button" aria-label={t('Close')} title={t('Close')} onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        {links.length > 0 && (
+          <label className="fx-add-at">
+            <span>{t('Insert')}</span>
+            <select value={at} onChange={(event) => onAt(Number(event.target.value))}>
+              <option value={0}>{t('At the start')}</option>
+              {links.slice(0, -1).map((link, i) => (
+                <option key={i} value={i + 1}>
+                  {t('After {name}', { name: `${i + 1}. ${nameOf(link)}` })}
+                </option>
+              ))}
+              <option value={links.length}>{t('At the end')}</option>
+            </select>
+          </label>
+        )}
+        {full && <small className="sound-error">{t('A chain holds at most 32 blocks.')}</small>}
+        <div className="fx-tiles">
+          {infos.map((info) => {
+            const cat = category(info.kind);
+            return (
+              <button
+                key={info.kind}
+                className="fx-tile"
+                disabled={full}
+                style={{ ['--fx-color' as string]: cat.color }}
+                onClick={() => onPick(info)}
+              >
+                <strong>{nativeText(info.name)}</strong>
+                <small>{cat.label}</small>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

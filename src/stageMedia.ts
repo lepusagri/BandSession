@@ -39,21 +39,68 @@ export async function stageMedia(blob: Blob): Promise<string> {
  * Lets the user pick a file with the web view's own chooser (on Android the system dialog
  * answers no file path), staged into the cache. Resolves to null when nothing was picked.
  */
-export function pickAndStage(accept: string): Promise<{ path: string; name: string } | null> {
+export async function pickAndStage(accept: string): Promise<{ path: string; name: string } | null> {
+  const [first] = await pickAndStageMany(accept, false);
+  return first ?? null;
+}
+
+/**
+ * Like `pickAndStage`, but the chooser may take several files; staged one after the other.
+ * Always settles: iOS reports neither a cancelled chooser nor, for an input outside the page,
+ * always the choice, so the input sits in the page and a return without a choice counts as none.
+ */
+export function pickAndStageMany(accept: string, multiple = true): Promise<{ path: string; name: string }[]> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
+    input.multiple = multiple;
+    input.hidden = true;
     const filter = accept && fileAccept(accept);
     if (filter) input.accept = filter;
+    let settled = false;
+    let fallback: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      settled = true;
+      if (fallback) clearTimeout(fallback);
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
+      input.remove();
+    };
+    // Back on the page: the choice, if any, follows within a moment.
+    const back = () => {
+      if (document.visibilityState !== 'visible' || settled) return;
+      if (fallback) clearTimeout(fallback);
+      fallback = setTimeout(() => {
+        if (settled || input.files?.length) return;
+        finish();
+        resolve([]);
+      }, 1500);
+    };
     input.addEventListener('change', () => {
-      const file = input.files?.[0];
-      if (!file) return resolve(null);
-      stageMedia(file).then(
-        (path) => resolve({ path, name: file.name.replace(/\.[^.]+$/, '') }),
-        (error: unknown) => reject(error instanceof Error ? error : new Error(String(error))),
+      if (settled) return;
+      const files = [...(input.files ?? [])];
+      finish();
+      void (async () => {
+        const staged: { path: string; name: string }[] = [];
+        for (const file of files)
+          staged.push({ path: await stageMedia(file), name: file.name.replace(/\.[^.]+$/, '') });
+        return staged;
+      })().then(resolve, (error: unknown) =>
+        reject(error instanceof Error ? error : new Error(String(error))),
       );
     });
-    input.addEventListener('cancel', () => resolve(null));
+    input.addEventListener('cancel', () => {
+      if (settled) return;
+      finish();
+      resolve([]);
+    });
+    document.body.appendChild(input);
+    // Listened to only after the chooser opened, so the click itself does not count as a return.
+    setTimeout(() => {
+      if (settled) return;
+      window.addEventListener('focus', back);
+      document.addEventListener('visibilitychange', back);
+    }, 300);
     input.click();
   });
 }
