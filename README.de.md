@@ -85,7 +85,7 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.0 (bisher als LoopStudio entwickelt) |
+| **Version** | 0.9.2 (bisher als LoopStudio entwickelt) |
 | **Plattformen** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (Tablet-Vorschau), iPhone (unsignierte Testversion), Browser (über einen Master) |
 | **Technik** | Tauri 2 mit Rust-Kern, React/TypeScript, alphaTab |
 | **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) |

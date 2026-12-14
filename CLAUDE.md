@@ -101,7 +101,7 @@ Kurzform: `.\build-android-apk.ps1` (Stand `origin/main`, eigener Arbeitsordner
 ```powershell
 $java = (Get-ChildItem C:\Repositories\LoopStudio\.installer\android\java -Directory | Select-Object -First 1).FullName
 .\scripts\build-android-preview.ps1 -Targets aarch64 -SdkPath C:\Repositories\LoopStudio\.installer\android\sdk -JavaPath $java
-C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.0-Android-aarch64-Preview.apk
+C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.2-Android-aarch64-Preview.apk
 ```
 
 - In einem neuen Arbeitsordner vorher `.installer\android\user\debug.keystore` aus dem
@@ -189,6 +189,26 @@ Konzept: https://claude.ai/artifact/YCgKLn9Vx2ZCGPpy2QHZpb
   bleiben in IndexedDB (`src/webClient.ts`, Zusammenführung in `src/webPractice.ts`).
 - Im Browser nur die Übungsansicht; kein HTTPS, daher kein `crypto.subtle`, kein Mikrofon, kein
   Web MIDI (`crypto.randomUUID` wird ergänzt).
+
+## PC-Heimdienst (eigene Geräte)
+
+Konzept: https://claude.ai/artifact/C32ru7YBbk7fuQRDN7MJhZ
+
+- Läuft im Server des Web-Zugangs (Port 47810), aber mit eigenem Schalter (Globale Einstellungen →
+  PC-Heimdienst): Der Server läuft, solange einer der beiden Teile an ist, und lässt nur Tokens
+  der eingeschalteten Teile herein. Eigener Gerätecode (Wort + 4 Ziffern, nach falschem Code 1 s
+  Sperre für alle), Geräte-Tokens mit `kind: "device"` in `web-access.json`.
+- Nur Geräte-Tokens dürfen `/api/device/…`: `POST /api/device/pair`, `GET /api/device/hello`,
+  `DELETE /api/device`. Der PC kündigt sich per mDNS als `_loopstudio-home._tcp` an.
+- Geräteseite: `src-tauri/src/home_link.rs` (Verbindung in `home-link.json`), Oberfläche in
+  `src/HomeServicePanel.tsx`. Stufe 1 = Koppeln, Prüfen, Trennen.
+- Stufe 2 = Rechenaufträge: `src-tauri/src/home_jobs.rs` (Blobs, Warteschlange am PC mit dessen
+  Analyse-Einstellungen), `/api/blobs/…` (PUT gestreamt) und `/api/jobs/…`; am Gerät
+  `home_analyze` in `home_link.rs`, Oberfläche in `AnalysisPanel.tsx` auf `mobileApp`.
+  Einzelheiten und Stand: `docs/heimdienst.md`.
+- Stufe 3 = Abgleich („PC als private Cloud“, PC maßgeblich): `src-tauri/src/home_sync.rs`,
+  `/api/sync…`, Kennung je Projekt in `.loopstudio-sync-id`, Stand am Gerät in `home-sync.json`;
+  Oberfläche `src/HomeSyncBar.tsx` (Projektliste am Gerät) und `src/homeSync.ts`.
 
 ## Automatische Songtext-Synchronisation
 

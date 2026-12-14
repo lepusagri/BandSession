@@ -7,11 +7,15 @@ mod analysis;
 mod band_discovery;
 mod band_fetch;
 mod band_sync;
+mod binary_body;
 mod dev_paths;
 mod external_editor;
 mod fingering;
 mod fingering_command;
 mod global_settings;
+mod home_jobs;
+mod home_link;
+mod home_sync;
 mod installer;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod jam;
@@ -476,11 +480,29 @@ pub fn run() {
             band_discovery::band_announce,
             band_discovery::band_announce_stop,
             band_discovery::band_discover,
+            band_discovery::home_discover,
             web_access::web_access_start,
             web_access::web_access_stop,
             web_access::web_access_status,
             web_access::web_access_new_code,
             web_access::web_access_remove,
+            web_access::home_service_start,
+            web_access::home_service_stop,
+            web_access::home_service_status,
+            web_access::home_service_new_code,
+            web_access::home_service_remove,
+            web_access::home_service_accept_jobs,
+            web_access::home_service_cancel_job,
+            web_access::home_service_allow_sync,
+            home_link::home_link_status,
+            home_link::home_link_pair,
+            home_link::home_link_check,
+            home_link::home_link_unpair,
+            home_link::home_analyze,
+            home_link::home_analysis_cancel,
+            home_link::home_analysis_pending,
+            home_sync::home_sync,
+            home_sync::home_sync_status,
             jellyfin::jellyfin_status,
             jellyfin::jellyfin_login,
             jellyfin::jellyfin_logout,

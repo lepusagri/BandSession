@@ -92,7 +92,7 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.0 (developed as LoopStudio until 0.8.1) |
+| **Version** | 0.9.2 (developed as LoopStudio until 0.8.1) |
 | **Platforms** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), iPhone (unsigned test version), browser (via a master) |
 | **Built with** | Tauri 2 with a Rust core, React/TypeScript, alphaTab |
 | **Manual** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) (German) |
