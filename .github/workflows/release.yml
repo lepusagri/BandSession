@@ -14,6 +14,10 @@ on:
         description: Include the Windows Setup
         type: boolean
         default: true
+      shared_key:
+        description: Require the APK to carry the shared signing key (secret ANDROID_DEBUG_KEYSTORE)
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -48,7 +52,7 @@ jobs:
       contents: write
     secrets: inherit
     with:
-      require_shared_key: true
+      require_shared_key: ${{ inputs.shared_key }}
   ios:
     needs: check-tag
     uses: ./.github/workflows/ios-device.yml
