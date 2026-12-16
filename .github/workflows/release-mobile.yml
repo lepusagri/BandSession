@@ -16,8 +16,9 @@ jobs:
     uses: ./.github/workflows/android.yml
     secrets: inherit
   ios:
+    # write: ios-device.yml has its own pre-release job (skipped when called).
     permissions:
-      contents: read
+      contents: write
     uses: ./.github/workflows/ios-device.yml
   attach:
     needs: [android, ios]

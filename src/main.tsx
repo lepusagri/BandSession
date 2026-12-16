@@ -42,8 +42,6 @@ import {
   Check,
   Guitar,
   ChevronFirst,
-  Maximize2,
-  Minimize2,
   Headphones,
   Pause,
   Circle,
@@ -63,6 +61,10 @@ import {
   Users,
   Volume2,
   X,
+  Link2,
+  Globe,
+  Monitor,
+  RadioTower,
 } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -71,6 +73,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { closeAfterSaving } from './windowClose';
 import { ProjectHome, type CreateFrom } from './ProjectHome';
 import { ProjectWizard, type WizardFinish, type WizardOpen } from './ProjectWizard';
+import { useWizardWork } from './wizardWork';
 import { clearStarts, requestStart } from './wizardStart';
 import { createProjectSaver } from './projectSaver';
 import { restoreMaterial, type RestoredMaterial } from './materialRestore';
@@ -138,7 +141,7 @@ import {
   serializeScore,
 } from './loopMaterials';
 import { TabTools } from './TabTools';
-import { Sidebar, type EditorSectionItem } from './Sidebar';
+import { Sidebar, type Area, type EditorSectionItem } from './Sidebar';
 import { EmptyStageIllustration } from './BrandLogo';
 import { PracticeControls, stepSpeed } from './PracticeControls';
 import { countInPlan, defaultCountIn, playCountIn, type CountInSettings } from './countIn';
@@ -196,6 +199,7 @@ import { autoSyncSource, installAutoSyncConsole, type AutoSyncContext } from './
 import { MidiSettings } from './MidiSettings';
 import { BandBar } from './BandBar';
 import { MasterButton } from './MasterButton';
+import { ConnectPage, connectOpenAt, type ConnectId } from './ConnectPage';
 import { anchorPosition, setProjectOpener, shareProject, shareSetlist, useBandSession } from './bandSession';
 import { useBandTransport } from './useBandTransport';
 import { TrackStemMap } from './TrackStemMap';
@@ -269,7 +273,7 @@ function App() {
   // In a browser only practising is possible; preparing happens on the master.
   const practiceMode = webClient || practiceChoice;
   const [webBandOpen, setWebBandOpen] = useState(false);
-  const [area, setArea] = useState<'projects' | 'studio' | 'tools' | 'sound' | 'settings'>('projects');
+  const [area, setArea] = useState<Area>('projects');
   const [globalSettings, setGlobalSettings] = useState<GlobalSettings>(defaultSettings),
     [globalSettingsReady, setGlobalSettingsReady] = useState(false),
     [globalSettingsError, setGlobalSettingsError] = useState('');
@@ -293,6 +297,12 @@ function App() {
     player.pause();
     setDragging(false);
     setArea('settings');
+  }
+  /** Connect: band session, jam, PC and browsers; `id` opens that card. */
+  function showConnect(id?: ConnectId) {
+    if (id) connectOpenAt(id);
+    setDragging(false);
+    setArea('connect');
   }
   const [project, setProject] = useState<OpenProject | null>(null),
     [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
@@ -430,6 +440,8 @@ function App() {
   const nativeEngine = player.engine instanceof NativeEngine ? player.engine : null;
   // A jam session's other side gets a row in the mixer, with or without separated tracks.
   const jamSession = useJamSession().session;
+  /** Running connections, for the dot beside "Connect": band session and jam. */
+  const connected = (band.role !== 'off' ? 1 : 0) + (jamSession != null ? 1 : 0);
   const takes = useTakes({
     engine: nativeEngine,
     project: nativeAudio ? (project?.path ?? null) : null,
@@ -683,8 +695,11 @@ function App() {
     [midiLearn, setMidiLearn] = useState<MidiAction | null>(null),
     [midiLast, setMidiLast] = useState<MidiTrigger | null>(null);
   const loopSounds = useMemo(() => loops.map((loop) => loop.sound), [loops]);
+  // Without a song the Sound page opens an engine of its own once monitoring is switched on.
+  const idleEngineAllowed = audioSettings.mode !== 'browser' && isTauri() && !webClient && !media;
   const sound = useSound({
     engine: nativeEngine,
+    idleEngine: idleEngineAllowed && area === 'sound',
     loopSound: selectedLoop?.sound,
     loopSounds,
     projectSound,
@@ -819,6 +834,23 @@ function App() {
   if (phoneEntry !== seenPhoneEntry) {
     setSeenPhoneEntry(phoneEntry);
     if (phoneEntry) setPracticeMode(true);
+  }
+  /** Sound or settings opened out of the song (phone menu): where "back" returns to. */
+  const [returnTo, setReturnTo] = useState<{ practice: boolean } | null>(null);
+  if (returnTo && area !== 'sound' && area !== 'settings' && area !== 'connect') setReturnTo(null);
+  function openFromSong(target: 'sound' | 'settings' | ConnectId) {
+    setReturnTo({ practice: practiceMode });
+    if (target === 'settings') showSettings();
+    else if (target === 'sound') setArea('sound');
+    else showConnect(target);
+  }
+  function backToSong() {
+    const practice = returnTo?.practice ?? true;
+    setReturnTo(null);
+    // Back in the mode it was left in, not in the practice view a newly entered song opens in.
+    if (media) setSeenPhoneEntry(media.url);
+    setArea('studio');
+    setPracticeMode(practice);
   }
 
   function setSource(source: Media, projectSession?: Session) {
@@ -1026,6 +1058,7 @@ function App() {
     if (action === 'nextScene' || action === 'previousScene')
       return sound.stepScene(action === 'nextScene' ? 1 : -1);
     if (action === 'guitarEffects') return sound.toggleBypass('guitar');
+    if (action === 'tapDelay') return sound.tapDelay();
     if (action === 'previousSong' || action === 'nextSong') {
       // A device following the master moves with the master's songs.
       if (band.role === 'slave') return;
@@ -1630,6 +1663,7 @@ function App() {
   }
   function openWizard(start: Omit<WizardOpen, 'id'>) {
     setProjectError('');
+    wizardWork.reset();
     setWizard({ ...start, id: Date.now() });
   }
   async function applyProject(loaded: OpenProject) {
@@ -1976,27 +2010,21 @@ function App() {
     !project && media
       ? { path: media.nativePath || t('(current recording in the studio)'), name: media.name }
       : undefined;
-  /** The wizard is done: the editor opens on the page that still has work. */
+  /** The wizard is done: straight to practising, or first to the lyrics if their sync waits. */
   function finishWizard(choice: WizardFinish) {
     setWizard(null);
     if (!projectRef.current) return;
     clearStarts();
     setArea('studio');
-    if (choice.lyricsSync) requestStart('lyrics');
-    const scoreSync = choice.score === 'file' && choice.scoreLoaded && isTauri();
-    // Nothing left to run: straight to practising.
-    if (!scoreSync && choice.score !== 'detect' && !choice.lyricsSync) {
+    if (!choice.lyricsSync) {
       chooseEditorSection('loops');
       setPracticeMode(true);
       return;
     }
+    requestStart('lyrics');
     setPracticeMode(false);
-    setAfterWizard({ lyrics: choice.lyricsSync });
-    if (choice.score === 'detect' && separateSong) separateSong();
-    else if (scoreSync) {
-      requestStart('score');
-      chooseEditorSection('score');
-    } else chooseEditorSection('lyrics');
+    setAfterWizard({ lyrics: false });
+    chooseEditorSection('lyrics');
   }
   /** The button after a sync the wizard started: on to the lyrics if they still wait, else practise. */
   const wizardNext = afterWizard
@@ -2018,6 +2046,50 @@ function App() {
           chooseEditorSection('score');
         }
       : undefined;
+  // The wizard's last step: tracks for the mixer, then the score synced to them. It runs here, so
+  // it goes on when the wizard is closed (tablets and phones wait for the PC).
+  const wizardWork = useWizardWork(() =>
+    media && project && !webClient
+      ? {
+          key: project.path,
+          source: async () => {
+            if (media.nativePath) return media.nativePath;
+            if (media.blob) return stageMedia(media.blob);
+            throw new Error(t('Please open a local audio or video file.'));
+          },
+          recordingUrl: media.url,
+          duration,
+          title: project.snapshot.name || media.name,
+          remote: mobileApp,
+          settings: globalSettings,
+          doc: scoreDocument,
+          canSync: isTauri(),
+          wholeSong: () => {
+            changeRange({ a: 0, b: duration }, 'both');
+            setLooping(false);
+          },
+          onStems: (result) => {
+            // The tracks belong to the song even when another passage is chosen meanwhile.
+            if (isSongStems(result, duration)) {
+              materialEditable.current = true;
+              setSongStems(result);
+            }
+            stemMix.reset(result.stems.map((stem) => stem.id));
+            acceptAnalysis(result);
+          },
+          onSync: changeRecordingSync,
+          // Done while the wizard was already closed: say so.
+          onEnd: (work) => {
+            if (wizard) return;
+            if (work.phase === 'failed') setMessage(work.error);
+            else if (work.separated)
+              setMessage(
+                work.sync ? t('The tracks are here and the notes are synced.') : t('The tracks are here.'),
+              );
+          },
+        }
+      : null,
+  );
   // The automatic score sync can also be measured in the console of the web view
   // (`await autoSync.run()`, see scoreAutoSync.ts).
   const autoSyncContext = useRef<AutoSyncContext | null>(null);
@@ -2199,6 +2271,22 @@ function App() {
   const phonePractice = phone && practiceMode && !!media;
   /** Preparing on a phone: its own header, the pages as a bar, playback at the bottom. */
   const phonePrepare = phone && !practiceMode && !!media && area === 'studio';
+  /** A song open on a PC: the sidebar shrinks to a bar of symbols. */
+  const slimNav = area === 'studio' && !!media && !phone;
+  /** Preparing a song: the editor's own look (workbench) and its tool rail. */
+  const editorMode = area === 'studio' && !!media && !practiceMode && !webClient;
+  const sectionIcon = (id: EditorSection) =>
+    id === 'loops' ? (
+      <Repeat2 size={20} aria-hidden="true" />
+    ) : id === 'lyrics' ? (
+      <ScrollText size={20} aria-hidden="true" />
+    ) : id === 'score' ? (
+      <Music size={20} aria-hidden="true" />
+    ) : (
+      <SlidersHorizontal size={20} aria-hidden="true" />
+    );
+  const backToSongLink =
+    returnTo && media ? { label: project?.snapshot.name || media.name, onBack: backToSong } : undefined;
   const phoneMiniBar = (extra?: React.ReactNode) => (
     <PhoneMiniBar
       playing={playing}
@@ -2338,7 +2426,7 @@ function App() {
   ) : null;
   return (
     <div
-      className={`app ${mobileApp ? 'android-preview' : ''} ${practiceMode ? 'focus-mode' : ''} ${phone ? 'phone' : ''} ${phonePrepare ? 'phone-prepare' : ''} ${landscape ? 'phone-landscape' : ''} ${iosDevice ? 'ios' : ''}`}
+      className={`app ${mobileApp ? 'android-preview' : ''} ${practiceMode ? 'focus-mode' : ''} ${editorMode ? 'editor-mode' : ''} ${slimNav ? 'slim-nav' : ''} ${phone ? 'phone' : ''} ${phonePrepare ? 'phone-prepare' : ''} ${landscape ? 'phone-landscape' : ''} ${iosDevice ? 'ios' : ''}`}
       onDragOver={(event) => {
         event.preventDefault();
         if (area !== 'studio') return;
@@ -2377,8 +2465,8 @@ function App() {
           event.target.value = '';
         }}
       />
-      <BandBar onOpen={webClient ? () => setWebBandOpen(true) : showSettings} />
-      {!webClient && <JamBar onOpen={showSettings} />}
+      <BandBar onOpen={webClient ? () => setWebBandOpen(true) : () => showConnect('band')} />
+      {!webClient && <JamBar onOpen={() => showConnect('jam')} />}
       {webClient && webBandOpen && <WebBandPanel onClose={() => setWebBandOpen(false)} />}
       {wizard && !webClient && (
         <ProjectWizard
@@ -2392,7 +2480,11 @@ function App() {
           recordingName={media?.name ?? ''}
           recordingLength={duration}
           canAutoSync={isTauri()}
-          canDetect={!!separateSong}
+          canSeparate={!!separateSong}
+          work={wizardWork.work}
+          onWork={(withTracks) => void wizardWork.start(withTracks)}
+          onWithoutTracks={wizardWork.withoutTracks}
+          score={scoreDocument ? { bars: scoreBars(scoreDocument), duration: scoreDocument.duration } : null}
           onScoreFile={loadMidi}
           onFinish={finishWizard}
           onClose={() => {
@@ -2486,6 +2578,10 @@ function App() {
               <Wrench size={20} aria-hidden="true" />
               <span>{t('Tools')}</span>
             </button>
+            <button className={area === 'connect' ? 'active' : ''} onClick={() => showConnect()}>
+              <Link2 size={20} aria-hidden="true" />
+              <span>{t('Connect')}</span>
+            </button>
             <button className={area === 'settings' ? 'active' : ''} onClick={showSettings}>
               <Settings size={20} aria-hidden="true" />
               <span>{t('Settings')}</span>
@@ -2506,6 +2602,9 @@ function App() {
         }}
         onSound={isTauri() ? () => setArea('sound') : undefined}
         onSettings={showSettings}
+        onConnect={webClient ? undefined : () => showConnect()}
+        connected={connected}
+        slim={slimNav}
         onChooseLoop={(loop) => void chooseLoop(loop)}
         onDeleteLoop={deleteLoop}
         canDelete={(id) => !(webClient && project && webMasterLoop(project.path, id))}
@@ -2557,8 +2656,7 @@ function App() {
           <GlobalSettingsPanel
             settings={globalSettings}
             loadError={globalSettingsError}
-            webAccess={<WebAccessPanel />}
-            homeService={<HomeServicePanel />}
+            back={backToSongLink}
             midi={
               <MidiSettings
                 prefs={midiPrefs}
@@ -2632,16 +2730,81 @@ function App() {
               ? [{ title: t('Full screen'), items: phoneFullScreen }]
               : [
                   {
-                    items: tunerAvailable
-                      ? [
+                    items: [
+                      ...(tunerAvailable
+                        ? [
+                            {
+                              icon: <TuningForkIcon size={22} />,
+                              label: t('Tuner'),
+                              hint: t('Tune your guitar; the input is heard dry, before the effect chain.'),
+                              onClick: () => setTunerOpen(true),
+                            },
+                          ]
+                        : []),
+                      // Sound and settings out of the song; their page leads back to it.
+                      ...(!webClient && isTauri()
+                        ? [
+                            {
+                              icon: <SlidersHorizontal size={22} />,
+                              label: t('Sound'),
+                              hint: t('Edit the effect chain of this loop'),
+                              onClick: () => openFromSong('sound'),
+                            },
+                          ]
+                        : []),
+                      ...(!webClient
+                        ? [
+                            {
+                              icon: <Settings size={22} />,
+                              label: t('Settings'),
+                              hint: t('Audio, MIDI and analysis'),
+                              onClick: () => openFromSong('settings'),
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                  // Things one does with other devices, each opening its card under Connect.
+                  {
+                    title: t('Connect'),
+                    items: webClient
+                      ? []
+                      : [
                           {
-                            icon: <TuningForkIcon size={22} />,
-                            label: t('Tuner'),
-                            hint: t('Tune your guitar; the input is heard dry, before the effect chain.'),
-                            onClick: () => setTunerOpen(true),
+                            icon: <RadioTower size={22} />,
+                            label: t('Rehearsal'),
+                            hint:
+                              band.role === 'master'
+                                ? t('Running as master')
+                                : band.role === 'slave'
+                                  ? t('Following a master')
+                                  : t('All tablets in the rehearsal room play along'),
+                            onClick: () => openFromSong('band'),
                           },
-                        ]
-                      : [],
+                          ...(isTauri()
+                            ? [
+                                {
+                                  icon: <Users size={22} />,
+                                  label: t('Jam over the network'),
+                                  hint:
+                                    jamSession != null ? t('Running') : t('Play together over the internet'),
+                                  onClick: () => openFromSong('jam'),
+                                },
+                                {
+                                  icon: <Monitor size={22} />,
+                                  label: mobileApp ? t('Connect to PC') : t('PC home service'),
+                                  hint: t('Heavy work on the PC, projects in sync'),
+                                  onClick: () => openFromSong('home'),
+                                },
+                              ]
+                            : []),
+                          {
+                            icon: <Globe size={22} />,
+                            label: t('Practise in a browser'),
+                            hint: t('Other devices practise without the app'),
+                            onClick: () => openFromSong('web'),
+                          },
+                        ],
                   },
                   {
                     // A browser only practises: preparing and opening files happen on the master.
@@ -2665,11 +2828,6 @@ function App() {
                                   onClick: () => setPracticeMode(false),
                                 },
                               ]),
-                          {
-                            icon: <Plus size={22} />,
-                            label: project ? t('Switch project') : t('Open file'),
-                            onClick: () => void chooseMedia(),
-                          },
                         ],
                   },
                 ]
@@ -2728,21 +2886,6 @@ function App() {
               </button>
             )}
             <MasterButton onError={setMessage} />
-            {!webClient && (
-              <button
-                className={`focus-toggle button ${practiceMode ? 'light' : 'subtle'}`}
-                disabled={!media}
-                title={
-                  practiceMode
-                    ? t('Back to preparing (Esc)')
-                    : t('Video, notes and the essential controls only (F)')
-                }
-                onClick={() => setPracticeMode(!practiceMode)}
-              >
-                {practiceMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}{' '}
-                {practiceMode ? t('Prepare') : t('Practice view')}
-              </button>
-            )}
             {tunerAvailable && !phone && (
               <button
                 className="button subtle focus-keep"
@@ -2794,12 +2937,53 @@ function App() {
                 <Server size={16} /> Jellyfin
               </button>
             )}
-            <button className="button light" onClick={() => void chooseMedia()}>
-              <Plus size={16} /> {project ? t('Switch project') : t('Open file')}
-            </button>
+            {!media && (
+              <button className="button light" onClick={() => void chooseMedia()}>
+                <Plus size={16} /> {t('Open file')}
+              </button>
+            )}
+            {/* Always the last item, so it sits at the same place in both modes. */}
+            {media && !webClient && (
+              <div className="mode-switch focus-keep" role="group" aria-label={t('Mode')}>
+                <button
+                  className={`practice ${practiceMode ? 'on' : ''}`}
+                  aria-pressed={practiceMode}
+                  title={t('Video, notes and the essential controls only (F)')}
+                  onClick={() => setPracticeMode(true)}
+                >
+                  <Guitar size={15} aria-hidden="true" /> {t('Practise')}
+                </button>
+                <button
+                  className={`prepare ${practiceMode ? '' : 'on'}`}
+                  aria-pressed={!practiceMode}
+                  title={t('Back to preparing (Esc)')}
+                  onClick={() => setPracticeMode(false)}
+                >
+                  <Pencil size={15} aria-hidden="true" /> {t('Prepare')}
+                </button>
+              </div>
+            )}
           </div>
         </header>
         <div className={`workspace ${practiceMode ? 'practice-session' : ''}`}>
+          {editorMode && !phone && editorSections.length > 1 && (
+            <div className="tool-rail-wrap">
+              <nav className="tool-rail" role="tablist" aria-label={t('Editor sections')}>
+                {editorSections.map((item) => (
+                  <button
+                    key={item.id}
+                    role="tab"
+                    aria-selected={item.id === editorSection}
+                    title={item.label}
+                    onClick={() => chooseEditorSection(item.id)}
+                  >
+                    {sectionIcon(item.id)}
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+          )}
           {tempoOpen && media && !practiceMode && (
             <TempoPanel
               song={songTempo}
@@ -2835,7 +3019,8 @@ function App() {
                   aria-selected={item.id === editorSection}
                   onClick={() => chooseEditorSection(item.id)}
                 >
-                  {item.label}
+                  {phone && sectionIcon(item.id)}
+                  <span>{item.label}</span>
                   {phone && item.badge && item.badge.length <= 2 && (
                     <span className="tab-badge">{item.badge}</span>
                   )}
@@ -3228,10 +3413,7 @@ function App() {
               onResult={acceptAnalysis}
               onReviewNotes={() => setNotesReview('pending')}
               title={project?.snapshot.name || media.name}
-              onConnectPc={() => {
-                settingsOpenAt('home');
-                showSettings();
-              }}
+              onConnectPc={() => showConnect('home')}
               onRange={(start, end) => {
                 changeRange({ a: start, b: end }, 'both');
                 setLooping(false);
@@ -3311,11 +3493,31 @@ function App() {
         <SoundPage
           onTuner={tunerAvailable ? () => setTunerOpen(true) : undefined}
           monitor={sound.monitor}
-          onMonitor={nativeEngine ? sound.toggleMonitor : undefined}
+          onMonitor={nativeEngine || idleEngineAllowed ? sound.toggleMonitor : undefined}
           onInputs={() => {
             settingsOpenAt('recording');
             showSettings();
           }}
+          song={
+            media
+              ? {
+                  start: sound.chosen,
+                  label: selectedLoop
+                    ? t('Loop “{name}”', { name: selectedLoop.name })
+                    : t('Song “{name}”', { name: project?.snapshot.name || media.name }),
+                  onUse: chooseSound,
+                }
+              : undefined
+          }
+          back={backToSongLink}
+        />
+      )}
+      {area === 'connect' && (
+        <ConnectPage
+          onError={setMessage}
+          webAccess={<WebAccessPanel />}
+          homeService={<HomeServicePanel />}
+          back={backToSongLink}
         />
       )}
       {tunerOpen && tunerAvailable && (

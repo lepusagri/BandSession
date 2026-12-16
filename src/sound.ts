@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { loadAudioSettings, type AudioSettings } from './nativeAudio';
 import type { NativeEngine } from './nativeEngine';
@@ -13,6 +13,8 @@ import {
   stepScene,
   type Scene,
 } from './presetBank';
+import { createTapper, withDelayTime } from './tapTempo';
+import { useIdleEngine } from './useIdleEngine';
 
 /**
  * Effects: presets and the library of amp models and impulse responses (Rust:
@@ -33,6 +35,15 @@ const NATIVE_TEXTS: Record<string, () => string> = {
   EQ: () => t('EQ'),
   Compressor: () => t('Compressor'),
   Reverb: () => t('Reverb'),
+  Chorus: () => t('Chorus'),
+  Delay: () => t('Delay'),
+  Rate: () => t('Rate'),
+  Depth: () => t('Depth'),
+  Time: () => t('Time'),
+  Feedback: () => t('Feedback'),
+  Tone: () => t('Tone'),
+  Modulation: () => t('Modulation'),
+  'Ping-pong': () => t('Ping-pong'),
   Threshold: () => t('Threshold'),
   Release: () => t('Release'),
   Input: () => t('Input'),
@@ -203,13 +214,17 @@ export function withScene(sound: LoopSound | undefined, n: number): LoopSound | 
   return normalizeLoopSound({ ...sound, scene: n > 1 ? n : undefined });
 }
 
-/** The chains the engine gets: one per role that has an input, a chain and is not bypassed. */
+/**
+ * The chains the engine gets: one per role that has an input, a chain and is not bypassed.
+ * `tapMs`: a delay time tapped by MIDI, for the guitar's delays.
+ */
 export function engineChains(
   presets: Preset[],
   chosen: LoopSound,
   inputs: RoleInputs,
   bypass: Partial<Record<Role, boolean>>,
   preview: Partial<Record<Role, ChainSpec | null>>,
+  tapMs?: number,
 ): InputChain[] {
   const chains: InputChain[] = [];
   for (const role of ROLES) {
@@ -217,7 +232,8 @@ export function engineChains(
     if (input === null || bypass[role] || chains.some((c) => c.input === input)) continue;
     const preset = presets.find((p) => p.id === chosen[role] && p.role === role);
     const scene = role === 'guitar' ? chosen.scene : undefined;
-    const chain = preview[role] ?? (preset && applyScene(preset.chain, preset.scenes, scene));
+    let chain = preview[role] ?? (preset && applyScene(preset.chain, preset.scenes, scene));
+    if (chain && role === 'guitar' && tapMs) chain = withDelayTime(chain, tapMs);
     if (chain && chain.links.some((link) => !link.bypass)) chains.push({ input, chain });
   }
   return chains;
@@ -372,7 +388,8 @@ export function useFx() {
  * to the native engine (takes run through the chain of their input).
  */
 export function useSound({
-  engine,
+  engine: songEngine,
+  idleEngine = false,
   loopSound,
   loopSounds,
   projectSound,
@@ -381,7 +398,10 @@ export function useSound({
   keepAcrossLoops,
   onError,
 }: {
+  /** The open song's native engine. */
   engine: NativeEngine | null;
+  /** Without a song's engine: whether monitoring may open an engine of its own (no song). */
+  idleEngine?: boolean;
   loopSound: LoopSound | undefined;
   /** The sounds of all the song's loops, to have their chains ready. */
   loopSounds: (LoopSound | undefined)[];
@@ -394,6 +414,11 @@ export function useSound({
   onError: (message: string) => void;
 }) {
   const fx = useFx();
+  // Monitoring starts off with every song: hearing yourself is switched on deliberately.
+  const [monitor, setMonitor] = useState<Partial<Record<Role, boolean>>>({});
+  const monitorWanted = ROLES.some((role) => monitor[role]);
+  const idle = useIdleEngine(!songEngine && idleEngine && monitorWanted, onError);
+  const engine = songEngine ?? idle;
   const [bypass, setBypass] = useState<Partial<Record<Role, boolean>>>({});
   const [preview, setPreview] = useState<Partial<Record<Role, ChainSpec | null>>>({});
   useEffect(() => {
@@ -447,9 +472,17 @@ export function useSound({
     [guitarPreset, chosen.scene, pickScene],
   );
   const clearPick = useCallback(() => setPick({ key: '' }), []);
+  // A delay time tapped by MIDI holds for the song.
+  const [tapped, setTapped] = useState<{ key: string; ms: number }>({ key: '', ms: 0 });
+  const tapper = useRef(createTapper());
+  const tapDelay = useCallback(() => {
+    const ms = tapper.current();
+    if (ms) setTapped({ key: `${songKey}`, ms });
+  }, [songKey]);
+  const tapMs = tapped.key === `${songKey}` ? tapped.ms : undefined;
   const chains = useMemo(
-    () => engineChains(fx.presets, chosen, fx.inputs, bypass, preview),
-    [fx.presets, chosen, fx.inputs, bypass, preview],
+    () => engineChains(fx.presets, chosen, fx.inputs, bypass, preview, tapMs),
+    [fx.presets, chosen, fx.inputs, bypass, preview, tapMs],
   );
   useEffect(() => {
     if (!engine) return;
@@ -469,8 +502,6 @@ export function useSound({
     engine?.prepareFx(ready).catch(() => undefined);
   }, [engine, ready]);
   const toggleBypass = useCallback((role: Role) => setBypass((old) => ({ ...old, [role]: !old[role] })), []);
-  // Monitoring starts off with every song: hearing yourself is switched on deliberately.
-  const [monitor, setMonitor] = useState<Partial<Record<Role, boolean>>>({});
   const monitored = useMemo(() => monitorInputs(monitor, fx.inputs), [monitor, fx.inputs]);
   useEffect(() => {
     if (!engine) return;
@@ -497,6 +528,9 @@ export function useSound({
     stepPreset: stepGuitarPreset,
     stepScene: stepGuitarScene,
     clearPick,
+    /** MIDI tap tempo: sets the guitar's delays to the time tapped, for this song. */
+    tapDelay,
+    tapMs,
     bypass,
     toggleBypass,
     monitor,

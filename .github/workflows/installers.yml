@@ -307,8 +307,9 @@ jobs:
     secrets: inherit
   ios:
     if: ${{ inputs.ios }}
+    # write: ios-device.yml has its own pre-release job (skipped when called).
     permissions:
-      contents: read
+      contents: write
     uses: ./.github/workflows/ios-device.yml
   # Publishes whatever was built; builds left unticked are skipped, a failed one stops it.
   release:

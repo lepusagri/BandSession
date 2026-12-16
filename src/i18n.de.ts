@@ -98,12 +98,7 @@ export const de: Record<string, string> = {
   Recording: 'Aufnahme',
   'Inputs for takes and live monitoring.': 'Eingänge für Takes und Live-Mithören.',
   'Assign foot switches and controllers.': 'Fußschalter und Controller zuweisen.',
-  'Playing together': 'Zusammenspielen',
-  'Pair tablets in the WLAN as master and slaves.': 'Tablets im WLAN als Master und Slaves koppeln.',
-  'Practise in a browser with the projects of this device.':
-    'Mit den Projekten dieses Geräts im Browser üben.',
   'Jam over the network': 'Jam über das Netz',
-  'Rehearsals and lessons over JackTrip.': 'Proben und Unterricht über JackTrip.',
   Analysis: 'Analyse',
   'Models and detection': 'Modelle und Erkennung',
   'Models for note detection and stem separation.': 'Modelle für Notenerkennung und Spurtrennung.',
@@ -469,7 +464,6 @@ export const de: Record<string, string> = {
   'Practise. Rehearse. Play together.': 'Üben. Proben. Zusammenspielen.',
   'Practice sessions could not be saved. Please check disk space and permissions.':
     'Übungen konnten nicht gespeichert werden. Bitte Speicherplatz und Berechtigungen prüfen.',
-  'Practice view': 'Übungsansicht',
   Prepare: 'Vorbereiten',
   'Preparing recognition …': 'Erkennung wird vorbereitet …',
   'Preparing the analysis …': 'Analyse vorbereiten …',
@@ -610,7 +604,6 @@ export const de: Record<string, string> = {
   'String / fret': 'Saite / Bund',
   'String, fret and pitch do not match.': 'Saite, Bund und Tonhöhe passen nicht zusammen.',
   'Suggestion: {bpm} BPM': 'Vorschlag: {bpm} BPM',
-  'Switch project': 'Projekt wechseln',
   'Tab and notation tools': 'Tab- und Notenwerkzeuge',
   'Tab clip {n}': 'Tab-Ausschnitt {n}',
   Tablature: 'Tabulatur',
@@ -1394,6 +1387,8 @@ export const de: Record<string, string> = {
   'Discard changes': 'Änderungen verwerfen',
   'Delete preset “{name}”': 'Preset „{name}“ löschen',
   'Settings of {name}': 'Einstellungen von {name}',
+  'Swipe up to close': 'Nach oben wischen zum Zuklappen',
+  'Close settings': 'Einstellungen zuklappen',
   'Delete preset “{name}”?': 'Preset „{name}“ löschen?',
   'Move to place…': 'Auf anderen Platz …',
   'Move “{name}”': '„{name}“ verschieben',
@@ -1458,6 +1453,17 @@ export const de: Record<string, string> = {
   Mix: 'Mischung',
   'Room size': 'Raumgröße',
   Damping: 'Dämpfung',
+  Chorus: 'Chorus',
+  Delay: 'Delay',
+  Modulation: 'Modulation',
+  Rate: 'Geschwindigkeit',
+  Depth: 'Tiefe',
+  Time: 'Zeit',
+  Feedback: 'Wiederholungen',
+  Tone: 'Klang',
+  'Ping-pong': 'Ping-Pong',
+  'Tap the beat at least twice: sets the delay time':
+    'Mindestens zweimal im Takt tippen: setzt die Delay-Zeit',
   Off: 'Aus',
   'Hear this input live through its chain': 'Diesen Eingang live durch seine Kette hören',
   'Switch off direct monitoring on the interface, or you hear yourself twice.':
@@ -1465,8 +1471,8 @@ export const de: Record<string, string> = {
   'Recording and monitoring need the microphone. Please allow it for BandSession in the Android settings (Apps → BandSession → Permissions).':
     'Aufnehmen und Mithören brauchen das Mikrofon. Bitte erlaube es für BandSession in den Android-Einstellungen (Apps → BandSession → Berechtigungen).',
   'Practise with BandSession': 'Mit BandSession üben',
-  'Enter the code shown on the master under Global settings → Web access, or scan its QR code.':
-    'Gib den Code ein, den der Master unter Globale Einstellungen → Web-Zugang zeigt, oder scanne dort den QR-Code.',
+  'Enter the code shown on the master under Connect → Practise in a browser, or scan its QR code.':
+    'Gib den Code ein, den der Master unter Verbinden → Im Browser üben zeigt, oder scanne seinen QR-Code.',
   Code: 'Code',
   'Joining …': 'Trete bei …',
   Master: 'Master',
@@ -1480,8 +1486,8 @@ export const de: Record<string, string> = {
   'Browsers: {count}': 'Browser: {count}',
   'Web access is not running.': 'Der Web-Zugang läuft nicht.',
   'Web access could not be started: {reason}': 'Der Web-Zugang konnte nicht starten: {reason}',
-  'Tablets with BandSession join under Rehearsal in the settings or find the master by themselves.':
-    'Tablets mit BandSession treten unter Probe in den Einstellungen bei oder finden den Master von selbst.',
+  'Tablets with BandSession join under Connect → Rehearsal or find the master by themselves.':
+    'Tablets mit BandSession treten unter Verbinden → Probe bei oder finden den Master von selbst.',
   'PRACTICE SETTINGS STAY IN THIS BROWSER': 'ÜBUNGSEINSTELLUNGEN BLEIBEN IN DIESEM BROWSER',
   'FROM THE MASTER': 'VOM MASTER',
   'Choose a song to practise.': 'Wähle einen Song zum Üben.',
@@ -1748,6 +1754,7 @@ export const de: Record<string, string> = {
   'Next scene': 'Nächste Szene',
   'Previous scene': 'Vorige Szene',
   'Guitar effects on / off': 'Gitarren-Effekte an / aus',
+  'Tap tempo (delay)': 'Tap-Tempo (Delay)',
   // Export and import of projects and setlists
   'Checking the file …': 'Datei wird geprüft …',
   Export: 'Export',
@@ -1922,25 +1929,11 @@ export const de: Record<string, string> = {
   Project: 'Projekt',
   'Audio or video': 'Audio oder Video',
   optional: 'optional',
-  'Finish: work out the instruments': 'Fertig: Instrumente heraushören',
-  'Finish: sync the notes': 'Fertig: Noten synchronisieren',
   'Finish: sync the lyrics': 'Fertig: Songtext synchronisieren',
   'Finish: start practising': 'Fertig: jetzt üben',
   'Next: sync the lyrics': 'Weiter: Songtext synchronisieren',
   'To the practice view': 'Zur Übungsansicht',
-  'Import Guitar Pro or MIDI': 'Guitar Pro oder MIDI importieren',
-  'Choose a file; the notes are then synced with the recording automatically.':
-    'Datei wählen; die Noten werden danach automatisch mit der Aufnahme synchronisiert.',
-  'Choose a file; sync it with the recording on the Notes page.':
-    'Datei wählen; synchronisiert wird sie auf der Seite „Noten“.',
   'Work out the instruments': 'Instrumente heraushören',
-  'Separates the whole song into tracks for the mixer and suggests notes for you to check. Starts on the Notes page.':
-    'Trennt den ganzen Song in Spuren für den Mixer und schlägt Noten vor, die du prüfst. Startet auf der Seite „Noten“.',
-  'desktop only': 'nur PC',
-  Later: 'Später',
-  'Go on without notes. Loops and lyrics work without them too.':
-    'Ohne Noten weiter. Loops und Songtext funktionieren auch so.',
-  'Step {n} of 4': 'Schritt {n} von 4',
   Steps: 'Schritte',
   'What should the project be called?': 'Wie soll das Projekt heißen?',
   'Usually the song title. It shows in the project list and in setlists.':
@@ -1962,16 +1955,12 @@ export const de: Record<string, string> = {
   'The lyrics already have time markers; no sync needed.':
     'Der Songtext hat schon Zeitmarken; synchronisieren ist nicht nötig.',
   'Add notes': 'Noten hinzufügen',
-  'Notes belong to the whole song. You can change them on the Notes page at any time.':
-    'Noten gelten für den ganzen Song. Auf der Seite „Noten“ kannst du sie jederzeit ändern.',
   'Choose another file': 'Andere Datei wählen',
   'Choose score file': 'Notendatei wählen',
   loaded: 'geladen',
   'The project is created with this step.': 'Mit diesem Schritt wird das Projekt angelegt.',
   'Project created. Lyrics can also be added later.': 'Projekt angelegt. Songtext geht auch später.',
   'Then the practice view opens.': 'Danach öffnet sich die Übungsansicht.',
-  'The editor opens where it runs, then you go on to the practice view.':
-    'Der Editor öffnet sich dort, wo es läuft; danach geht es weiter zur Übungsansicht.',
   Done: 'Fertig',
   'Bring the lyrics into the project. Then set the times by tapping or let the app set them.':
     'Hol den Text ins Projekt. Danach setzt du die Zeiten per Tippen oder lässt sie automatisch setzen.',
@@ -2036,7 +2025,6 @@ export const de: Record<string, string> = {
   'Choose this passage and fetch the result': 'Diesen Abschnitt wählen und das Ergebnis abholen',
   'Computed on {name}. The recording is sent there once; you can keep practising meanwhile.':
     'Gerechnet wird auf {name}. Die Aufnahme wird einmal dorthin gesendet; du kannst währenddessen weiter üben.',
-  'Pair this device with BandSession on your PC.': 'Dieses Gerät mit BandSession auf deinem PC koppeln.',
   'Device code': 'Gerätecode',
   'Enter this code only on your own devices. It is not the code for web access.':
     'Diesen Code nur auf eigenen Geräten eingeben. Er ist ein anderer als der Code für den Web-Zugang.',
@@ -2063,7 +2051,6 @@ export const de: Record<string, string> = {
   'PC not in the list? Enter its address': 'PC nicht in der Liste? Adresse eingeben',
   'Choose a PC or enter its address.': 'Bitte einen PC wählen oder seine Adresse eingeben.',
   'Enter the device code shown on the PC.': 'Bitte den Gerätecode eingeben, den der PC anzeigt.',
-  'Own tablets and phones connect to this PC.': 'Eigene Tablets und Handys verbinden sich mit diesem PC.',
   'Your own tablets and phones connect to this PC, have tracks separated and notes detected here and keep their projects in sync with it.':
     'Deine eigenen Tablets und Handys verbinden sich mit diesem PC, lassen hier Spuren trennen und Noten erkennen und gleichen ihre Projekte mit ihm ab.',
   'Project sync': 'Projektabgleich',
@@ -2101,4 +2088,93 @@ export const de: Record<string, string> = {
   'Fetch to this device': 'Auf dieses Gerät holen',
   'Synced with the PC': 'Mit dem PC abgeglichen',
   PC: 'PC',
+  'Edit the effect chain of this loop': 'Effektkette dieses Loops bearbeiten',
+  'Audio, MIDI and analysis': 'Audio, MIDI und Analyse',
+  'Song “{name}”': 'Song „{name}“',
+  'This is the sound {name} uses now. You hear changes right away.':
+    'Das ist der Klang, den {name} gerade benutzt. Änderungen hörst du sofort.',
+  'You are trying {preset}. {name} keeps {current} when you go back.':
+    'Du probierst gerade {preset}. {name} behält {current}, wenn du zurückgehst.',
+  'You are trying {preset}. {name} does not use it when you go back.':
+    'Du probierst gerade {preset}. {name} benutzt es nicht, wenn du zurückgehst.',
+  'Use for {name}': 'Für {name} verwenden',
+  'Running as master · {count} devices': 'Läuft als Master · {count} Geräte',
+  'Following a master': 'Folgt einem Master',
+  'Rehearse with your band, or let your own devices work together.':
+    'Probe mit deiner Band oder lass deine eigenen Geräte zusammenarbeiten.',
+  'With the band': 'Mit der Band',
+  'Rehearse together, in the same room or over the internet.':
+    'Gemeinsam proben, im selben Raum oder übers Internet.',
+  'All tablets in the rehearsal room play along. This device sets song, tempo and loop.':
+    'Alle Tablets im Proberaum spielen mit. Dieses Gerät bestimmt Song, Tempo und Loop.',
+  'Join a master and more': 'Einem Master beitreten und mehr',
+  'Play together with band mates or your teacher over the internet (JackTrip).':
+    'Mit Bandkollegen oder deinem Lehrer übers Internet zusammenspielen (JackTrip).',
+  'With your devices': 'Mit deinen Geräten',
+  'PC, tablet, phone and browser work together.': 'PC, Tablet, Handy und Browser arbeiten zusammen.',
+  'Your PC does the heavy work (separating tracks, detecting notes) and keeps your projects in sync.':
+    'Dein PC übernimmt die schwere Arbeit (Spuren trennen, Noten erkennen) und hält deine Projekte abgeglichen.',
+  'Your own tablets and phones send heavy work to this PC and keep their projects in sync with it.':
+    'Deine eigenen Tablets und Handys geben schwere Arbeit an diesen PC ab und gleichen ihre Projekte mit ihm ab.',
+  'Practise in a browser': 'Im Browser üben',
+  'Other devices practise with your projects in a browser, without the app: scan the QR code.':
+    'Andere Geräte üben mit deinen Projekten im Browser, ohne App: QR-Code scannen.',
+  Hide: 'Ausblenden',
+  Open: 'Öffnen',
+  '{count} running': '{count} aktiv',
+  'Rehearsal, jam, PC and browsers': 'Probe, Jam, PC und Browser',
+  'Running as master': 'Läuft als Master',
+  'All tablets in the rehearsal room play along': 'Alle Tablets im Proberaum spielen mit',
+  Running: 'Läuft',
+  'Play together over the internet': 'Übers Internet zusammenspielen',
+  'Heavy work on the PC, projects in sync': 'Schwere Arbeit am PC, Projekte abgeglichen',
+  'Other devices practise without the app': 'Andere Geräte üben ohne App',
+  Practise: 'Üben',
+  'All bars were placed with confidence.': 'Alle Takte sicher platziert.',
+  'Compared with the separated tracks': 'Mit den getrennten Spuren verglichen',
+  'Continue without tracks': 'Ohne Spuren weiter',
+  'Fetch the tracks': 'Spuren abholen',
+  'Guitar Pro or MIDI. It is synced after working out the instruments; with separated tracks that is most precise.':
+    'Guitar Pro oder MIDI. Synchronisiert wird nach dem Heraushören, mit getrennten Spuren klappt das am genauesten.',
+  'Guitar Pro or MIDI. Sync it with the recording on the Notes page.':
+    'Guitar Pro oder MIDI. Mit der Aufnahme synchronisierst du sie auf der Seite „Noten“.',
+  'No PC connected yet': 'Noch kein PC verbunden',
+  'No score file? Just skip. In the next step BandSession can work out the instruments.':
+    'Keine Notendatei? Einfach überspringen. Im nächsten Schritt kann BandSession die Instrumente heraushören.',
+  'Send the recording to the PC': 'Aufnahme an den PC schicken',
+  'Send to the PC': 'An PC senden',
+  'Send to the PC and sync': 'An PC senden und synchronisieren',
+  'Separate the tracks': 'Spuren trennen',
+  'Separate tracks and sync': 'Spuren trennen und synchronisieren',
+  'Separates the whole song into tracks for the mixer, so that while practising you can turn single instruments down or listen to them alone.':
+    'Trennt den ganzen Song in Spuren für den Mixer. So kannst du beim Üben einzelne Instrumente leiser stellen oder solo hören.',
+  'Separating the tracks failed': 'Spuren trennen ist fehlgeschlagen',
+  'Six tracks separated, ready in the mixer.': '6 Spuren getrennt, im Mixer bereit.',
+  'Step {n} of 5': 'Schritt {n} von 5',
+  'Sync the notes with the recording': 'Noten mit der Aufnahme synchronisieren',
+  'Sync the notes with the tracks': 'Noten mit den Spuren synchronisieren',
+  'The PC separates the tracks': 'PC trennt die Spuren',
+  'The tracks are here and the notes are synced.': 'Die Spuren sind da und die Noten synchronisiert.',
+  'The tracks are here.': 'Die Spuren sind da.',
+  'The tracks are separated by BandSession on your PC. Connect this device with it once.':
+    'Die Spuren trennt BandSession auf deinem PC. Verbinde dieses Gerät einmal damit.',
+  'Then the Lyrics page opens.': 'Danach öffnet sich die Seite „Songtext“.',
+  'Then your score file is synced with the separated tracks. If you skip, it is synced with the whole recording, which is less precise.':
+    'Danach wird deine Notendatei mit den getrennten Spuren synchronisiert. Überspringst du, wird sie mit der ganzen Aufnahme synchronisiert, das ist ungenauer.',
+  'This takes a few minutes.': 'Das dauert ein paar Minuten.',
+  'Tracks can be separated for songs of up to 10 minutes.':
+    'Spuren lassen sich für Songs bis 10 Minuten trennen.',
+  'Try again, or continue without tracks.': 'Versuch es nochmal oder mach ohne Spuren weiter.',
+  'Try again, or continue without tracks: the notes are then synced with the whole recording.':
+    'Versuch es nochmal oder mach ohne Spuren weiter: Die Noten werden dann mit der ganzen Aufnahme synchronisiert.',
+  'Waiting on the PC': 'Wartet am PC',
+  'Without a score file: Skip.': 'Ohne Notendatei: Überspringen.',
+  'Working …': 'Läuft …',
+  'You can close the app meanwhile. If the PC is off, the job waits until it can be reached.':
+    'Du kannst die App solange schließen. Ist der PC gerade aus, wartet der Auftrag, bis er erreichbar ist.',
+  'You can start practising already; the rest goes on in the background.':
+    'Du kannst schon üben, der Rest läuft im Hintergrund weiter.',
+  '{count} bars to check. You can do that later on the Notes page: tap a bar, listen, move it.':
+    '{count} Takte bitte prüfen. Das geht danach auf der Seite „Noten“: Takt antippen, anhören, verschieben.',
+  '{sure} bars sure, {check} to check': '{sure} Takte sicher, {check} bitte prüfen',
 };
