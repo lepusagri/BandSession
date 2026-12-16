@@ -15,6 +15,16 @@ Kostenlos und Open Source (AGPL-3.0). Läuft lokal auf deinen eigenen Geräten.
 
 ## Neu
 
+- **Verbinden**: Probe, Jam, PC und Browser haben einen eigenen Bereich (am PC in der Seitenleiste,
+  am Handy im ⋯-Menü und in der Leiste unten), nicht mehr versteckt in den Globalen
+  Einstellungen. Master starten, und der Beitrittscode steht sofort auf der Karte.
+- **Solo im Songtext**: Mit „Akkorde + Text“ erscheint die Tabulatur deines Solos genau zwischen
+  den Textzeilen, wenn es kommt, und läuft mit.
+- **Üben | Vorbereiten**: dunkle Bühne zum Spielen, helle Werkbank mit Werkzeugleiste zum
+  Vorbereiten; am PC eine schmale Symbolleiste, solange ein Song offen ist. Ein neuer Assistent
+  richtet einen Song in fünf Schritten ein.
+- **Dein PC macht die schwere Arbeit**: Tablets und Handys lassen am PC Spuren trennen und Noten
+  erkennen und gleichen Projekte und Presets mit ihm ab.
 - **Soloabschnitte**: BandSession findet die Solos in einer Guitar-Pro-Spur selbst. Wer ein Solo
   übernimmt, bekommt die Solozeile in seine Vollbild-Noten, ohne die leeren Takte davor und
   danach, mit einem Hinweis kurz vor dem Einsatz.
@@ -35,10 +45,10 @@ Handys im WLAN folgen ihm, **synchron auf wenige Millisekunden**.
   - Gesang: **Songtext im Vollbild mit Akkorden**, die aktuelle Zeile ist markiert und läuft mit;
     oder Karaoke Wort für Wort, mit Countdown vor jedem Einsatz.
   - Instrumente: die **eigene Noten- oder Tab-Spur** im Vollbild, Seite für Seite.
-  - Akkordleiste für alle, auf Wunsch mit Kapo umgerechnet.
+  - Die Akkorde Takt für Takt, mit dem Text klein darüber.
 - **Soloabschnitte**: Nur zwei Gitarristen für drei Gitarrenstimmen? Wer ein Solo übernimmt, sieht
-  die Solospur in seinem Vollbild, statt der eigenen Zeile, darunter oder als Akkorde und Text mit
-  Noten nur im Solo. Die Solos werden aus der Guitar-Pro-Datei erkannt; jeder Musiker wählt an
+  die Solospur in seinem Vollbild, statt der eigenen Zeile, darunter oder als Tab mitten im
+  Songtext mit Akkorden. Die Solos werden aus der Guitar-Pro-Datei erkannt; jeder Musiker wählt an
   seinem Tablet.
 - **Setlist** für den Probenabend: Die Songs werden vorab auf alle Geräte verteilt, „Nächster Song“
   wechselt überall gleichzeitig.
@@ -58,7 +68,7 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 - **Das eigene Instrument rausnehmen**: Die KI trennt den Song in Gesang, Gitarre, Bass, Drums,
   Piano und Rest; das eigene Instrument wird stumm geschaltet, und du spielst den Part selbst.
 - **Noten und Tabs** synchron zum Song: Guitar Pro und MIDI, erkannte Noten, Griffbrett,
-  Piano-Waterfall, Akkorde mit Kapo; Tabs aus PDF, Video oder Foto.
+  Piano-Waterfall, Taktansicht mit Akkorden; Tabs aus PDF, Video oder Foto.
 - **Songtexte** als Karaoke, aus LRCLIB oder automatisch synchronisiert.
 - **Gitarren- und Gesangseffekte**: für Gitarristen NAM-Amps und Impulsantworten (IR), dazu Gate,
   Kompressor, EQ und Hall; eine eigene Kette für den Gesang. Live über ASIO gehört, pro Loop

@@ -19,6 +19,16 @@ Free and open source (AGPL-3.0). Runs locally on your own devices.
 
 ## New
 
+- **Connect**: rehearsal, jam, your PC and browsers now have an area of their own (sidebar on the
+  PC, ⋯ menu and bottom bar on the phone), no longer hidden in the global settings. Start the
+  master and the join code is right on the card.
+- **Solo inside the lyrics**: with "chords and lyrics", the tab of your solo appears right between
+  the lines of the lyrics when it comes and follows along.
+- **Practise | Prepare**: a dark stage for playing, a bright workbench with a tool rail for
+  preparing; on the PC a slim symbol bar while a song is open. A new wizard sets up a song in five
+  steps.
+- **Your PC does the heavy work**: tablets and phones have tracks separated and notes detected on
+  your PC and keep projects and presets in sync with it.
 - **Solo sections**: BandSession finds the solos in a Guitar Pro track by itself. The guitarist who
   takes over a solo gets the solo line in their full-screen notes, without the empty bars before
   and after, with a notice shortly before it starts.
@@ -39,10 +49,10 @@ and phone on the Wi-Fi follows it, **in sync to within a few milliseconds**.
   - Vocals: **full-screen lyrics with chords**, the current line highlighted and scrolling; or
     word-by-word karaoke with a countdown before each entry.
   - Instruments: **your own notation or tab track** full-screen, page by page.
-  - A chord strip for everyone, transposed for a capo if you like.
+  - The chords bar by bar, with the lyrics small above them.
 - **Solo sections**: only two guitarists for three guitar parts? Whoever takes over a solo sees the
-  solo track in their full-screen view, either instead of their own line, below it, or as chords
-  and lyrics with notes only for the solo. Solos are detected from the Guitar Pro file; each
+  solo track in their full-screen view, either instead of their own line, below it, or as its tab
+  right inside the lyrics with chords. Solos are detected from the Guitar Pro file; each
   musician chooses on their own tablet.
 - **Setlists** for the evening: songs are sent to every device ahead of time, and "next song"
   switches everywhere at once.
@@ -62,7 +72,7 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
 - **Take your instrument out**: AI splits the song into vocals, guitar, bass, drums, piano and
   the rest. Mute your part and play it yourself.
 - **Notation and tabs** in sync with the recording: Guitar Pro and MIDI, detected notes,
-  fretboard, piano waterfall, chords with capo; tabs from PDF, video or a photo. Automatic
+  fretboard, piano waterfall, chords bar by bar; tabs from PDF, video or a photo. Automatic
   alignment when a Guitar Pro file doesn't quite match the original.
 - **Lyrics** as karaoke, from LRCLIB or aligned automatically.
 - **Guitar and vocal effects**: NAM amp models and impulse responses (IR), plus gate, compressor,
