@@ -9,7 +9,7 @@
 <meta name="description" content="BandSession – free open-source band app: keeps every tablet in your band in sync at rehearsal. Practice at home with loops, stems, notation, lyrics and guitar effects. Free and open source.">
 <meta property="og:title" content="BandSession – practice, rehearse, play together">
 <meta property="og:description" content="Free, open-source app that keeps every tablet in your band in sync at rehearsal.">
-<meta property="og:image" content="https://lepusagri.github.io/BandSession/manual/img/11-uebungsansicht.jpg">
+<meta property="og:image" content="https://lepusagri.github.io/BandSession/img/pc-practice.jpg">
 <meta property="og:url" content="https://lepusagri.github.io/BandSession/">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://lepusagri.github.io/BandSession/">
@@ -175,6 +175,36 @@ a{color:var(--cyan)}
 </div></section>
 
 <style>
+.screens .wrap{position:relative}
+.screens h2{max-width:20em}
+.screens .intro{color:var(--mute);font-size:17px;margin:16px 0 0;max-width:44em}
+.showcase{position:relative;margin-top:40px}
+.showcase .big{width:100%}
+.phones{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin:-90px 4% 0}
+.phone{flex:1;margin:0;text-align:center}
+.phone .frame{border-radius:28px;padding:7px;background:#05070a;border:1px solid #3a4452;box-shadow:0 30px 70px -20px #000;overflow:hidden}
+.phone img{display:block;width:100%;height:auto;border-radius:22px;aspect-ratio:390/844;object-fit:cover;object-position:top}
+.phone figcaption{margin-top:10px;font-size:14px;color:var(--mute)}
+.phone figcaption b{color:var(--ink);display:block;font-size:15px}
+.phone:nth-child(even){margin-top:36px}
+@media(max-width:860px){.phones{grid-template-columns:repeat(2,1fr);margin:24px 0 0}.phone:nth-child(even){margin-top:0}}
+</style>
+<section class="band screens" id="screens"><div class="wrap">
+  <p class="kicker" data-t="scKick">See it</p>
+  <h2 data-t="scTitle">On the stage, on the PC and in your pocket.</h2>
+  <p class="intro" data-t="scIntro">Practise on a dark stage with your notes in front of you. The same projects run on PC, tablet, iPhone and Android.</p>
+  <div class="showcase">
+    <img class="shot big" src="img/pc-practice.jpg" width="1600" height="828" loading="lazy" alt="Practice view on the PC: lyrics, tablature, waveform with the solo marked and the track mixer">
+    <div class="phones">
+      <figure class="phone"><div class="frame"><img src="img/phone-practice.jpg" width="780" height="1688" loading="lazy" alt="Practice view on the phone with tablature and transport"></div><figcaption><b data-t="sc1t">Practise</b><span data-t="sc1p">Tab, loop and tempo</span></figcaption></figure>
+      <figure class="phone"><div class="frame"><img src="img/phone-solo.jpg" width="780" height="1688" loading="lazy" alt="Full screen on the phone: lyrics with chords, the solo coming up as tab"></div><figcaption><b data-t="sc2t">Solo in the lyrics</b><span data-t="sc2p">Chords, lyrics and your solo as tab</span></figcaption></figure>
+      <figure class="phone"><div class="frame"><img src="img/phone-connect.jpg" width="780" height="1688" loading="lazy" alt="The Connect page on the phone: rehearsal, jam and the PC"></div><figcaption><b data-t="sc3t">Connect</b><span data-t="sc3p">Rehearsal, jam, PC, browser</span></figcaption></figure>
+      <figure class="phone"><div class="frame"><img src="img/phone-wizard.jpg" width="780" height="1688" loading="lazy" alt="New project assistant, step 2 of 5: choose the recording"></div><figcaption><b data-t="sc4t">New song in 5 steps</b><span data-t="sc4p">The assistant guides you</span></figcaption></figure>
+    </div>
+  </div>
+</div></section>
+
+<style>
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,64px);align-items:center}
 .split.flip > :first-child{order:2}
 .kicker{color:var(--amber);font-weight:600;font-size:15px;margin-bottom:10px}
@@ -202,8 +232,8 @@ ul.ticks b{color:var(--ink)}
     </ul>
   </div>
   <div>
-    <img class="shot" src="manual/img/18-songtext-vollbild.jpg" width="1400" height="875" loading="lazy" alt="Full-screen lyrics with chords, the current line highlighted">
-    <p class="note" data-t="shotNote">Screenshots show the German interface. The app also runs in English.</p>
+    <img class="shot" src="img/lyrics.jpg" width="1400" height="1094" loading="lazy" alt="Full-screen lyrics with chords, the current line highlighted">
+    <p class="note" data-t="shotNote">Screenshots show the English interface. The app also runs in German.</p>
   </div>
 </div></section>
 
@@ -221,12 +251,12 @@ ul.ticks b{color:var(--ink)}
   <h2 data-t="hmTitle">Work on your part until it sits.</h2>
   <p class="intro" style="color:var(--mute);font-size:17px;margin-top:16px;max-width:44em" data-t="hmIntro">For guitar, bass, vocals, keys and drums. Whatever the master prepared for the band – loops, notation, lyrics – everyone has at home too.</p>
   <div class="grid">
-    <article class="card"><img src="manual/img/11-uebungsansicht.jpg" width="1400" height="875" loading="lazy" alt="Practice view with video, notation and loop"><div><h3 data-t="c1t">Loop the hard part</h3><p data-t="c1p">Mark an A/B loop, slow down without changing pitch, transpose, use the speed trainer and count-in – saved per loop.</p></div></article>
-    <article class="card"><img src="manual/img/04-instrumente.jpg" width="1000" height="320" loading="lazy" alt="Stem separation settings" style="object-position:left top"><div><h3 data-t="c2t">Take your instrument out</h3><p data-t="c2p">AI splits the song into vocals, guitar, bass, drums, piano and the rest. Mute your part and play it yourself.</p></div></article>
-    <article class="card"><img src="manual/img/05-noten.jpg" width="970" height="1100" loading="lazy" alt="Notation synced to the recording" style="object-position:center 58%"><div><h3 data-t="c3t">Notation and tabs in sync</h3><p data-t="c3p">Guitar Pro and MIDI follow the original recording, aligned bar by bar automatically, with the spots worth checking. Tabs from PDF, video or a photo.</p></div></article>
-    <article class="card"><img src="manual/img/10-karaoke.jpg" width="1400" height="875" loading="lazy" alt="Karaoke lyrics above the video" style="object-position:30% 50%"><div><h3 data-t="c4t">Lyrics as karaoke</h3><p data-t="c4p">From LRCLIB or aligned automatically to the vocal track, word by word with a countdown.</p></div></article>
-    <article class="card"><img src="manual/img/07-waterfall.jpg" width="1400" height="875" loading="lazy" alt="Piano waterfall view" style="object-position:42% 55%"><div><h3 data-t="c5t">Fretboard and piano waterfall</h3><p data-t="c5p">See the notes on the neck or the keys, or the chords bar by bar with the lyrics above.</p></div></article>
-    <article class="card"><img src="manual/img/02-editor-loop.jpg" width="1400" height="875" loading="lazy" alt="Editor with loop and takes" style="object-position:55% 35%"><div><h3 data-t="c6t">Record and compare</h3><p data-t="c6p">Every pass of a loop becomes its own take, even at reduced tempo.</p></div></article>
+    <article class="card"><img src="img/loop.jpg" width="1000" height="625" loading="lazy" alt="Practice view with lyrics, tablature and the A/B loop"><div><h3 data-t="c1t">Loop the hard part</h3><p data-t="c1p">Mark an A/B loop, slow down without changing pitch, transpose, use the speed trainer and count-in – saved per loop.</p></div></article>
+    <article class="card"><img src="img/mixer.jpg" width="1000" height="600" loading="lazy" alt="Track mixer with drums, bass, vocals, guitar, piano and the rest" style="object-position:right center"><div><h3 data-t="c2t">Take your instrument out</h3><p data-t="c2p">AI splits the song into vocals, guitar, bass, drums, piano and the rest. Mute your part and play it yourself.</p></div></article>
+    <article class="card"><img src="img/tabs.jpg" width="1000" height="571" loading="lazy" alt="Tablature in full screen, following the recording" style="object-position:center 40%"><div><h3 data-t="c3t">Notation and tabs in sync</h3><p data-t="c3p">Guitar Pro and MIDI follow the original recording, aligned bar by bar automatically, with the spots worth checking. Tabs from PDF, video or a photo.</p></div></article>
+    <article class="card"><img src="img/karaoke.jpg" width="1000" height="625" loading="lazy" alt="Karaoke lyrics in full screen"><div><h3 data-t="c4t">Lyrics as karaoke</h3><p data-t="c4p">From LRCLIB or aligned automatically to the vocal track, word by word with a countdown.</p></div></article>
+    <article class="card"><img src="img/fretboard.jpg" width="1000" height="341" loading="lazy" style="object-position:left center" alt="Fretboard view with the notes played right now"><div><h3 data-t="c5t">Fretboard and piano waterfall</h3><p data-t="c5p">See the notes on the neck or the keys, or the chords bar by bar with the lyrics above.</p></div></article>
+    <article class="card"><img src="img/loops.jpg" width="1000" height="517" loading="lazy" alt="Loop page: waveform with the solo marked and the A/B passage"><div><h3 data-t="c6t">Record and compare</h3><p data-t="c6p">Every pass of a loop becomes its own take, even at reduced tempo.</p></div></article>
   </div>
 </div></section>
 
@@ -340,6 +370,9 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     hLead:'BandSession hält bei der Probe alle Tablets synchron: gleicher Song, gleiche Stelle, gleiches Tempo. Der Sänger sieht den Songtext mit Akkorden, die Gitarristin ihre Tabs. Zu Hause loopt jeder die schwierigen Stellen, übt langsamer und nimmt sein eigenes Instrument aus dem Original heraus.',
     hDl:'Kostenlos herunterladen',hSrc:'Quellcode auf GitHub',
     hSmall:'Open Source (AGPL-3.0) · Windows, Linux, Android, iPhone, Browser · läuft auf deinen eigenen Geräten',
+    scKick:'Ansehen',scTitle:'Auf der Bühne, am PC und in der Hosentasche.',
+    scIntro:'Üben auf der dunklen Bühne, die Noten vor dir. Dieselben Projekte laufen auf PC, Tablet, iPhone und Android.',
+    sc1t:'Üben',sc1p:'Tab, Loop und Tempo',sc2t:'Solo im Songtext',sc2p:'Akkorde, Text und dein Solo als Tab',sc3t:'Verbinden',sc3p:'Probe, Jam, PC, Browser',sc4t:'Neuer Song in 5 Schritten',sc4p:'Der Assistent führt dich',
     rKick:'In der Probe',rTitle:'Ein Master. Alle Geräte folgen.',
     rIntro:'Ein Gerät führt, alle anderen Tablets, Laptops und Handys im WLAN folgen ihm, synchron auf wenige Millisekunden.',
     r1:'<b>Song, Stelle, Tempo und Loop</b> wählt der Master, und alle springen mit.',
@@ -352,7 +385,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     nw2t:'Solo im Songtext',nw2p:'Songtext mit Akkorden, und wenn dein Solo kommt, steht seine Tabulatur genau dort zwischen den Zeilen und läuft mit. Noten nur, wo du sie brauchst.',
     nw3t:'Üben | Vorbereiten',nw3p:'Dunkle Bühne zum Spielen, helle Werkbank zum Vorbereiten: Du siehst immer, wo du bist. Ein neuer Assistent richtet einen Song in fünf Schritten ein.',
     r5:'<b>Ein Raspberry Pi 5</b> kann der Master sein, der im Proberaum bleibt.',
-    shotNote:'Die Screenshots zeigen die deutsche Oberfläche. Die App läuft auch auf Englisch.',
+    shotNote:'Die Screenshots zeigen die englische Oberfläche. Die App läuft auch auf Deutsch.',
     hmKick:'Zu Hause',hmTitle:'An deinem Part arbeiten, bis er sitzt.',
     hmIntro:'Für Gitarre, Bass, Gesang, Keys und Drums. Was der Master für die Band vorbereitet hat – Loops, Noten, Songtexte – haben alle auch zu Hause.',
     c1t:'Die schwere Stelle loopen',c1p:'A/B-Loop setzen, langsamer ohne Tonhöhenänderung, transponieren, Speed-Trainer und Einzähler – alles pro Loop gespeichert.',
