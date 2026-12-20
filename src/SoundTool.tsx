@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ExternalLink,
   GripVertical,
   Hand,
   Headphones,
@@ -34,10 +35,26 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AMP_MODELS,
   ROLES,
+  ampModels,
+  ampSlot,
   deletePreset,
+  foundPlugins,
   importToLibrary,
+  linkName,
+  loadPlugins,
+  newPluginLink,
+  openPluginWindow,
+  pluginFolders,
+  pluginFormat,
+  pluginInstalled,
+  pluginKind,
+  pluginState,
+  scanPlugins,
+  setPluginFolders,
   capoHint,
+  isAmpSlot,
   isLibraryFile,
   nativeText,
   newLink,
@@ -55,6 +72,8 @@ import {
   type LinkSpec,
   type LoopSound,
   type ParamInfo,
+  type PluginList,
+  type PluginRef,
   type Preset,
   type Role,
 } from './sound';
@@ -65,9 +84,11 @@ import {
   clearScene,
   copyScene,
   editScene,
+  forgetInScenes,
   freePlace,
   guitarBank,
   insertInScenes,
+  keepWindowEdits,
   moveInScenes,
   movePlace,
   PLACES,
@@ -99,7 +120,7 @@ function shownPreset(all: Preset[], role: Role, wanted: string | undefined): Pre
   const list = presetsOf(all, role);
   return list.find((p) => p.id === wanted) ?? list[0] ?? null;
 }
-const kindOfSlot = (slot: string): LibraryKind => (slot === 'model' ? 'model' : 'ir');
+const kindOfSlot = (slot: string): LibraryKind => (isAmpSlot(slot) ? 'model' : 'ir');
 /** The unsaved state of one role before a change, for "undo". */
 type Snapshot = { draft: ChainSpec | undefined; scenes: { scenes: Scene[] | undefined } | undefined };
 
@@ -130,9 +151,31 @@ function category(kind: string): { label: string; color: string } {
       return { label: t('Reverb'), color: '#a78bfa' };
     case 'pitch':
       return { label: t('Pitch'), color: '#f472b6' };
+    case 'vst3':
+      return { label: t('Plugin · VST3'), color: '#4cc9f0' };
+    case 'au':
+      return { label: t('Plugin · AU'), color: '#4cc9f0' };
     default:
       return { label: t('Effect'), color: '#8c96a6' };
   }
+}
+
+/**
+ * The time for grouping quick changes. Only event handlers call it; as a function of its own the
+ * React compiler does not take `remember` for something that runs while rendering.
+ */
+function clock(): number {
+  return Date.now();
+}
+
+/** Why the plugin of `link` is not heard here, or '' when it is (or is no plugin). */
+function skipReason(link: LinkSpec, plugins: PluginList | null): string {
+  if (!link.external) return '';
+  if (mobileApp || (plugins && !plugins.supported))
+    return t('Only on the PC. Skipped here, the rest of the chain sounds as usual.');
+  if (plugins && !pluginInstalled(plugins, link.external))
+    return t('Not found on this PC. Skipped until it is installed.');
+  return '';
 }
 
 /** The open song as the Sound page sees it: its presets now, its name, and assigning a preset. */
@@ -179,6 +222,11 @@ export function SoundTool({
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Plugins on this PC (none on phones and tablets); null until read. */
+  const [plugins, setPlugins] = useState<PluginList | null>(null);
+  const [scanning, setScanning] = useState(false);
+  /** Links whose plugin window is open. */
+  const [windows, setWindows] = useState<string[]>([]);
   const [sceneNo, setSceneNo] = useState(1);
   const [sceneDrafts, setSceneDrafts] = useState<Partial<Record<Role, { scenes: Scene[] | undefined }>>>({});
   /** The place a new guitar chain gets when it is saved (chosen in the bank). */
@@ -188,6 +236,14 @@ export function SoundTool({
   const { phone } = usePhoneLayout();
   /** Phones and upright tablets: the chain runs downwards and a block opens in place. */
   const fold = useFoldLayout(phone);
+  useEffect(() => {
+    if (mobileApp) return;
+    let alive = true;
+    void loadPlugins().then((list) => alive && setPlugins(list));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [menu, setMenu] = useState<'preset' | 'scene' | null>(null);
   /** On a phone the place list opens as a sheet; where blocks fold, whether the chosen one is open. */
   const [bankOpen, setBankOpen] = useState(false);
@@ -209,6 +265,19 @@ export function SoundTool({
   /** What is shown and heard: the chain in the chosen scene. */
   const chain = applyScene(base, scenes, scene);
   const dirty = !!drafts[role] || !!ownScenes;
+  type Shown = { base: ChainSpec; scenes: Scene[] | undefined };
+  /** The chain and scenes of each part as they are now, for answers that come later. */
+  const latest = useRef({} as Record<Role, Shown>);
+  useLayoutEffect(() => {
+    for (const r of ROLES) {
+      const stored = shownPreset(fx.presets, r, presetId[r]);
+      const own = sceneDrafts[r];
+      latest.current[r] = {
+        base: drafts[r] ?? stored?.chain ?? empty,
+        scenes: own ? own.scenes : stored?.scenes,
+      };
+    }
+  });
 
   // While this page is open the practice room hears the chain shown here (saved or not); the
   // preset of the song or loop holds again only when the page is left. Saving keeps it.
@@ -234,7 +303,7 @@ export function SoundTool({
 
   /** Keeps the state before a change for "undo"; quick changes in a row (a knob turned) are one. */
   const remember = () => {
-    const now = Date.now();
+    const now = clock();
     const quick = now - lastChange.current < 400;
     lastChange.current = now;
     // Changes belong to the preset shown now, even if the list changes before they are saved.
@@ -282,7 +351,7 @@ export function SoundTool({
     );
   /** In scenes 2 to 8 a switch or value changes the scene; files and all else the preset. */
   const changeLink = (index: number, patch: Partial<LinkSpec>) => {
-    if (scene > 1 && !patch.files && !patch.kind) {
+    if (scene > 1 && !patch.files && !patch.kind && patch.state === undefined) {
       setScenes(
         editScene(
           base,
@@ -328,7 +397,15 @@ export function SoundTool({
       const same = !!preset && id === preset.id;
       const number =
         role !== 'guitar' ? undefined : same ? preset?.number : (newPlace ?? freePlace(fx.presets));
-      const saved = await savePreset({ id, name, role, chain: base, number, scenes });
+      // A plugin whose window is still open gives its settings as they are now.
+      const links = await Promise.all(
+        base.links.map(async (link) => {
+          if (!link.id || !windows.includes(link.id)) return link;
+          const state = await pluginState(link.id);
+          return state === null ? link : { ...link, state };
+        }),
+      );
+      const saved = await savePreset({ id, name, role, chain: { ...base, links }, number, scenes });
       setPresetId((old) => ({ ...old, [role]: saved.id }));
       forget();
       setNewPlace(undefined);
@@ -464,8 +541,13 @@ export function SoundTool({
     }
   };
   const libraryName = (link: LinkSpec) => {
+    if (link.external) return [link.external.vendor, pluginFormat(link.external)].filter(Boolean).join(' · ');
     if (link.kind === 'pitch') return pitchSummary(link.params);
-    const path = link.files?.model ?? link.files?.ir;
+    // An amp block shows the model that sounds (scenes may choose another one).
+    const path =
+      (link.kind === 'nam' ? link.files?.[ampSlot(Math.round(link.params?.model ?? 1))] : undefined) ??
+      link.files?.model ??
+      link.files?.ir;
     return path ? (fx.library.find((item) => isLibraryFile(item, path))?.name ?? t('Missing file')) : '';
   };
 
@@ -536,9 +618,12 @@ export function SoundTool({
     if (own.bypass) parts.push(shown?.bypass ? t('off here') : t('on here'));
     for (const id of own.params) {
       const param = info?.params.find((p) => p.id === id);
-      if (param)
+      if (shown?.kind === 'nam' && id === 'model')
+        parts.push(t('Model {n}', { n: Math.round(shown.params?.model ?? 1) }));
+      else if (param)
         parts.push(`${nativeText(param.name)} ${formatValue(param, shown?.params?.[id] ?? param.default)}`);
     }
+    if (shown?.external && own.params.length) parts.push(t('{n} plugin values', { n: own.params.length }));
     return parts.length > 2 ? `${parts.slice(0, 2).join(' · ')} …` : parts.join(' · ');
   };
   const select = (index: number) => {
@@ -550,6 +635,62 @@ export function SoundTool({
     if (fold && editorOpen && index === chosen) setEditorOpen(false);
     else select(index);
   };
+  const pluginsHere = !mobileApp && !!plugins?.supported;
+  const pluginWarning = (link: LinkSpec) => skipReason(link, plugins);
+  const scan = async (again: boolean) => {
+    setScanning(true);
+    setError('');
+    try {
+      setPlugins(await scanPlugins(again));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setScanning(false);
+    }
+  };
+  const addFolder = async () => {
+    const folder = await open({ directory: true });
+    if (typeof folder !== 'string') return;
+    const folders = pluginFolders();
+    if (!folders.includes(folder)) setPluginFolders([...folders, folder]);
+    await scan(false);
+  };
+  const addPlugin = (plugin: PluginRef) => {
+    const at = Math.min(insertAt, base.links.length);
+    const links = [...base.links];
+    links.splice(at, 0, newPluginLink(plugin));
+    change({ ...base, links });
+    if (scenes && at < base.links.length) setScenes(insertInScenes(scenes, at));
+    setAdding(false);
+    select(at);
+  };
+  /** Opens the plugin's own window; what was changed there comes back when it closes. */
+  const openWindow = async (index: number) => {
+    const shown = base.links[index];
+    const id = shown?.id;
+    if (!shown?.external || !id) return;
+    const forRole = role;
+    const forScene = scene;
+    setWindows((open) => [...open, id]);
+    setError('');
+    try {
+      const result = await openPluginWindow(shown, chain.links[index]?.params);
+      if (result === null) return;
+      if (preset && presetId[forRole] !== preset.id) setPresetId((old) => ({ ...old, [forRole]: preset.id }));
+      // What is shown now: the window may have stayed open while other things changed.
+      const now = latest.current[forRole];
+      const at = now.base.links.findIndex((l) => l.id === id);
+      if (at < 0) return;
+      const kept = keepWindowEdits(now.base, now.scenes, forScene, at, result.state, result.edits);
+      setDrafts((old) => ({ ...old, [forRole]: kept.chain }));
+      if (kept.scenes !== now.scenes)
+        setSceneDrafts((old) => ({ ...old, [forRole]: { scenes: kept.scenes } }));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWindows((open) => open.filter((w) => w !== id));
+    }
+  };
   const addEffect = (info: BuiltinInfo) => {
     const at = Math.min(insertAt, base.links.length);
     const links = [...base.links];
@@ -559,6 +700,8 @@ export function SoundTool({
     setAdding(false);
     select(at);
   };
+  const linkWarning = link ? skipReason(link, plugins) : '';
+  const linkWindowOpen = !!link?.id && windows.includes(link.id);
   /** The chosen block's settings: under the chain, or where blocks fold, inside the opened block. */
   const editor = link && (
     <LinkEditor
@@ -574,6 +717,14 @@ export function SoundTool({
       onChange={(patch) => changeLink(chosen, patch)}
       own={sceneChanges(scenes, scene, chosen).params}
       onReset={(id) => setScenes(resetInScene(scenes, scene, chosen, id))}
+      onResetAll={() =>
+        setScenes(
+          sceneChanges(scenes, scene, chosen).params.reduce(
+            (left, id) => resetInScene(left, scene, chosen, id),
+            scenes,
+          ),
+        )
+      }
       onMove={(by) => move(chosen, by)}
       onRemove={() => {
         change({ ...base, links: base.links.filter((_, i) => i !== chosen) });
@@ -582,6 +733,22 @@ export function SoundTool({
         setEditorOpen(false);
       }}
       onChooseFile={(slot) => void chooseFile(chosen, slot, kindOfSlot(slot))}
+      scene={scene}
+      onRemoveAmpModel={(n) => {
+        const own = base.links[chosen];
+        const files = Object.fromEntries(
+          Object.entries(own.files ?? {}).filter(([slot]) => slot !== ampSlot(n)),
+        );
+        const params = Object.fromEntries(
+          Object.entries(own.params ?? {}).filter(([id, v]) => !(id === 'model' && v === n)),
+        );
+        change({ ...base, links: base.links.map((l, i) => (i === chosen ? { ...l, files, params } : l)) });
+        if (scenes) setScenes(forgetInScenes(scenes, chosen, 'model', n));
+      }}
+      warning={linkWarning}
+      windowOpen={linkWindowOpen}
+      onWindow={() => void openWindow(chosen)}
+      onScan={pluginsHere ? () => void scan(false) : undefined}
     />
   );
   /** On a phone the place list only moves the shown preset; choosing is done in the row. */
@@ -886,6 +1053,8 @@ export function SoundTool({
             infos={fx.infos}
             selected={chosen}
             detail={libraryName}
+            warning={pluginWarning}
+            onWindow={pluginsHere ? (index) => void openWindow(index) : undefined}
             inputText={input === null ? t('No input') : inputLabel(input)}
             onInputs={onInputs}
             onSelect={tapBlock}
@@ -917,6 +1086,17 @@ export function SoundTool({
               full={chain.links.length >= 32}
               onAt={setInsertAt}
               onPick={addEffect}
+              plugins={
+                pluginsHere && plugins
+                  ? {
+                      list: plugins,
+                      scanning,
+                      onScan: (again) => void scan(again),
+                      onFolder: () => void addFolder(),
+                    }
+                  : undefined
+              }
+              onPlugin={addPlugin}
               onClose={() => setAdding(false)}
             />
           )}
@@ -1027,6 +1207,8 @@ function SignalPath({
   infos,
   selected,
   detail,
+  warning,
+  onWindow,
   inputText,
   onInputs,
   onSelect,
@@ -1046,6 +1228,10 @@ function SignalPath({
   infos: BuiltinInfo[];
   selected: number;
   detail: (link: LinkSpec) => string;
+  /** Why a plugin is not heard here ('' when it is). */
+  warning: (link: LinkSpec) => string;
+  /** Opens the plugin window of link `index` (on the PC). */
+  onWindow?: (index: number) => void;
   /** The input this role hears, and where it is chosen. */
   inputText: string;
   onInputs?: () => void;
@@ -1144,13 +1330,14 @@ function SignalPath({
         IN <small>{inputText}</small>
       </button>
       {links.map((link, index) => {
-        const info = infos.find((i) => i.kind === link.kind);
         const cat = category(link.kind);
         const on = !link.bypass;
-        const name = nativeText(info?.name ?? link.kind);
+        const name = linkName(link, infos);
+        const skipped = warning(link);
+        const windowed = !!link.external && !!onWindow && !skipped;
         const classes = ['fx-block'];
         if (index === selected) classes.push('selected');
-        if (!on) classes.push('off');
+        if (!on || skipped) classes.push('off');
         if (marked(index)) classes.push('scene-own');
         if (target?.from === index) classes.push('dragging');
         if (target && target.to === index && target.from !== index) classes.push('drop-here');
@@ -1189,23 +1376,38 @@ function SignalPath({
               <small>{cat.label}</small>
               <strong>{name}</strong>
               <span className="fx-detail">{detail(link)}</span>
+              {skipped && <span className="fx-plugin-note">{skipped}</span>}
               {note(index) && <span className="fx-scene-note">{note(index)}</span>}
               {marked(index) && <span className="fx-scene-dot" title={t('Switched in this scene')} />}
               <span className="fx-grip" aria-hidden="true">
                 <GripVertical size={16} />
               </span>
-              <button
-                className="fx-params"
-                aria-label={t('Settings of {name}', { name })}
-                title={t('Settings of {name}', { name })}
-                aria-expanded={fold ? open : undefined}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  choose(index);
-                }}
-              >
-                <SlidersHorizontal size={14} />
-              </button>
+              {windowed ? (
+                <button
+                  className="fx-params"
+                  aria-label={t('Open the window of {name}', { name })}
+                  title={t('Open the window of {name}', { name })}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onWindow?.(index);
+                  }}
+                >
+                  <ExternalLink size={14} />
+                </button>
+              ) : (
+                <button
+                  className="fx-params"
+                  aria-label={t('Settings of {name}', { name })}
+                  title={t('Settings of {name}', { name })}
+                  aria-expanded={fold ? open : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    choose(index);
+                  }}
+                >
+                  <SlidersHorizontal size={14} />
+                </button>
+              )}
               <button
                 className={on ? 'fx-led on' : 'fx-led'}
                 role="switch"
@@ -1584,10 +1786,22 @@ function LinkEditor({
   onChange,
   own,
   onReset,
+  onResetAll,
   onMove,
   onRemove,
   onChooseFile,
+  scene,
+  onRemoveAmpModel,
+  warning,
+  windowOpen,
+  onWindow,
+  onScan,
 }: {
+  /** A plugin from the PC is set in its window instead of with our knobs: why it is not heard here. */
+  warning: string;
+  windowOpen: boolean;
+  onWindow: () => void;
+  onScan?: () => void;
   slider?: boolean;
   /** Inside the opened block: the block's head already shows name and switch; moves go up/down. */
   compact?: boolean;
@@ -1601,18 +1815,24 @@ function LinkEditor({
   /** Values the chosen scene changes (shown with a dot and a way back). */
   own: string[];
   onReset: (id: string) => void;
+  /** Takes all the chosen scene's own values of this block back to the preset's. */
+  onResetAll: () => void;
   onMove: (by: number) => void;
   onRemove: () => void;
   onChooseFile: (slot: string) => void;
+  /** The scene shown (1: the preset itself). */
+  scene: number;
+  /** Takes amp model `n` out of a NAM block. */
+  onRemoveAmpModel: (n: number) => void;
 }) {
   const on = !link.bypass;
-  const name = nativeText(info?.name ?? link.kind);
+  const name = link.external?.name ?? nativeText(info?.name ?? link.kind);
   const cat = category(link.kind);
   const value = (param: ParamInfo) => link.params?.[param.id] ?? param.default;
   const setParam = (id: string, v: number) => onChange({ params: { ...link.params, [id]: v } });
   const knobs = info?.params.filter(
     (param) =>
-      !(link.kind === 'nam' && param.id === 'size') &&
+      !(link.kind === 'nam' && (param.id === 'size' || param.id === 'model')) &&
       !(link.kind === 'pitch' && param.id === 'semitones') &&
       !(param.min === 0 && param.max === 1 && !param.unit),
   );
@@ -1662,39 +1882,93 @@ function LinkEditor({
           <Trash2 size={14} />
         </button>
       </div>
-      {!info && <small className="sound-error">{t('Unknown effect')}</small>}
-      {info?.files.map((slot) => {
-        const kind = kindOfSlot(slot.id);
-        const path = link.files?.[slot.id];
-        const item = library[kind].find((i) => isLibraryFile(i, path));
-        return (
-          <div key={slot.id} className="sound-file">
-            <select
-              aria-label={nativeText(slot.name)}
-              value={item?.file ?? path ?? ''}
-              onChange={(event) =>
-                onChange({
-                  files: event.target.value
-                    ? { ...link.files, [slot.id]: event.target.value }
-                    : Object.fromEntries(Object.entries(link.files ?? {}).filter(([k]) => k !== slot.id)),
-                })
-              }
-            >
-              <option value="">{kind === 'model' ? t('No amp model') : t('No impulse response')}</option>
-              {path && !item && <option value={path}>{t('Missing file')}</option>}
-              {library[kind].map((i) => (
-                <option key={i.id} value={i.file}>
-                  {i.name}
-                </option>
-              ))}
-            </select>
-            <small>{item?.detail ?? ''}</small>
-            <button className="button subtle small" disabled={busy} onClick={() => onChooseFile(slot.id)}>
-              <Upload size={13} /> {t('Choose file…')}
-            </button>
-          </div>
-        );
-      })}
+      {link.external && (
+        <div className="fx-plugin">
+          <small>{[link.external.vendor, pluginFormat(link.external)].filter(Boolean).join(' · ')}</small>
+          {warning ? (
+            <p className="fx-plugin-note">
+              {warning}{' '}
+              {onScan && (
+                <button className="button subtle small" onClick={onScan}>
+                  {t('Search for plugins')}
+                </button>
+              )}
+            </p>
+          ) : (
+            <>
+              <button className="button light" disabled={windowOpen} onClick={onWindow}>
+                <ExternalLink size={14} /> {windowOpen ? t('Plugin window is open') : t('Open plugin window')}
+              </button>
+              {scene < 2 ? (
+                <p className="muted">
+                  {t(
+                    'The plugin is set in its own window. What you change there is heard at once and kept in the chain when the window closes.',
+                  )}
+                </p>
+              ) : (
+                <p className="muted">
+                  {own.length
+                    ? t('This scene sets {n} plugin values of its own.', { n: own.length })
+                    : t('Values turned in the window now apply to this scene only.')}{' '}
+                  {own.length > 0 && (
+                    <button className="button subtle small" onClick={onResetAll}>
+                      {t('Use the preset’s values')}
+                    </button>
+                  )}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {!info && !link.external && <small className="sound-error">{t('Unknown effect')}</small>}
+      {link.kind === 'nam' && (
+        <AmpModels
+          link={link}
+          library={library.model}
+          busy={busy}
+          scene={scene}
+          own={own.includes('model')}
+          onChange={onChange}
+          onReset={() => onReset('model')}
+          onChooseFile={onChooseFile}
+          onRemove={onRemoveAmpModel}
+        />
+      )}
+      {info?.files
+        .filter((slot) => link.kind !== 'nam' || !isAmpSlot(slot.id))
+        .map((slot) => {
+          const kind = kindOfSlot(slot.id);
+          const path = link.files?.[slot.id];
+          const item = library[kind].find((i) => isLibraryFile(i, path));
+          return (
+            <div key={slot.id} className="sound-file">
+              <select
+                aria-label={nativeText(slot.name)}
+                value={item?.file ?? path ?? ''}
+                onChange={(event) =>
+                  onChange({
+                    files: event.target.value
+                      ? { ...link.files, [slot.id]: event.target.value }
+                      : Object.fromEntries(Object.entries(link.files ?? {}).filter(([k]) => k !== slot.id)),
+                  })
+                }
+              >
+                <option value="">{kind === 'model' ? t('No amp model') : t('No impulse response')}</option>
+                {path && !item && <option value={path}>{t('Missing file')}</option>}
+                {library[kind].map((i) => (
+                  <option key={i.id} value={i.file}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+              <small>{item?.detail ?? ''}</small>
+              <button className="button subtle small" disabled={busy} onClick={() => onChooseFile(slot.id)}>
+                <Upload size={13} /> {t('Choose file…')}
+              </button>
+            </div>
+          );
+        })}
       <div className="fx-switches">
         {info?.params.map((param) => {
           const v = value(param);
@@ -1797,6 +2071,130 @@ function LinkEditor({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The amp models of a NAM block: up to eight, all loaded with the preset, and which one sounds.
+ * Files belong to the preset; the choice is a value, so each scene can pick another model and
+ * switching loads nothing.
+ */
+function AmpModels({
+  link,
+  library,
+  busy,
+  scene,
+  own,
+  onChange,
+  onReset,
+  onChooseFile,
+  onRemove,
+}: {
+  link: LinkSpec;
+  library: LibraryItem[];
+  busy: boolean;
+  scene: number;
+  own: boolean;
+  onChange: (patch: Partial<LinkSpec>) => void;
+  onReset: () => void;
+  onChooseFile: (slot: string) => void;
+  onRemove: (n: number) => void;
+}) {
+  const loaded = ampModels(link);
+  /** A slot opened with "Another amp model" that has no file yet. */
+  const [opened, setOpened] = useState(0);
+  const shown = Math.min(AMP_MODELS, Math.max(1, ...loaded, opened));
+  const chosen = Math.round(link.params?.model ?? 1);
+  const itemOf = (n: number) => library.find((i) => isLibraryFile(i, link.files?.[ampSlot(n)]));
+  const label = (n: number) =>
+    itemOf(n)?.name ??
+    (link.files?.[ampSlot(n)] ?? '')
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.nam$/i, '');
+  const many = loaded.length > 1;
+  return (
+    <div className="amp-models">
+      {Array.from({ length: shown }, (_, i) => i + 1).map((n) => {
+        const slot = ampSlot(n);
+        const path = link.files?.[slot];
+        const item = itemOf(n);
+        return (
+          <div
+            key={slot}
+            className={many && n === chosen ? 'sound-file amp-model active' : 'sound-file amp-model'}
+          >
+            <div className="amp-model-row">
+              {shown > 1 && <span className="amp-model-no">{n}</span>}
+              <select
+                aria-label={t('Amp model {n}', { n })}
+                value={item?.file ?? path ?? ''}
+                onChange={(event) =>
+                  event.target.value
+                    ? onChange({ files: { ...link.files, [slot]: event.target.value } })
+                    : onRemove(n)
+                }
+              >
+                <option value="">{t('No amp model')}</option>
+                {path && !item && <option value={path}>{t('Missing file')}</option>}
+                {library.map((i) => (
+                  <option key={i.id} value={i.file}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <small>{item?.detail ?? ''}</small>
+            <div className="amp-model-actions">
+              <button className="button subtle small" disabled={busy} onClick={() => onChooseFile(slot)}>
+                <Upload size={13} /> {t('Choose file…')}
+              </button>
+              {n > 1 && path && (
+                <button className="button subtle small" onClick={() => onRemove(n)}>
+                  {t('Remove')}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {shown < AMP_MODELS && !!link.files?.[ampSlot(shown)] && (
+        <button className="button subtle small amp-model-add" onClick={() => setOpened(shown + 1)}>
+          + {t('Another amp model')}
+        </button>
+      )}
+      {many && (
+        <div className="amp-model-choice">
+          <small>
+            {scene > 1 ? t('Sounds in scene {n}', { n: scene }) : t('Sounds in the preset (scene 1)')}
+            {own && (
+              <button
+                className="fx-knob-reset"
+                title={t('Changed in this scene: back to scene 1')}
+                aria-label={t('{name}: back to scene 1', { name: t('Amp model') })}
+                onClick={onReset}
+              >
+                <RotateCcw size={11} />
+              </button>
+            )}
+          </small>
+          <div className="sound-segments" role="radiogroup" aria-label={t('Amp model of this scene')}>
+            {loaded.map((n) => (
+              <button
+                key={n}
+                role="radio"
+                aria-checked={n === chosen}
+                className={n === chosen ? 'active' : ''}
+                title={label(n)}
+                onClick={() => onChange({ params: { ...link.params, model: n } })}
+              >
+                {n} · {label(n)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -2171,7 +2569,7 @@ function SceneBar({
   );
 }
 
-/** "Add effect": the built-in effects as tiles, and where the new block goes. */
+/** "Add effect": the built-in effects as tiles, the plugins on the PC, and where the new block goes. */
 function AddSheet({
   infos,
   links,
@@ -2179,6 +2577,8 @@ function AddSheet({
   full,
   onAt,
   onPick,
+  plugins,
+  onPlugin,
   onClose,
 }: {
   infos: BuiltinInfo[];
@@ -2187,9 +2587,27 @@ function AddSheet({
   full: boolean;
   onAt: (at: number) => void;
   onPick: (info: BuiltinInfo) => void;
+  /** On the PC: the plugins found, and looking for them. */
+  plugins?: { list: PluginList; scanning: boolean; onScan: (again: boolean) => void; onFolder: () => void };
+  onPlugin: (plugin: PluginRef) => void;
   onClose: () => void;
 }) {
-  const nameOf = (link: LinkSpec) => nativeText(infos.find((i) => i.kind === link.kind)?.name ?? link.kind);
+  const [tab, setTab] = useState<'builtin' | 'plugins'>('builtin');
+  const [query, setQuery] = useState('');
+  const [showFailed, setShowFailed] = useState(false);
+  const found = useMemo(() => (plugins ? foundPlugins(plugins.list) : []), [plugins]);
+  const failed = plugins?.list.files.filter((file) => file.error) ?? [];
+  const never = !!plugins && plugins.list.files.length === 0 && plugins.list.folders.length === 0;
+  const { onScan } = plugins ?? {};
+  // The first look at the plugins tab searches, if never searched before.
+  useEffect(() => {
+    if (tab === 'plugins' && never) onScan?.(false);
+  }, [tab, never, onScan]);
+  const q = query.trim().toLowerCase();
+  const shown = found.filter((f) =>
+    [f.plugin.name, f.plugin.vendor, f.categories].join(' ').toLowerCase().includes(q),
+  );
+  const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
   return (
     <div className="fx-sheet-backdrop" onClick={onClose}>
       <div
@@ -2212,7 +2630,7 @@ function AddSheet({
               <option value={0}>{t('At the start')}</option>
               {links.slice(0, -1).map((link, i) => (
                 <option key={i} value={i + 1}>
-                  {t('After {name}', { name: `${i + 1}. ${nameOf(link)}` })}
+                  {t('After {name}', { name: `${i + 1}. ${linkName(link, infos)}` })}
                 </option>
               ))}
               <option value={links.length}>{t('At the end')}</option>
@@ -2220,23 +2638,116 @@ function AddSheet({
           </label>
         )}
         {full && <small className="sound-error">{t('A chain holds at most 32 blocks.')}</small>}
-        <div className="fx-tiles">
-          {infos.map((info) => {
-            const cat = category(info.kind);
-            return (
-              <button
-                key={info.kind}
-                className="fx-tile"
-                disabled={full}
-                style={{ ['--fx-color' as string]: cat.color }}
-                onClick={() => onPick(info)}
-              >
-                <strong>{nativeText(info.name)}</strong>
-                <small>{cat.label}</small>
-              </button>
-            );
-          })}
-        </div>
+        {plugins && (
+          <div className="sound-segments fx-add-tabs" role="tablist" aria-label={t('Effects')}>
+            <button
+              role="tab"
+              aria-selected={tab === 'builtin'}
+              className={tab === 'builtin' ? 'active' : ''}
+              onClick={() => setTab('builtin')}
+            >
+              {t('Built-in')}
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === 'plugins'}
+              className={tab === 'plugins' ? 'active' : ''}
+              onClick={() => setTab('plugins')}
+            >
+              {t('Plugins on this PC ({count})', { count: found.length })}
+            </button>
+          </div>
+        )}
+        {tab === 'plugins' && plugins ? (
+          <div className="fx-plugins">
+            <input
+              className="fx-plugin-search"
+              type="search"
+              aria-label={t('Search plugins')}
+              placeholder={t('Search name, maker or kind')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {plugins.scanning && found.length === 0 ? (
+              <small className="muted">{t('Looking for plugins…')}</small>
+            ) : shown.length === 0 ? (
+              <small className="muted">
+                {found.length ? t('No plugin matches.') : t('No plugin effects found.')}
+              </small>
+            ) : (
+              <ul className="fx-plugin-list">
+                {shown.map((f) => (
+                  <li key={`${f.plugin.path}|${f.plugin.classId}`}>
+                    <button disabled={full} onClick={() => onPlugin(f.plugin)}>
+                      <span>
+                        <strong>{f.plugin.name}</strong>
+                        <small>{f.plugin.vendor}</small>
+                      </span>
+                      <span className="fx-plugin-kind">{pluginKind(f.categories)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="fx-plugin-scan">
+              <small>
+                {t('{count} files', { count: plugins.list.files.length })}
+                {failed.length > 0 && (
+                  <>
+                    {' · '}
+                    <button className="link-button" onClick={() => setShowFailed((v) => !v)}>
+                      {t('{count} not readable', { count: failed.length })}
+                    </button>
+                  </>
+                )}
+              </small>
+              <span>
+                <button
+                  className="button subtle small"
+                  disabled={plugins.scanning}
+                  onClick={plugins.onFolder}
+                >
+                  {t('Add folder…')}
+                </button>
+                <button
+                  className="button subtle small"
+                  disabled={plugins.scanning}
+                  onClick={() => plugins.onScan(false)}
+                >
+                  {plugins.scanning ? t('Searching…') : t('Search again')}
+                </button>
+              </span>
+            </div>
+            {showFailed && failed.length > 0 && (
+              <ul className="fx-plugin-failed">
+                {failed.map((file) => (
+                  <li key={file.path} title={file.path}>
+                    <strong>{fileName(file.path)}</strong>
+                    <small>{file.error}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div className="fx-tiles">
+            {infos.map((info) => {
+              const cat = category(info.kind);
+              return (
+                <button
+                  key={info.kind}
+                  className="fx-tile"
+                  disabled={full}
+                  style={{ ['--fx-color' as string]: cat.color }}
+                  onClick={() => onPick(info)}
+                >
+                  <strong>{nativeText(info.name)}</strong>
+                  <small>{cat.label}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

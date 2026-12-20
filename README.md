@@ -102,8 +102,8 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.3 (developed as LoopStudio until 0.8.1) |
-| **Platforms** | Windows x64, Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), iPhone (unsigned test version), browser (via a master) |
+| **Version** | 0.9.5 (developed as LoopStudio until 0.8.1) |
+| **Platforms** | Windows x64, macOS (Apple Silicon and Intel), Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), iPhone (unsigned test version), browser (via a master) |
 | **Built with** | Tauri 2 with a Rust core, React/TypeScript, alphaTab |
 | **Manual** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) (German) |
 
@@ -115,6 +115,7 @@ page:
 | Platform | Package |
 | --- | --- |
 | Windows x64 | `Setup.exe`, **Light** or **Offline** |
+| Mac | DMG for Apple Silicon or Intel, with the models (see [MACOS.md](MACOS.md)) |
 | Linux x64 | DEB (Ubuntu 24.04) or AppImage, Light or Offline |
 | Raspberry Pi 5 | ARM64 DEB for Raspberry Pi OS 64-bit |
 | Android tablet | APK (preview) |

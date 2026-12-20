@@ -68,6 +68,23 @@ const NATIVE_TEXTS: Record<string, () => string> = {
   Chords: () => t('Chords'),
 };
 /** A name from the native side in the interface language. */
+/** Most amp models in one NAM block: one for each scene. */
+export const AMP_MODELS = 8;
+/** The file slot of amp model `n` (1 to 8): "model", "model2" … "model8". */
+export function ampSlot(n: number): string {
+  return n === 1 ? 'model' : `model${n}`;
+}
+/** Whether a file slot holds an amp model (else an impulse response). */
+export function isAmpSlot(slot: string): boolean {
+  return /^model\d?$/.test(slot);
+}
+/** Numbers of the amp models a NAM block holds, in order. */
+export function ampModels(link: Pick<LinkSpec, 'files'>): number[] {
+  const list: number[] = [];
+  for (let n = 1; n <= AMP_MODELS; n++) if (link.files?.[ampSlot(n)]) list.push(n);
+  return list;
+}
+
 export function nativeText(text: string): string {
   return NATIVE_TEXTS[text]?.() ?? text;
 }
@@ -87,7 +104,19 @@ export type LinkSpec = {
   params?: Record<string, number>;
   /** Library files by slot ("model", "ir"): absolute paths. */
   files?: Record<string, string>;
+  /** A plugin installed on the PC (kind "vst3" or "au") instead of a built-in effect. */
+  external?: PluginRef;
+  /** The plugin's own settings (Base64), changed in its own window. */
+  state?: string;
+  /** Names the link while it runs, so that its plugin window can be opened. */
+  id?: string;
 };
+/** A VST3 effect on the PC or an Audio Unit on the Mac (Rust: `fx/external`). */
+export type PluginRef = { format: string; path: string; classId: string; name: string; vendor: string };
+export type FoundPlugin = { plugin: PluginRef; categories: string };
+/** One plugin file as last looked at; `error` says why it could not be read. */
+export type ScannedFile = { path: string; modified: number; found: FoundPlugin[]; error: string };
+export type PluginList = { supported: boolean; files: ScannedFile[]; folders: string[] };
 export type ChainSpec = { links: LinkSpec[]; levelDb?: number };
 export type Preset = {
   id: string;
@@ -272,8 +301,14 @@ export function chainSummary(chain: ChainSpec | undefined, infos: BuiltinInfo[])
   if (!chain) return '';
   return chain.links
     .filter((link) => !link.bypass)
-    .map((link) => nativeText(infos.find((info) => info.kind === link.kind)?.name ?? link.kind))
+    .map((link) => linkName(link, infos))
     .join(' › ');
+}
+
+/** A link's name: the plugin's, or the built-in effect's in the interface language. */
+export function linkName(link: LinkSpec, infos: BuiltinInfo[]): string {
+  if (link.external) return link.external.name;
+  return nativeText(infos.find((info) => info.kind === link.kind)?.name ?? link.kind);
 }
 
 /** The pitch block's shift in semitones, as shown: "−1 st". */
@@ -301,6 +336,80 @@ export function capoHint(semitones: number): string {
 export function pitchSummary(params: Record<string, number> | undefined): string {
   const mode = (params?.mode ?? 1) >= 0.5 ? t('Chords') : t('Single notes');
   return `${shiftLabel(params?.semitones ?? 0)} · ${mode}`;
+}
+
+const PLUGIN_FOLDERS_KEY = 'loopstudio.fx.pluginFolders';
+/** Folders to look in besides the usual VST3 folders. */
+export function pluginFolders(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(PLUGIN_FOLDERS_KEY) ?? '[]');
+    return Array.isArray(stored) ? stored.filter((f): f is string => typeof f === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+export function setPluginFolders(folders: string[]) {
+  try {
+    localStorage.setItem(PLUGIN_FOLDERS_KEY, JSON.stringify(folders));
+  } catch {
+    // Without storage the folder is only searched this time.
+  }
+}
+const NO_PLUGINS: PluginList = { supported: false, files: [], folders: [] };
+/** The plugins found when last looked for (without looking again). */
+export async function loadPlugins(): Promise<PluginList> {
+  if (!isTauri()) return NO_PLUGINS;
+  return invoke<PluginList>('fx_plugins').catch(() => NO_PLUGINS);
+}
+/** Looks for plugins; `again` opens unchanged files again too. Each file in a process of its own. */
+export function scanPlugins(again = false): Promise<PluginList> {
+  return invoke<PluginList>('fx_plugins_scan', { folders: pluginFolders(), again });
+}
+/** Every effect found, by name. */
+export function foundPlugins(list: PluginList): FoundPlugin[] {
+  return list.files.flatMap((file) => file.found).sort((a, b) => a.plugin.name.localeCompare(b.plugin.name));
+}
+/** The plugin's kind for the list ("Reverb"), from its own categories ("Fx|Reverb"). */
+export function pluginKind(categories: string): string {
+  const parts = categories.split('|').filter((c) => c && c !== 'Fx');
+  return parts[0] ?? t('Effect');
+}
+/** Whether `plugin` was found on this PC (by its class; the path may differ between PCs). */
+export function pluginInstalled(list: PluginList, plugin: PluginRef): boolean {
+  return list.files.some((file) => file.found.some((f) => f.plugin.classId === plugin.classId));
+}
+/** The plugin's format for display ("VST3", "AU"). */
+export function pluginFormat(plugin: PluginRef): string {
+  return plugin.format === 'au' ? 'AU' : 'VST3';
+}
+/** A new link for a plugin from the PC. */
+export function newPluginLink(plugin: PluginRef): LinkSpec {
+  return { kind: plugin.format === 'au' ? 'au' : 'vst3', external: plugin, id: crypto.randomUUID() };
+}
+/** What was changed in a plugin's window: its new state and the values turned there. */
+export type PluginWindowResult = {
+  state: string;
+  edits: { id: number; value: number; before: number }[];
+};
+/**
+ * Opens the plugin's own window, showing `params` (the values the shown scene sets); answers
+ * when it closes, with what was changed there.
+ */
+export function openPluginWindow(
+  link: LinkSpec,
+  params?: Record<string, number>,
+): Promise<PluginWindowResult | null> {
+  return invoke<PluginWindowResult | null>('fx_plugin_window', {
+    id: link.id ?? '',
+    plugin: link.external,
+    state: link.state ?? null,
+    params: params ?? null,
+  });
+}
+
+/** The settings of a running plugin as they are now (Base64); null when it is not running. */
+export function pluginState(id: string): Promise<string | null> {
+  return invoke<string | null>('fx_plugin_state', { id });
 }
 
 /** A new link of `info` with its defaults. */
@@ -432,14 +541,45 @@ export function useSound({
   const fromLoop = useMemo(() => soundFor(loopSound, projectSound), [loopSound, projectSound]);
   // What MIDI called up, for the song (and loop) it was called up in.
   const pickKey = keepAcrossLoops ? `${songKey}` : `${songKey}|${loopKey}`;
-  const [pick, setPick] = useState<{ key: string; preset?: string; scene?: number }>({ key: '' });
+  /** Counts calls: of a MIDI pick and a scene mark, the later one counts. */
+  const order = useRef(0);
+  const [pick, setPickState] = useState<{ key: string; preset?: string; scene?: number; at?: number }>({
+    key: '',
+  });
+  const setPick = useCallback(
+    (next: { key: string; preset?: string; scene?: number }) =>
+      setPickState({ ...next, at: ++order.current }),
+    [],
+  );
   const picked = pick.key === pickKey && (!!pick.preset || !!pick.scene);
+  // The scene mark in effect while the song plays; it holds until the loop changes.
+  const markKey = `${songKey}|${loopKey}`;
+  const [mark, setMarkState] = useState<{ key: string; preset?: string; scene: number; at: number }>({
+    key: '',
+    scene: 1,
+    at: 0,
+  });
+  const marked = mark.key === markKey && (!picked || mark.at > (pick.at ?? 0));
+  const applyMark = useCallback(
+    (next: { preset?: string; scene: number } | null) =>
+      setMarkState(
+        next
+          ? { key: markKey, preset: next.preset, scene: next.scene, at: ++order.current }
+          : { key: '', scene: 1, at: 0 },
+      ),
+    [markKey],
+  );
   const chosen = useMemo((): LoopSound => {
+    if (marked) {
+      const known = !!mark.preset && fx.presets.some((p) => p.id === mark.preset && p.role === 'guitar');
+      const guitar = known ? mark.preset : fromLoop.guitar;
+      return { ...fromLoop, guitar, scene: mark.scene > 1 ? mark.scene : undefined };
+    }
     if (!picked) return fromLoop;
     const guitar = pick.preset ?? fromLoop.guitar;
     const scene = pick.scene ?? (pick.preset ? undefined : fromLoop.scene);
     return { ...fromLoop, guitar, scene: scene && scene > 1 ? scene : undefined };
-  }, [picked, pick, fromLoop]);
+  }, [marked, mark, fx.presets, picked, pick, fromLoop]);
   const guitarPreset = fx.presets.find((p) => p.id === chosen.guitar && p.role === 'guitar');
   /** MIDI: the guitar preset on place `number`; false when the place is empty. */
   const pickNumber = useCallback(
@@ -448,22 +588,27 @@ export function useSound({
       if (preset) setPick({ key: pickKey, preset: preset.id });
       return !!preset;
     },
-    [fx.presets, pickKey],
+    [fx.presets, pickKey, setPick],
   );
   const pickScene = useCallback(
     (n: number) => {
       if (!guitarPreset || !sceneUsed(guitarPreset.scenes, n)) return false;
-      setPick({ key: pickKey, preset: picked ? pick.preset : undefined, scene: n });
+      // The preset stays as it is (called up by MIDI or by a scene mark).
+      setPick({
+        key: pickKey,
+        preset: chosen.guitar !== fromLoop.guitar ? chosen.guitar : undefined,
+        scene: n,
+      });
       return true;
     },
-    [guitarPreset, pickKey, picked, pick.preset],
+    [guitarPreset, pickKey, setPick, chosen.guitar, fromLoop.guitar],
   );
   const stepGuitarPreset = useCallback(
     (by: 1 | -1) => {
       const next = stepBank(fx.presets, chosen.guitar, by);
       if (next) setPick({ key: pickKey, preset: next.id });
     },
-    [fx.presets, chosen.guitar, pickKey],
+    [fx.presets, chosen.guitar, pickKey, setPick],
   );
   const stepGuitarScene = useCallback(
     (by: 1 | -1) => {
@@ -471,7 +616,7 @@ export function useSound({
     },
     [guitarPreset, chosen.scene, pickScene],
   );
-  const clearPick = useCallback(() => setPick({ key: '' }), []);
+  const clearPick = useCallback(() => setPick({ key: '' }), [setPick]);
   // A delay time tapped by MIDI holds for the song.
   const [tapped, setTapped] = useState<{ key: string; ms: number }>({ key: '', ms: 0 });
   const tapper = useRef(createTapper());
@@ -528,6 +673,8 @@ export function useSound({
     stepPreset: stepGuitarPreset,
     stepScene: stepGuitarScene,
     clearPick,
+    /** A scene mark came into effect (null: none, the loop's sound holds). */
+    applyMark,
     /** MIDI tap tempo: sets the guitar's delays to the time tapped, for this song. */
     tapDelay,
     tapMs,

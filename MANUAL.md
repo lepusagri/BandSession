@@ -1,6 +1,6 @@
 # BandSession – Handbuch
 
-Version 0.9.3 · Stand 16. Dezember 2026
+Version 0.9.5 · Stand 20. Dezember 2026
 
 **Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach BandSession neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.9.3-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.9.5-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x BandSession*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.

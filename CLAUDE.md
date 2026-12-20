@@ -101,7 +101,7 @@ Kurzform: `.\build-android-apk.ps1` (Stand `origin/main`, eigener Arbeitsordner
 ```powershell
 $java = (Get-ChildItem C:\Repositories\LoopStudio\.installer\android\java -Directory | Select-Object -First 1).FullName
 .\scripts\build-android-preview.ps1 -Targets aarch64 -SdkPath C:\Repositories\LoopStudio\.installer\android\sdk -JavaPath $java
-C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.3-Android-aarch64-Preview.apk
+C:\Repositories\BandSession\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.5-Android-aarch64-Preview.apk
 ```
 
 - In einem neuen Arbeitsordner vorher `.installer\android\user\debug.keystore` aus dem
@@ -125,8 +125,9 @@ laufen auch im Browser auf WebKit (`iosDevice`); Handy-Oberfläche in `PhoneUi.t
 ## GitHub Actions (BandSession)
 
 Alle Workflows starten nur von Hand, es gibt keine Auslöser für push oder pull_request. „Build
-installers“ hat ein Häkchen pro Plattform (standardmäßig nur Windows), Android und iPhone gibt es
-auch einzeln (`android.yml`, `ios-device.yml`). Beim Abgleich mit LoopStudio beibehalten.
+installers“ hat ein Häkchen pro Plattform (standardmäßig nur Windows); Android und iPhone haben
+eigene Workflows (`android.yml`, `ios-device.yml`), der Mac ebenfalls (`macos.yml`, DMG für
+Apple Silicon und Intel, siehe `MACOS.md`). Beim Abgleich mit LoopStudio beibehalten.
 
 ## Regeln im Code
 

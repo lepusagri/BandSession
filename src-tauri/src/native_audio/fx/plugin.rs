@@ -48,6 +48,11 @@ pub trait Plugin: Send {
     fn params(&self) -> &'static [ParamInfo];
     /// Sets parameter `id` (already clamped by the chain). Unknown ids are ignored.
     fn set_param(&mut self, id: &str, value: f64);
+    /// Sets parameter `id` of a plugin from outside (VST3: its `ParamID`) to `value`, normalized
+    /// from 0 to 1: what a scene changes in such a plugin. No allocation: fit for the callback.
+    fn set_external(&mut self, id: u32, value: f64) {
+        let _ = (id, value);
+    }
     /// Reads a parameter back, as CLAP hosts do (tests and external plugins use it).
     #[allow(dead_code)]
     fn param(&self, id: &str) -> Option<f64>;
@@ -66,6 +71,9 @@ pub trait Plugin: Send {
     fn reset(&mut self);
     /// Processes one block in place. `left` and `right` have the same length.
     fn process(&mut self, left: &mut [f32], right: &mut [f32]);
+    /// Its chain was put into a slot of the callback (it is heard, not only kept ready).
+    /// Called in the callback: no locks, no allocation.
+    fn placed(&self) {}
 }
 
 /// Decibels to a factor.
