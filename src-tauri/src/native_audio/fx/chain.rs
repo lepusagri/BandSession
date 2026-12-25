@@ -60,6 +60,9 @@ const RAMP_BLOCK: usize = 8192;
 pub struct Chain {
     links: Vec<Link>,
     level: f32,
+    /// The level heard now, and the frames left until it is at `level`.
+    level_now: f32,
+    level_left: usize,
     ramp_len: usize,
     /// The signal before a fading link.
     dry_left: Vec<f32>,
@@ -209,6 +212,8 @@ impl Chain {
         Ok(Self {
             links,
             level: level_gain(spec.level_db),
+            level_now: level_gain(spec.level_db),
+            level_left: 0,
             ramp_len: ((rate as f64 * RAMP_SECONDS) as usize).max(1),
             dry_left: vec![0.0; RAMP_BLOCK],
             dry_right: vec![0.0; RAMP_BLOCK],
@@ -216,7 +221,7 @@ impl Chain {
     }
 
     /// Sets switches, values and level as `state` says (made from a spec of the same structure;
-    /// any other is ignored). With `smooth` a link switched on or off fades over 10 ms; one
+    /// any other is ignored). With `smooth` a link switched on or off and the level fade over 10 ms; one
     /// switched on starts without the tails of before. No allocation: fit for the callback.
     pub fn adjust(&mut self, state: &ChainState, smooth: bool) {
         if state.links.len() != self.links.len() {
@@ -242,7 +247,10 @@ impl Chain {
                 });
             }
         }
-        self.level = state.level;
+        if self.level != state.level {
+            self.level = state.level;
+            self.level_left = if smooth { self.ramp_len } else { 0 };
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -253,6 +261,13 @@ impl Chain {
     pub fn placed(&self) {
         for link in &self.links {
             link.plugin.placed();
+        }
+    }
+
+    /// Tells the links whether both sides are heard mixed into one (see [`Plugin::set_mono`]).
+    pub fn set_mono(&mut self, mono: bool) {
+        for link in &mut self.links {
+            link.plugin.set_mono(mono);
         }
     }
 
@@ -300,15 +315,25 @@ impl Chain {
             if link.bypass && link.ramp.is_none() {
                 continue;
             }
-            if mono && link.plugin.stereo() {
+            let stereo = link.plugin.stereo();
+            if mono && stereo {
                 right.copy_from_slice(left);
                 mono = false;
             }
+            // A mono plugin behind a stereo one still has both sides to care for.
+            let sides = !stereo && !mono;
+            let mut process = |left: &mut [f32], right: &mut [f32]| {
+                if sides {
+                    link.plugin.process_sides(left, right);
+                } else {
+                    link.plugin.process(left, right);
+                }
+            };
             let Some(ramp) = link.ramp.as_mut().filter(|_| frames <= RAMP_BLOCK) else {
                 // No fade, or a block too long for one: the switch holds at once.
                 link.ramp = None;
                 if !link.bypass {
-                    around(i, &mut || link.plugin.process(left, right));
+                    around(i, &mut || process(left, right));
                 }
                 continue;
             };
@@ -316,7 +341,7 @@ impl Chain {
                 (&mut self.dry_left[..frames], &mut self.dry_right[..frames]);
             dry_left.copy_from_slice(left);
             dry_right.copy_from_slice(right);
-            around(i, &mut || link.plugin.process(left, right));
+            around(i, &mut || process(left, right));
             for j in 0..frames {
                 let x = ((ramp.done + j + 1) as f32 / ramp_len as f32).min(1.0);
                 let wet = if ramp.on { x } else { 1.0 - x };
@@ -331,6 +356,18 @@ impl Chain {
         if mono {
             right.copy_from_slice(left);
         }
+        // Turning the output while playing must not click: it moves to its new value in steps.
+        let gliding = self.level_left.min(frames);
+        for j in 0..gliding {
+            self.level_now += (self.level - self.level_now) / self.level_left as f32;
+            self.level_left -= 1;
+            left[j] *= self.level_now;
+            right[j] *= self.level_now;
+        }
+        if self.level_left == 0 {
+            self.level_now = self.level;
+        }
+        let (left, right) = (&mut left[gliding..], &mut right[gliding..]);
         if self.level != 1.0 {
             for sample in left.iter_mut().chain(right.iter_mut()) {
                 *sample *= self.level;
@@ -408,6 +445,27 @@ mod tests {
     }
 
     #[test]
+    fn turning_the_level_glides_over_10_ms() {
+        let spec = |level_db| ChainSpec {
+            links: vec![],
+            level_db,
+        };
+        let mut chain = Chain::build(&spec(0.0), 48_000).unwrap();
+        chain.adjust(&spec(-60.0).state().unwrap(), true);
+        let mut heard = Vec::new();
+        for _ in 0..10 {
+            let (mut left, mut right) = (vec![1.0; 100], vec![0.0; 100]);
+            chain.process(&mut left, &mut right);
+            assert_eq!(left, right);
+            heard.extend(left);
+        }
+        // 480 frames in even steps from 1 to 0.001, then exactly there.
+        assert!((heard[239] - 0.5).abs() < 0.01, "{}", heard[239]);
+        assert!(heard.windows(2).all(|w| (w[0] - w[1]).abs() < 0.0022));
+        assert!(heard[480..].iter().all(|v| (v - 0.001).abs() < 1e-6));
+    }
+
+    #[test]
     fn a_scene_switches_links_and_values_without_a_rebuild_and_fades() {
         let base = ChainSpec {
             links: vec![
@@ -444,6 +502,62 @@ mod tests {
         // A state of another structure is ignored.
         chain.adjust(&ChainSpec::default().state().unwrap(), true);
         assert_eq!(chain.links.len(), 2);
+    }
+
+    /// A stereo chorus in front, then `kind`: what comes out on both sides for a tone.
+    fn behind_a_chorus(kind: &str, params: &[(&str, f64)]) -> (Vec<f32>, Vec<f32>) {
+        let spec = ChainSpec {
+            links: vec![link("chorus", &[("mix", 100.0)]), link(kind, params)],
+            level_db: 0.0,
+        };
+        let mut chain = Chain::build(&spec, 48_000).unwrap();
+        let mut left: Vec<f32> = (0..24_000).map(|i| (i as f32 * 0.05).sin() * 0.4).collect();
+        let mut right = vec![0.0; left.len()];
+        for (l, r) in left.chunks_mut(256).zip(right.chunks_mut(256)) {
+            chain.process(l, r);
+        }
+        (left.split_off(4_800), right.split_off(4_800))
+    }
+
+    fn loudness(samples: &[f32]) -> f32 {
+        (samples.iter().map(|v| v * v).sum::<f32>() / samples.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn a_mono_effect_behind_a_stereo_one_works_on_both_sides() {
+        let (dry_l, dry_r) = behind_a_chorus("eq", &[]);
+        assert!(dry_l != dry_r);
+        // EQ, compressor and gate keep the sides apart and treat them alike.
+        for (kind, params) in [
+            (
+                "eq",
+                vec![("bass", -12.0), ("mid", -12.0), ("treble", -12.0)],
+            ),
+            (
+                "compressor",
+                vec![("threshold", -40.0), ("ratio", 10.0), ("makeup", 0.0)],
+            ),
+            ("gate", vec![("threshold", 0.0)]),
+        ] {
+            let (l, r) = behind_a_chorus(kind, &params);
+            let (by_l, by_r) = (
+                loudness(&l) / loudness(&dry_l),
+                loudness(&r) / loudness(&dry_r),
+            );
+            assert!(by_l < 0.6, "{kind}: left {by_l}");
+            assert!((by_l - by_r).abs() < 0.05, "{kind}: {by_l} {by_r}");
+            assert!(kind == "gate" || l != r, "{kind} keeps the width");
+        }
+        // Cabinet, amp and pitch have one input, like the real thing: nothing passes them dry.
+        for (kind, params) in [
+            ("cabinet", vec![("level", -12.0)]),
+            ("nam", vec![]),
+            ("pitch", vec![("semitones", -12.0)]),
+        ] {
+            let (l, r) = behind_a_chorus(kind, &params);
+            assert!(l == r, "{kind}");
+            assert!(loudness(&l) > 0.0, "{kind}");
+        }
     }
 
     #[test]

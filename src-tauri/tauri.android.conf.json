@@ -1,6 +1,6 @@
 {
   "productName": "BandSession",
   "identifier": "local.loopstudio.preview",
-  "version": "0.9.5",
+  "version": "0.9.7",
   "bundle": { "active": false }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "loopstudio"
-version = "0.9.5"
+version = "0.9.7"
 description = "Local music practice studio"
 edition = "2021"
 
@@ -26,6 +26,8 @@ cpal = "0.18"
 midir = "0.11"
 # The idle timer (keep the screen on while practising) via UIApplication.
 objc2 = "0.6"
+# Callbacks for Audio Unit extensions (creating them, their view controllers; fx/external/au.rs).
+block2 = "0.6"
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
 # One RemoteIO unit for input and output (native_audio/ios_duplex.rs); cpal already uses these.
 coreaudio-rs = { version = "0.14.2", default-features = false, features = ["core_audio", "audio_toolbox"] }
@@ -76,7 +78,8 @@ nam-rs = "0.4.1"
 # Effect chains: FFT for the cabinet's convolution, pure Rust (MIT/Apache-2.0).
 realfft = "3"
 # Export files for projects and setlists (.lspack): ZIP, stored without compression (MIT).
-zip = { version = "2.4", default-features = false }
+# Packs of amp models for the library come compressed (deflate).
+zip = { version = "2.4", default-features = false, features = ["deflate"] }
 # Monitoring: the input's samples to the output callback without locks (MIT/Apache-2.0).
 rtrb = "0.3"
 # Jam sessions: the audio rings shared with the plugin program loopstudio-jam (MIT/Apache-2.0).

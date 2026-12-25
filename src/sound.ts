@@ -13,6 +13,7 @@ import {
   stepScene,
   type Scene,
 } from './presetBank';
+import type { Tone } from './tones';
 import { createTapper, withDelayTime } from './tapTempo';
 import { useIdleEngine } from './useIdleEngine';
 
@@ -78,6 +79,10 @@ export function ampSlot(n: number): string {
 export function isAmpSlot(slot: string): boolean {
   return /^model\d?$/.test(slot);
 }
+/** Which amp model (1 to 8) a file slot holds; 0 for an impulse response. */
+export function ampModelOf(slot: string): number {
+  return isAmpSlot(slot) ? Number(slot.slice(5) || 1) : 0;
+}
 /** Numbers of the amp models a NAM block holds, in order. */
 export function ampModels(link: Pick<LinkSpec, 'files'>): number[] {
   const list: number[] = [];
@@ -129,7 +134,46 @@ export type Preset = {
   scenes?: Scene[];
 };
 export type LibraryKind = 'model' | 'ir';
-export type LibraryItem = { id: string; name: string; kind: LibraryKind; detail: string; file: string };
+/** Where the user sorted a file: a pedal, an amp without or with its cabinet, a cabinet. */
+export type LibraryCategory = 'pedal' | 'head' | 'rig' | 'cab';
+export type LibraryItem = {
+  id: string;
+  name: string;
+  kind: LibraryKind;
+  detail: string;
+  category: LibraryCategory | null;
+  /** Amp models: the tone the user chose, else what was measured (null: cannot be judged). */
+  tone?: Tone | null;
+  heard?: Tone | null;
+  measured?: boolean;
+  file: string;
+};
+/** What an amp model's file says about itself, as written there; much of it may be missing. */
+export type FileFacts = {
+  name: string | null;
+  gear: string | null;
+  modeledBy: string | null;
+  gearType: string | null;
+  toneType: string | null;
+  /** YYYY-MM-DD */
+  date: string | null;
+  trainer: string | null;
+  gain: number | null;
+  loudness: number | null;
+  esr: number | null;
+};
+/** A file that can go into the library: a chosen one, or one inside a chosen ZIP file. */
+export type LibraryCandidate = {
+  path: string;
+  /** Its place in the ZIP file. */
+  entry: number | null;
+  name: string;
+  kind: LibraryKind;
+  category: LibraryCategory | null;
+  known: boolean;
+  /** Too long for an impulse response. */
+  long: boolean;
+};
 /** Preset ids by role and the guitar preset's scene; a missing role falls back to the project's default. */
 export type LoopSound = { guitar?: string; vocals?: string; scene?: number };
 /** Device input (0 = input 1) of each role; null: the role has no input. */
@@ -165,6 +209,14 @@ export async function savePreset(preset: Preset): Promise<Preset> {
   emit(PRESETS_CHANGED);
   return saved;
 }
+/**
+ * How the chains sound, measured: "clean", "edge", "crunch" or "highgain" by how much they
+ * distort; null where nothing can be said (no amp model that is on, a plugin, a missing file).
+ */
+export async function measureTones(chains: ChainSpec[]): Promise<(Tone | null)[]> {
+  if (!isTauri() || !chains.length) return chains.map(() => null);
+  return invoke<(Tone | null)[]>('fx_tones', { chains });
+}
 export async function deletePreset(id: string): Promise<void> {
   await invoke('fx_preset_delete', { id });
   emit(PRESETS_CHANGED);
@@ -182,10 +234,36 @@ export function isLibraryFile(item: LibraryItem, path: string | undefined): bool
   return item.file === path || name(item.file) === name(path);
 }
 
-export async function importToLibrary(path: string, kind: LibraryKind, name?: string): Promise<LibraryItem> {
-  const item = await invoke<LibraryItem>('fx_library_import', { path, kind, name: name ?? null });
+/** What the library's amp models say about themselves, by id. */
+export async function loadFileFacts(): Promise<Record<string, FileFacts>> {
+  return isTauri() ? invoke('fx_library_facts') : {};
+}
+
+/** What the chosen files, ZIP files too, hold for the library; nothing is imported yet. */
+export async function scanForLibrary(
+  files: { path: string; name?: string }[],
+): Promise<{ files: LibraryCandidate[]; failed: string[] }> {
+  return invoke('fx_library_scan', { files });
+}
+/** Imports files of a scan, each into its category; answers with those that could not be used. */
+export async function addToLibrary(files: LibraryCandidate[]): Promise<string[]> {
+  const failed = await invoke<string[]>('fx_library_add', { files });
   emit(LIBRARY_CHANGED);
-  return item;
+  return failed;
+}
+export async function sortInLibrary(id: string, category: LibraryCategory): Promise<void> {
+  await invoke('fx_library_sort', { id, category });
+  emit(LIBRARY_CHANGED);
+}
+/** Says how an amp model sounds; null: as measured. */
+export async function tellLibraryTone(id: string, tone: Tone | null): Promise<void> {
+  await invoke('fx_library_tell', { id, tone });
+  emit(LIBRARY_CHANGED);
+}
+/** Measures an amp model of the library and keeps what it sounds like. */
+export async function hearLibraryFile(id: string): Promise<void> {
+  await invoke('fx_library_hear', { id });
+  emit(LIBRARY_CHANGED);
 }
 export async function removeFromLibrary(id: string): Promise<void> {
   await invoke('fx_library_remove', { id });

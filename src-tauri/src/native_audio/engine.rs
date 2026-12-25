@@ -8,7 +8,7 @@ use super::feed::Feed;
 use super::fx::switch::{self, prepared, FxSlot, Switch};
 use super::fx::{Chain, ChainSpec};
 use super::monitor::MonitorFeed;
-use super::player::{Command, JamLink, Original, Player, StemSource, TakeSound};
+use super::player::{Command, JamLink, Meters, Original, Player, StemSource, TakeSound};
 use super::recorder::{self, Anchor, MonitorTap, Recorder, TapSlot, Timeline};
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
@@ -46,6 +46,8 @@ struct Control {
     peak: AtomicU64,
     /// Chains the callback is done with; freed here, never on the audio thread.
     trash: Mutex<Vec<Chain>>,
+    /// The monitored inputs' levels before and after their chains.
+    meters: Arc<Meters>,
 }
 
 impl Control {
@@ -487,6 +489,16 @@ fn stream_error(e: impl std::fmt::Display) -> String {
     )
 }
 
+/// The player for this system: the song is computed ahead, so that small buffers do with the
+/// stretchers' bursts and the callback has its time for the guitar's effects. Not on the iPhone
+/// yet (not tried there).
+fn song_player(original: Original, rate: u32) -> Player {
+    #[cfg(not(target_os = "ios"))]
+    return Player::ahead(original, rate);
+    #[cfg(target_os = "ios")]
+    Player::new(original, rate)
+}
+
 /// Runs `player` on the device in `settings`, on a thread that owns the stream until `stop`.
 fn run_stream(
     settings: AudioSettings,
@@ -552,7 +564,7 @@ fn run_stream(
                 .map(cpal::BufferSize::Fixed)
                 .unwrap_or(cpal::BufferSize::Default),
         };
-        let player = Player::new(original, rate);
+        let player = song_player(original, rate);
         let duration = player.duration();
         let output = (settings.output as usize).min(channels as usize - 2);
         let stream = match default.sample_format() {
@@ -680,7 +692,7 @@ fn run_usb(
 ) {
     let rate = settings.sample_rate.unwrap_or(48_000);
     let (packets, transfers) = devices::usb_buffer(&settings.usb_buffer);
-    let player = Player::new(original, rate);
+    let player = song_player(original, rate);
     let duration = player.duration();
     let tap: UsbTap = UsbTap::default();
     // What is queued for the device: the transfers in flight (no device timestamps here).
@@ -739,6 +751,7 @@ fn duplex_work(
     rate: u32,
     latency: f64,
 ) -> Box<dyn FnMut(&[f32], usize, &mut [f32], usize) + Send> {
+    player.measure_into(control.meters.clone());
     let mut stereo = vec![0f32; 2 * 8192];
     Box::new(
         move |input: &[f32], in_channels: usize, out: &mut [f32], out_channels: usize| {
@@ -807,6 +820,7 @@ fn build<T: SizedSample + FromSample<f32>>(
 ) -> Result<cpal::Stream, String> {
     let channels = config.channels as usize;
     let rate = config.sample_rate as f64;
+    player.measure_into(control.meters.clone());
     let mut stereo = vec![0f32; 2 * 4096];
     let errors = control.clone();
     device
@@ -890,6 +904,17 @@ fn build<T: SizedSample + FromSample<f32>>(
         .map_err(stream_error)
 }
 
+/// Tells the open engine, if there is one, whether the saved settings want both sides mixed into
+/// one. Takes effect while it plays, without opening the device again.
+pub fn apply_mono(app: &tauri::AppHandle) {
+    let mono = devices::load(app).mixes_to_mono();
+    if let Ok(engine) = app.state::<NativeEngineState>().0.lock() {
+        if let Some(engine) = engine.as_ref() {
+            engine.control.send(Command::Mono(mono));
+        }
+    }
+}
+
 /// The rate of the silence an engine without a song plays (one second, stereo).
 const SILENCE_RATE: u32 = 48_000;
 
@@ -950,6 +975,7 @@ pub async fn native_engine_open(
         audio_us: AtomicU64::new(0),
         peak: AtomicU64::new(0),
         trash: Mutex::new(Vec::with_capacity(16)),
+        meters: Arc::default(),
     });
     let (stop_tx, stop_rx) = mpsc::channel();
     let (opened_tx, opened_rx) = mpsc::channel();
@@ -997,6 +1023,7 @@ pub async fn native_engine_open(
         monitor_specs: Vec::new(),
         take_specs: Vec::new(),
     });
+    apply_mono(&app);
     // A running jam goes on with the new song.
     crate::jam::engine_opened(&app);
     // The position for the interface, until the engine is closed.
@@ -1574,8 +1601,8 @@ pub fn jam_command(app: &tauri::AppHandle, command: Command) {
 
 /// What the open engine really runs at, and its load since the last call: frames per
 /// callback, rate, the mean and the busiest callback in percent of the audio's time, whether
-/// input and output share one callback, and (iPhone) callbacks without input and whether NAM
-/// uses Accelerate. Null without an engine.
+/// input and output share one callback, dropouts (iPhone: callbacks without input; Android:
+/// times the song computed ahead was not ready) and (iPhone) whether NAM uses Accelerate. Null without an engine.
 #[tauri::command]
 pub fn native_engine_status(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let state = app.state::<NativeEngineState>();
@@ -1592,7 +1619,10 @@ pub fn native_engine_status(app: tauri::AppHandle) -> Result<serde_json::Value, 
         Some(super::ios_duplex::DROPOUTS.load(Ordering::Relaxed)),
         Some(nam_rs::blas::enabled()),
     );
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(target_os = "android")]
+    let (dropouts, accelerate): (Option<u64>, Option<bool>) =
+        (Some(super::ahead::GAPS.load(Ordering::Relaxed)), None);
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let (dropouts, accelerate): (Option<u64>, Option<bool>) = (None, None);
     Ok(serde_json::json!({
         "sampleRate": engine.sample_rate,
@@ -1603,6 +1633,40 @@ pub fn native_engine_status(app: tauri::AppHandle) -> Result<serde_json::Value, 
         "dropouts": dropouts,
         "accelerate": accelerate,
     }))
+}
+
+/// The live inputs' levels since the last call, for the meters: `input` (0 = input 1) with the
+/// loudest sample before its chain and after it (1 = full scale). Empty without monitoring.
+#[tauri::command]
+pub fn native_monitor_levels(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let state = app.state::<NativeEngineState>();
+    let engine = state.0.lock().map_err(|e| e.to_string())?;
+    let Some(engine) = engine.as_ref() else {
+        return Ok(serde_json::json!([]));
+    };
+    let levels: Vec<_> = engine
+        .fed
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, input)| {
+            let (before, after) = engine.control.meters.take(slot)?;
+            Some(serde_json::json!({ "input": input, "before": before, "after": after }))
+        })
+        .collect();
+    Ok(serde_json::Value::Array(levels))
+}
+
+/// Android: what the song computed ahead costs since the last call. Null elsewhere.
+#[tauri::command]
+pub fn native_ahead_load() -> Option<super::ahead::Load> {
+    cfg!(target_os = "android").then(super::ahead::load)
+}
+
+/// Android: whether a song at its own tempo and pitch goes around the stretcher (true) or
+/// through it as at any other tempo; at once.
+#[tauri::command]
+pub fn native_ahead_direct(on: bool) {
+    super::ahead::DIRECT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// iPhone: NAM's convolutions through Apple's Accelerate (true) or the app's own kernel, at

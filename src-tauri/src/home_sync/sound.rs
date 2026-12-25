@@ -15,7 +15,8 @@
 use super::*;
 use crate::native_audio::fx::{
     commands::{library_dir, presets_dir},
-    store::{self, FileKind, Preset},
+    store::{self, Category, FileKind, Preset},
+    tone::Tone,
 };
 use crate::project_exchange::{library_file_name, portable};
 
@@ -47,6 +48,38 @@ pub(super) struct LibraryFile {
     name: String,
     kind: FileKind,
     size: u64,
+    #[serde(default)]
+    category: Option<Category>,
+    /// When the category was chosen; none from a version that knows no categories.
+    #[serde(default)]
+    sorted_at: Option<u64>,
+    /// The tone the user chose for an amp model, and when; what is measured stays on each device.
+    #[serde(default)]
+    tone: Option<Tone>,
+    #[serde(default)]
+    told_at: Option<u64>,
+}
+
+impl LibraryFile {
+    /// Takes this file's category and tone over in the library in `dir`, unless later ones are
+    /// kept there.
+    fn sort_in(&self, dir: &Path) -> Result<(), String> {
+        let id = &self.file[..64];
+        if let Some(at) = self.sorted_at.filter(|&at| at > 0) {
+            store::sort(dir, id, self.category, at)?;
+        }
+        if let Some(at) = self.told_at.filter(|&at| at > 0) {
+            store::tell(dir, id, self.tone, at)?;
+        }
+        Ok(())
+    }
+
+    /// Whether this side's category or tone was chosen later than `other`'s. A side that does not
+    /// know one of them (an older version) has nothing to take over or to be told.
+    fn later_than(&self, other: &LibraryFile) -> bool {
+        let later = |a: Option<u64>, b: Option<u64>| matches!((a, b), (Some(a), Some(b)) if a > b);
+        later(self.sorted_at, other.sorted_at) || later(self.told_at, other.told_at)
+    }
 }
 
 fn library(dir: &Path) -> Vec<LibraryFile> {
@@ -58,6 +91,10 @@ fn library(dir: &Path) -> Vec<LibraryFile> {
                 size: fs::metadata(&item.file).map(|m| m.len()).unwrap_or(0),
                 name: item.name,
                 kind: item.kind,
+                category: item.category,
+                sorted_at: Some(item.sorted_at),
+                tone: item.tone,
+                told_at: Some(item.told_at),
             })
         })
         .collect()
@@ -110,7 +147,7 @@ impl PcSync {
             .ok_or_else(|| invalid("invalid file"))?;
         let (_, dir) = self.sound_dirs()?;
         if dir.join(&name).is_file() {
-            return Ok(());
+            return file.sort_in(&dir).map_err(conflict);
         }
         let sha = &name[..64];
         let blob = blobs.blob_file(sha).ok_or_else(|| {
@@ -121,7 +158,7 @@ impl PcSync {
             ))
         })?;
         store::import(&dir, &blob, file.kind, Some(&file.name)).map_err(conflict)?;
-        Ok(())
+        file.sort_in(&dir).map_err(conflict)
     }
 
     /// `PUT /api/sync/presets/<id>`: a device's version of a preset becomes the PC's. Answers
@@ -270,6 +307,20 @@ impl Run<'_> {
         }
     }
 
+    /// Names a library file to the PC, which takes it from what was uploaded or, when it has the
+    /// file, takes over the category.
+    fn send_library_file(&self, file: &LibraryFile) -> Result<(), String> {
+        Pc::answer(
+            self.pc
+                .request(reqwest::Method::POST, "/api/sync/library")
+                .header("Content-Type", "application/json")
+                .body(serde_json::to_string(file).map_err(|e| e.to_string())?)
+                .send()
+                .map_err(|e| self.pc.away(e))?,
+        )?;
+        Ok(())
+    }
+
     fn sound_steps(&mut self) -> Result<(), String> {
         let presets_dir = presets_dir(self.app)?;
         let library_dir = library_dir(self.app)?;
@@ -310,6 +361,7 @@ impl Run<'_> {
                 &target,
             )?;
             store::import(&library_dir, &target, file.kind, Some(&file.name))?;
+            file.sort_in(&library_dir)?;
         }
         for file in here
             .iter()
@@ -326,14 +378,19 @@ impl Run<'_> {
             );
             self.pc
                 .upload(&library_dir.join(&file.file), &file.file[..64])?;
-            Pc::answer(
-                self.pc
-                    .request(reqwest::Method::POST, "/api/sync/library")
-                    .header("Content-Type", "application/json")
-                    .body(serde_json::to_string(file).map_err(|e| e.to_string())?)
-                    .send()
-                    .map_err(|e| self.pc.away(e))?,
-            )?;
+            self.send_library_file(file)?;
+        }
+        // Files both have: the category and the tone chosen last hold on both.
+        for file in &here {
+            let Some(theirs) = remote.library.iter().find(|f| f.file == file.file) else {
+                continue;
+            };
+            if file.later_than(theirs) {
+                self.send_library_file(file)?;
+            }
+            if theirs.later_than(file) {
+                theirs.sort_in(&library_dir)?;
+            }
         }
 
         // The presets.
@@ -490,6 +547,25 @@ impl Run<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_later_choice_goes_over_and_unknown_ones_do_not() {
+        let file = |sorted_at, told_at| LibraryFile {
+            file: String::new(),
+            name: String::new(),
+            kind: FileKind::Model,
+            size: 0,
+            category: None,
+            sorted_at,
+            tone: None,
+            told_at,
+        };
+        let (a, b) = (file(Some(5), Some(1)), file(Some(2), Some(9)));
+        assert!(a.later_than(&b) && b.later_than(&a), "one choice each");
+        assert!(!a.later_than(&a));
+        let old = file(Some(5), None);
+        assert!(!b.later_than(&file(Some(2), None)) && !old.later_than(&a));
+    }
 
     #[test]
     fn preset_steps_follow_the_last_sync() {

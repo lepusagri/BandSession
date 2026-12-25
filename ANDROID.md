@@ -2,7 +2,7 @@
 
 Stand: 7. November 2026. Eine Android-Version lässt sich mit dem vorhandenen Tauri-/Rust-Kern bauen. Es wurden APKs für ARM64 (`aarch64`, typische aktuelle Telefone) und x86_64 (Emulator) erzeugt. Diese Dateien sind ausdrücklich eine **Android-Vorschau**, kein Ersatz für die vollständige Desktop-Anwendung.
 
-Die Vorschau hat die separate Anwendungs-ID `local.loopstudio.preview` und Versionsbezeichnung `0.9.5`. Sie verwendet einen Debug-Schlüssel. Für eine reguläre Veröffentlichung wären ein verwalteter Release-Schlüssel, weitere Geräteprüfungen und die folgenden Portierungsarbeiten nötig.
+Die Vorschau hat die separate Anwendungs-ID `local.loopstudio.preview` und Versionsbezeichnung `0.9.7`. Sie verwendet einen Debug-Schlüssel. Für eine reguläre Veröffentlichung wären ein verwalteter Release-Schlüssel, weitere Geräteprüfungen und die folgenden Portierungsarbeiten nötig.
 
 ## Tatsächlich auf diesem Rechner geprüft
 
@@ -27,6 +27,8 @@ Die Dateitests verwenden DevTools zum Setzen des Dateiinputs und ausschließlich
 
 ## Seit Vorschau 3 auf Android
 
+- **Song und Spuren vorausgerechnet**: Die native Engine rechnet auf Android die Aufnahme und die Mixer-Spuren (Tempo, Tonhöhe) auf einem eigenen Thread rund 0,25 s im Voraus (`native_audio/ahead.rs`). Im Audio-Callback laufen nur noch das Mischen, die Takes und die Effektkette. Lautstärke und Stumm wirken sofort, Tempo und Tonhöhe rund 0,25 s später. War ein Block nicht rechtzeitig fertig, zählen die Audio-Einstellungen im Modus „Nativ“ unter „Läuft gerade“ einen Aussetzer; bei „USB direkt“ wird dieser Zähler nicht angezeigt (die Aussetzer unter „Details“ sind fehlende Samples vom Eingang).
+- **Originaltempo ohne Tempo-Berechnung (Versuch)**: Bei 100 % ohne Transponieren umgehen Aufnahme und Spuren den Stretcher; nur die Abtastrate wird umgerechnet (`native_audio/direct.rs`). Einstellungen → USB direkt → Details zeigt die Last des Rechen-Threads und einen Schalter zum Vergleichen (gilt bis zum Neustart der App).
 - **Noten aus Foto / Scan / PDF** (Werkzeuge → „Noten aus Foto“): Die Rust-Portierung von homr (`native-omr`, AGPL-3.0) ist als Bibliothek in die App eingebaut und läuft im App-Prozess, weil Android keine Hilfsprogramme aus beschreibbaren App-Ordnern starten lässt. Sie nutzt dieselbe ONNX Runtime wie die Griffzuordnung. Die drei homr-Modelle (etwa 140 MB) lädt die App beim ersten Gebrauch auf Knopfdruck aus den homr-Releases und prüft jede Datei per SHA-256; danach arbeitet die Erkennung offline. PDFs rendert PDFium (`bblanchon/pdfium-binaries`, chromium/8179, BSD-3-Clause/Apache-2.0); das Build-Skript lädt die Android-Bibliothek mit fester Prüfsumme und prüft, dass `libpdfium.so` im APK liegt.
 - Im Container geprüft: Die Erkennung im Prozess liefert für die Testseiten dasselbe MusicXML wie das Desktop-Programm (`notes_ocr_mobile`-Tests). Auf Geräten noch zu prüfen: Speicherbedarf (Segmentierung einer ganzen Seite), Dauer und Wärme auf ARM64-Telefonen. „MusicXML speichern“ ist auf Android ausgeblendet, „Im Übungsraum öffnen“ funktioniert.
 - Die anderen Werkzeuge (PDF-to-GP5, Guitar Tab OMR) bleiben auf Android gesperrt.
@@ -69,7 +71,7 @@ Auf diesem Windows-System kann der offizielle Tauri-Build keine Symlinks anlegen
 Beispieltest auf dem Emulator:
 
 ```powershell
-.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/BandSession-0.9.5-Android-x86_64-Preview.apk
+.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/BandSession-0.9.7-Android-x86_64-Preview.apk
 node scripts/smoke-android.mjs --adb .installer/android/sdk/platform-tools/adb.exe --serial emulator-5554 --output .installer/evidence/android
 ```
 

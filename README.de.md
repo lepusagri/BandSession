@@ -95,7 +95,7 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.5 (bisher als LoopStudio entwickelt) |
+| **Version** | 0.9.7 (bisher als LoopStudio entwickelt) |
 | **Plattformen** | Windows x64, macOS (Apple Silicon und Intel), Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (Tablet-Vorschau), iPhone (unsignierte Testversion), Browser (über einen Master) |
 | **Technik** | Tauri 2 mit Rust-Kern, React/TypeScript, alphaTab |
 | **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) |
@@ -130,7 +130,8 @@ npm ci
 ```
 
 Zum Entwickeln: `.\scripts\dev.ps1` (setzt die Laufzeitpfade, richtet ASIO ein und startet
-`tauri dev`; `-NoAsio` ohne ASIO, `-Install` führt vorher `npm ci` aus).
+`tauri dev`, der Rust-Code voll optimiert; `-Fast` baut schneller, aber ohne volle Optimierung,
+`-NoAsio` ohne ASIO, `-Install` führt vorher `npm ci` aus).
 
 Laufzeitordner neben der EXE, alternativ über Umgebungsvariablen:
 

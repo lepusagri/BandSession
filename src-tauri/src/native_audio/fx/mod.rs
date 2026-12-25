@@ -14,9 +14,11 @@ pub mod chain;
 pub mod commands;
 mod convolver;
 pub mod external;
+mod facts;
 pub mod plugin;
 pub mod store;
 pub mod switch;
+pub mod tone;
 pub mod wav;
 
 pub use chain::{Chain, ChainSpec};

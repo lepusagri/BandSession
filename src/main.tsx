@@ -243,6 +243,8 @@ import {
   type MidiTrigger,
 } from './midiControl';
 import { stageMedia } from './stageMedia';
+import { canDropFiles, fitsEnding, readDropped, useWindowDrop, type DroppedFile } from './fileDrag';
+import { MEDIA_EXTENSIONS, SCORE_EXTENSIONS } from './mediaTypes';
 import { TunerPage, TuningForkIcon } from './TunerPage';
 
 const AUTOSAVE_DELAY_MS = 600;
@@ -272,6 +274,8 @@ type Media = {
   nativePath?: string;
   blob?: Blob;
 };
+/** What can be dropped anywhere in the studio window. */
+const WINDOW_ENDINGS = [...MEDIA_EXTENSIONS, ...SCORE_EXTENSIONS];
 function App() {
   // Re-render everything when the interface language changes.
   useLanguage();
@@ -308,7 +312,8 @@ function App() {
     };
   }, []);
   function showSettings() {
-    player.pause();
+    // With USB direct the song plays on: its load shows there, and what is changed is heard.
+    if (audioSettings.mode !== 'usb') player.pause();
     setDragging(false);
     setArea('settings');
   }
@@ -1450,6 +1455,23 @@ function App() {
       kind,
     });
   }
+  /** Files dropped beside the marked places, on the desktop (`fileDrag.ts`). */
+  async function dropOnWindow([file]: DroppedFile[]) {
+    if (hasOpenEditor()) return;
+    if (fitsEnding(file.name, SCORE_EXTENSIONS)) {
+      try {
+        await loadMidi(await readDropped(file));
+      } catch (e) {
+        setMessage(String(e));
+      }
+    } else if (fitsEnding(file.name, MEDIA_EXTENSIONS)) askProject({ path: file.path });
+    else setMessage(t('Please choose an audio, video, MIDI or Guitar Pro file.'));
+  }
+  const windowDrag = useWindowDrop(
+    WINDOW_ENDINGS,
+    canDropFiles && area === 'studio' && !wizard && !webClient,
+    (files) => void dropOnWindow(files),
+  );
   async function chooseMedia() {
     if (!isTauri() || mobileApp) {
       mediaInput.current?.click();
@@ -3722,7 +3744,7 @@ function App() {
         />
       )}
       {projectBusy && <ProjectBusyOverlay message={projectBusy} />}
-      {dragging && <DropOverlay />}
+      {(dragging || windowDrag) && <DropOverlay />}
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {jellyfinOpen && <JellyfinDialog onOpen={openJellyfin} onClose={() => setJellyfinOpen(false)} />}
     </div>

@@ -1,6 +1,6 @@
 # BandSession – Handbuch
 
-Version 0.9.5 · Stand 20. Dezember 2026
+Version 0.9.7 · Stand 25. Dezember 2026
 
 **Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach BandSession neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.9.5-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.9.7-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x BandSession*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -166,6 +166,10 @@ eine Stelle ausprobieren kannst, ohne dass das Gerät sperrt.
 Ein Projekt fasst eine Aufnahme mit allen Loops, Noten, Songtext und getrennten Spuren zusammen.
 Jede Aufnahme wird zum Projekt: Öffnest oder ziehst du eine Datei hinein, startet gleich der
 Assistent für ein neues Projekt.
+
+Am PC und Mac zeigen gestrichelte Flächen, wo du Dateien hineinziehen kannst, zum Beispiel in der
+Projektliste, im Assistenten, beim Songtext und bei den MIDI-Spuren. Sobald du eine passende Datei
+über das Fenster ziehst, leuchtet die Fläche auf.
 
 ![Projektübersicht](docs/manual/img/01-projekte.jpg)
 
@@ -562,6 +566,11 @@ Bei Nativ und ASIO wählst du **Treiber**, **Gerät**, **Samplerate** und **Puff
 heißt weniger Verzögerung, aber mehr Risiko für Aussetzer. Geht das Gerät verloren, wechselt die
 Wiedergabe zurück auf den Player und meldet das.
 
+**Mono-Ausgang** (bei Nativ, ASIO und USB direkt) ist für eine einzelne Box: Links und rechts
+werden zusammengemischt und kommen auf beiden Ausgängen gleich heraus, Song und Gitarre. Der
+Schalter gilt für dieses Gerät und ändert keine Presets. Ping-Pong im Delay spielt so lange als
+normales Delay, damit kein Echo leiser wird. Im Bereich Klang steht dann **Mono** am Ende der Kette.
+
 ### Takes aufnehmen
 
 Unter **Globale Einstellungen → Aufnahme** den **Eingang** wählen (z. B. Gitarre oder Gesang am
@@ -624,8 +633,24 @@ Kette. **Gedrückt halten: gespeicherten Stand hören** vergleicht mit dem gespe
   auf und merken sich nur, was sie ändern (z. B. Szene 2 = mit Delay, Szene 3 = Lead mit mehr
   Gain). Umschalten zwischen Szenen geht lückenlos.
 
-Unter **Bibliothek** importierst du Amp-Modelle und Impulsantworten (auch mehrere auf einmal);
-Presets verweisen darauf. Ist ein PC-Heimdienst gekoppelt, gleichen sich Presets und Bibliothek mit
+Unter **Bibliothek** liegen Amp-Modelle (`.nam`) und Impulsantworten (`.wav`); Presets verweisen
+darauf. Zum Importieren wählst du Dateien aus oder ziehst sie am PC und Mac auf die gestrichelte
+Fläche, auch als ganze **ZIP-Datei** mit Unterordnern. Vor dem Übernehmen legst du die **Rubrik**
+fest, einmal für alle und bei Ausnahmen einzeln: **Pedal**, **Amp-Head**, **Amp + Cab** oder
+**Cabinet**. Die Angaben in den Dateien stimmen oft nicht, deshalb ist die Vorauswahl nur ein
+Vorschlag. Mit **+** kommt eine Datei in die Kette, ein Pedal vor den Amp. Enthält ein Amp-Modell
+schon eine Box (**Amp + Cab**), schaltet BandSession den Box-Block dahinter aus.
+
+Der **Info-Knopf** (i) neben einer Datei zeigt, was in ihr steht: Gerät, Ersteller, Datum,
+Gain-Wert und mehr, dazu den in BandSession gemessenen Klang.
+
+**Datei für einen Block wählen:** Ein neuer Amp- oder Box-Block öffnet gleich die Auswahl aus der
+Bibliothek, mit Suche nach Name, Gerät oder Ersteller und Filtern nach Rubrik und Klang. Ein Tipp
+setzt die Datei sofort ein; die Liste bleibt offen, damit du beim Spielen vergleichen kannst. Ein
+Amp-Block fasst bis zu 8 Amp-Modelle: Ein Tipp auf ein Modell lässt es in der gezeigten Szene
+klingen, die Pfeile tauschen es gegen eine andere Datei.
+
+Ist ein PC-Heimdienst gekoppelt, gleichen sich Presets und Bibliothek mit
 dem PC ab.
 
 ### Klang pro Loop
@@ -642,6 +667,11 @@ Preset des Loops. Probierst du ein anderes, sagt BandSession das, und **Für {So
 
 Im Panel Üben & Mix schaltest du **Mithören** pro Eingang ein: Du hörst Gitarre bzw. Gesang live
 durch ihre Kette. Schalte dabei das Direct Monitoring am Interface aus, sonst hörst du dich doppelt.
+
+Im Bereich Klang zeigen dabei zwei Anzeigen den Pegel: **IN** vor der Kette, **OUT** dahinter. Leuchtet
+**Clip**, war das Signal zu laut (antippen setzt zurück): bei IN den Gain am Interface zurückdrehen,
+bei OUT den Output-Regler. Den Output stellst du mit dem Schieberegler oder in 0,5-dB-Schritten mit
+**−** und **+**; Doppeltippen auf den Regler stellt 0 dB ein.
 
 ### Stimmgerät
 
