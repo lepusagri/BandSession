@@ -172,6 +172,7 @@ import './style.css';
 import { fileAccept, iosDevice, mobileApp, webClient } from './platform';
 import { useAwakeAroundPlayback } from './keepAwake';
 import { debugLog } from './debugLog';
+import { fetchJellyfinCover } from './projectLooks';
 import { WebProjectHome } from './WebProjectHome';
 import { WebJoin } from './WebJoin';
 import { WebBandPanel } from './WebBandPanel';
@@ -231,6 +232,7 @@ import { LoopSoundTable } from './LoopSoundTable';
 import { normalizeLoopSound, useSound, withRole, withScene, type LoopSound, type Role } from './sound';
 import { useStemMix } from './useStemMix';
 import { loadMyTrack, preferredTrack } from './myTrack';
+import { useExpressionPedal } from './expressionPedal';
 import { useMidiInput } from './useMidiInput';
 import {
   actionFor,
@@ -1158,9 +1160,13 @@ function App() {
     } else if (action === 'practiceView') setPracticeMode((value) => !value);
     else if (action === 'tuner' && tunerAvailable) setTunerOpen((value) => !value);
   }
+  const expression = useExpressionPedal(midiPrefs, changeMidiPrefs);
+  /** The last message moved the expression pedal: it is no press of a control. */
+  const pedalMoved = useRef(false);
   const midi = useMidiInput(
     midiPrefs.enabled,
     (trigger) => {
+      if (pedalMoved.current) return;
       setMidiLast(trigger);
       if (midiLearn) {
         changeMidiPrefs({ ...midiPrefs, bindings: bind(midiPrefs.bindings, midiLearn, trigger) });
@@ -1171,6 +1177,8 @@ function App() {
       if (action && area === 'studio' && !help && !projectBusy) runMidiAction(action);
     },
     (data) => {
+      pedalMoved.current = expression.onMessage(data, midi.backend === 'web');
+      if (pedalMoved.current) return;
       // Guitar presets by program change, scenes by a controller's value.
       if (midiLearn || area !== 'studio' || help || projectBusy) return;
       const called = soundMessage(midiPrefs, data);
@@ -1949,6 +1957,8 @@ function App() {
         setProjectBusy(`${e.payload.message} ${Math.floor(e.payload.percent)} %`),
       );
       const loaded = await createProject(input, initial, workspace);
+      // The picture from Jellyfin; without one the projects page takes another.
+      if (initial.key.startsWith('jellyfin:')) void fetchJellyfinCover(loaded.path, initial.key);
       await applyProject(loaded);
       await refreshProjects();
       return true;
@@ -2749,7 +2759,7 @@ function App() {
           current={currentRecording}
           onOpen={(path) => void selectProject(path)}
           onNewProject={openWizard}
-          onDemo={() => void loadDemo()}
+          onHomeService={() => showConnect('home')}
           onRefresh={() => void refreshProjects()}
           openPath={project?.path}
           onForget={(paths) => void forgetFromList(paths)}
@@ -3726,6 +3736,20 @@ function App() {
                   onUse: chooseSound,
                 }
               : undefined
+          }
+          expression={
+            webClient
+              ? undefined
+              : {
+                  ...expression.state,
+                  devices: midi.devices,
+                  problem:
+                    midi.status === 'unsupported'
+                      ? t('MIDI is not available in this version of the app.')
+                      : midi.status === 'denied'
+                        ? t('Access to MIDI devices was refused.')
+                        : undefined,
+                }
           }
           back={backToSongLink}
         />

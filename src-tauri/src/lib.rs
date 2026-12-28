@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::{fs, sync::Mutex};
 use tauri::Manager;
 #[macro_use]
-mod i18n;
+mod covers;
 mod analysis;
 mod band_discovery;
 mod band_fetch;
@@ -16,6 +16,7 @@ mod global_settings;
 mod home_jobs;
 mod home_link;
 mod home_sync;
+mod i18n;
 mod installer;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod jam;
@@ -31,11 +32,12 @@ mod lyrics_align;
 mod midi;
 mod native_audio;
 mod notes_ocr;
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(not(target_os = "ios"), test))]
 mod notes_ocr_mobile;
 #[path = "../../shared/platform_paths.rs"]
 mod platform_paths;
 mod project_exchange;
+mod project_look;
 mod projects;
 mod rhythm_analysis;
 mod score_align;
@@ -453,6 +455,12 @@ pub fn run() {
             save_sessions,
             projects::list_projects,
             projects::forget_projects,
+            covers::search_covers,
+            covers::cover_picture,
+            project_look::project_look,
+            project_look::save_project_picture,
+            project_look::set_project_cover,
+            project_look::project_jellyfin_cover,
             projects::project_size,
             projects::delete_project,
             projects::default_project_dir,
@@ -477,6 +485,8 @@ pub fn run() {
             i18n::set_language,
             debug_log,
             keep_screen_awake,
+            midi::midi_expression_message,
+            midi::midi_expression_source,
             midi::midi_start,
             midi::midi_stop,
             midi::midi_outputs,
@@ -529,7 +539,7 @@ pub fn run() {
             jellyfin::jellyfin_cache_size,
             jellyfin::jellyfin_clear_cache,
             notes_ocr::notes_ocr_status,
-            #[cfg(target_os = "android")]
+            #[cfg(not(target_os = "ios"))]
             notes_ocr::install_notes_ocr_models,
             notes_ocr::run_notes_ocr,
             notes_ocr::cancel_notes_ocr,

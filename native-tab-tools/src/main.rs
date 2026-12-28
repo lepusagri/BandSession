@@ -1,7 +1,7 @@
 use anyhow::{Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use clap::{Parser, Subcommand};
-use loopstudio_tab_tools::{document, gp5, recognition, score};
+use loopstudio_tab_tools::{document, gp5, pdf::convert::Options, recognition, score, tablature};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
@@ -29,6 +29,9 @@ struct Args {
     numerator: Option<u8>,
     #[arg(long)]
     denominator: Option<u8>,
+    /// Strings of the tablature: 0 = automatic, 4 or 5 = bass, 6 or 7 = guitar.
+    #[arg(long, default_value_t = 0)]
+    strings: u8,
 }
 #[derive(Subcommand)]
 enum Action {
@@ -74,6 +77,10 @@ fn run(args: Args) -> Result<()> {
         loopstudio_tab_tools::trf!("Incomplete time signature.", "Unvollständige Taktart.")
     );
     let meter = args.numerator.zip(args.denominator);
+    let strings = (args.strings != 0).then_some(args.strings);
+    if let Some(s) = strings {
+        score::validate_strings(s)?;
+    }
     if let Some((n, d)) = meter {
         score::validate_meter(n, d)?;
     }
@@ -105,9 +112,8 @@ fn run(args: Args) -> Result<()> {
         ),
         5,
     );
-    let environment = recognition::environment(&args.runtime)?;
     let mut tokens = String::new();
-    let (score, mut report) = if engine == "omr" {
+    let (gp5, mut report) = if engine == "omr" {
         ensure!(
             !bytes.starts_with(b"%PDF-"),
             "{}",
@@ -124,6 +130,7 @@ fn run(args: Args) -> Result<()> {
             ),
             15,
         );
+        let environment = recognition::environment(&args.runtime)?;
         let mut model = recognition::Omr::new(&environment, &args.runtime)?;
         progress(
             loopstudio_tab_tools::tr!(
@@ -158,14 +165,8 @@ fn run(args: Args) -> Result<()> {
         report["device"] = json!("cpu");
         report["sawEos"] = json!(ended);
         report["tokenCount"] = json!(recognized.len());
-        (score, report)
-    } else if let Some(score) = if bytes.starts_with(b"%PDF-") {
-        document::ascii_pdf(&args.runtime, source, title, args.bpm, meter)?
-    } else {
-        None
-    } {
-        let report = score.report();
-        (score, report)
+        report["stringCount"] = json!(score.strings);
+        (gp5::write(&score)?, report)
     } else {
         progress(
             loopstudio_tab_tools::tr!(
@@ -174,9 +175,14 @@ fn run(args: Args) -> Result<()> {
             ),
             15,
         );
-        let images = document::pages(&args.runtime, source)?;
-        let mut ocr = recognition::Ocr::new(&environment, &args.runtime)?;
-        let reading = |p: u32| {
+        let options = Options {
+            track_name: title,
+            title,
+            bpm: args.bpm,
+            meter,
+            strings,
+        };
+        let converted = tablature::read(&args.runtime, source, &options, |p| {
             progress(
                 loopstudio_tab_tools::tr!(
                     "Reading tab numbers …",
@@ -184,30 +190,8 @@ fn run(args: Args) -> Result<()> {
                 ),
                 p,
             )
-        };
-        let score = match loopstudio_tab_tools::raster::recognize(
-            &images, &mut ocr, title, args.bpm, meter, reading,
-        ) {
-            Ok(score) => score,
-            // Tight video crops can cut off the white margin needed to find the string lines.
-            Err(first) if !bytes.starts_with(b"%PDF-") && images.len() == 1 => {
-                progress(
-                    loopstudio_tab_tools::tr!(
-                        "Reading the tablature again with an image margin …",
-                        "Tabulatur mit Bildrand erneut lesen …"
-                    ),
-                    45,
-                );
-                let padded = [document::with_margin(&images[0])];
-                loopstudio_tab_tools::raster::recognize(
-                    &padded, &mut ocr, title, args.bpm, meter, reading,
-                )
-                .map_err(|_| first)?
-            }
-            Err(error) => return Err(error),
-        };
-        let report = score.report();
-        (score, report)
+        })?;
+        (converted.gp5, converted.report)
     };
     progress(
         loopstudio_tab_tools::tr!(
@@ -216,11 +200,14 @@ fn run(args: Args) -> Result<()> {
         ),
         90,
     );
-    let gp5 = gp5::write(&score)?;
     report["inputSha256"] = json!(format!("{:x}", Sha256::digest(bytes)));
     report["tempoInput"] = json!(args.bpm);
-    report["engineRevision"] = json!("rust-0.8.0");
+    report["engineRevision"] = json!("rust-0.9.0");
     report["backend"] = json!("native-rust");
+    report["stringCountInput"] = match strings {
+        Some(s) => json!(s),
+        None => json!("auto"),
+    };
     fs::write(args.output.join("result.gp5"), &gp5)?;
     fs::write(
         args.output.join("result.json"),

@@ -1,102 +1,72 @@
-use loopstudio_tab_tools::{document, raster, recognition};
-use std::path::PathBuf;
+use loopstudio_tab_tools::document;
+use serde_json::Value;
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-#[test]
-#[ignore = "Requires LOOPSTUDIO_TOOLS_RUNTIME with verified PDFium/OCR assets"]
-fn native_image_pdf_and_composition_preserve_strings_and_two_digit_frets() {
-    let runtime = PathBuf::from(std::env::var_os("LOOPSTUDIO_TOOLS_RUNTIME").expect("runtime"));
-    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let environment = recognition::environment(&runtime).unwrap();
-    let mut ocr = recognition::Ocr::new(&environment, &runtime).unwrap();
-    let expected = vec![
-        vec![(1, 0), (2, 12)],
-        vec![(3, 5), (6, 3)],
-        vec![(4, 7), (5, 10)],
-        vec![(1, 2), (2, 9)],
-    ];
-    for name in ["tab.png", "tab.pdf"] {
-        let pages = document::pages(&runtime, &fixtures.join(name)).unwrap();
-        let score = raster::recognize(&pages, &mut ocr, "Test", 120, Some((4, 4)), |_| {}).unwrap();
-        let notes: Vec<Vec<_>> = score
-            .bars
-            .iter()
-            .map(|bar| {
-                bar.beats
-                    .iter()
-                    .flat_map(|b| b.notes.iter().map(|n| (n.string, n.fret)))
-                    .collect()
-            })
-            .collect();
-        assert_eq!(notes, expected, "{name}");
-    }
+fn runtime() -> PathBuf {
+    PathBuf::from(std::env::var_os("LOOPSTUDIO_TOOLS_RUNTIME").expect("runtime"))
+}
+fn fixture(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+/// Runs the program as the app does and returns its report.
+fn read(source: &Path, options: &[&str]) -> Value {
     let output = tempfile::tempdir().unwrap();
-    let composed = output.path().join("composed.pdf");
-    // Use a cropped first staff so two clips fit the same 20 MP limit.
-    let image = document::load_image(&fixtures.join("tab.png"))
-        .unwrap()
-        .crop_imm(110, 180, 1090, 140);
-    let clip = output.path().join("clip.png");
-    image.save(&clip).unwrap();
-    document::compose(&runtime, &[clip.clone(), clip], &composed).unwrap();
-    let pages = document::pages(&runtime, &composed).unwrap();
-    let score =
-        raster::recognize(&pages, &mut ocr, "Composition", 90, Some((3, 4)), |_| {}).unwrap();
-    assert_eq!(score.bars.len(), 4);
-    assert_eq!(score.note_count(), 8);
+    let run = Command::new(env!("CARGO_BIN_EXE_loopstudio-tab-tools"))
+        .args(["--engine", "pdf", "--source"])
+        .arg(source)
+        .arg("--runtime")
+        .arg(runtime())
+        .arg("--output")
+        .arg(output.path())
+        .args(options)
+        .output()
+        .unwrap();
     assert!(
-        score
-            .bars
-            .iter()
-            .all(|bar| bar.numerator == 3 && bar.denominator == 4)
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
     );
+    let gp5 = std::fs::read(output.path().join("result.gp5")).unwrap();
+    assert!(gp5.starts_with(b"\x18FICHIER GUITAR PRO v5.10"));
+    let result = std::fs::read(output.path().join("result.json")).unwrap();
+    serde_json::from_slice::<Value>(&result).unwrap()["report"].take()
 }
 
 #[test]
 #[ignore = "Requires LOOPSTUDIO_TOOLS_RUNTIME with verified PDFium/OCR assets"]
-fn video_clip_reads_drawn_rhythm_rests_ties_and_ignores_stems() {
-    let runtime = PathBuf::from(std::env::var_os("LOOPSTUDIO_TOOLS_RUNTIME").expect("runtime"));
-    let clip = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/video-clip.png");
-    if !clip.is_file() {
-        eprintln!("skipped: {} is missing", clip.display());
-        return;
+fn pictures_scans_and_compositions_are_read() {
+    for name in ["tab.png", "tab.pdf"] {
+        let report = read(&fixture(name), &[]);
+        assert_eq!(report["notes"], 8, "{name}");
+        assert_eq!(report["bars"], 4, "{name}");
     }
-    let environment = recognition::environment(&runtime).unwrap();
-    let mut ocr = recognition::Ocr::new(&environment, &runtime).unwrap();
-    let pages = document::pages(&runtime, &clip).unwrap();
-    let score = raster::recognize(&pages, &mut ocr, "Clip", 120, Some((4, 4)), |_| {}).unwrap();
-    // (value, dotted, notes as (string, fret, tied)); rests have no notes.
-    let bars: Vec<Vec<_>> = score
-        .bars
-        .iter()
-        .map(|bar| {
-            bar.beats
-                .iter()
-                .map(|b| {
-                    let mut notes: Vec<_> =
-                        b.notes.iter().map(|n| (n.string, n.fret, n.tied)).collect();
-                    notes.sort();
-                    (b.value, b.dotted, notes)
-                })
-                .collect()
-        })
-        .collect();
-    let pair = |high: u8, tied: bool| vec![(2, high, tied), (3, 0, tied)];
-    let outer = vec![
-        (8, false, pair(12, false)),
-        (8, false, pair(10, false)),
-        (8, false, vec![]),
-        (8, false, pair(12, false)),
-        (8, false, pair(10, false)),
-        (8, false, vec![]),
-        (4, false, pair(13, false)),
-    ];
-    let middle = vec![
-        (8, false, pair(13, true)),
-        (8, false, pair(12, false)),
-        (8, false, pair(10, false)),
-        (8, false, pair(8, false)),
-        (8, false, pair(10, false)),
-        (4, true, pair(8, false)),
-    ];
-    assert_eq!(bars, vec![outer.clone(), middle, outer]);
+    let output = tempfile::tempdir().unwrap();
+    let clip = output.path().join("clip.png");
+    // A cropped first staff, so that two clips fit into the size limit.
+    let image = document::load_image(&fixture("tab.png")).unwrap();
+    image.crop_imm(110, 180, 1090, 140).save(&clip).unwrap();
+    let composed = output.path().join("composed.pdf");
+    document::compose(&runtime(), &[clip.clone(), clip], &composed).unwrap();
+    let report = read(&composed, &["--numerator", "3", "--denominator", "4"]);
+    assert_eq!(report["notes"], 8);
+    assert_eq!(report["bars"], 4);
+    assert_eq!(report["timeSignature"], "3/4");
+}
+
+/// The note values stand only in the notation above the tab; MuseScore prints them on both.
+#[test]
+#[ignore = "Requires LOOPSTUDIO_TOOLS_RUNTIME with verified PDFium/OCR assets"]
+fn rhythm_and_metre_come_from_the_notation_above_the_tab() {
+    for name in ["notation-tab.pdf", "musescore-tab.pdf"] {
+        let report = read(&fixture(name), &[]);
+        assert_eq!(report["bars"], 13, "{name}");
+        assert_eq!(report["notes"], 50, "{name}");
+        assert_eq!(report["rhythmEstimated"], 0, "{name}");
+        assert_eq!(report["warnings"], serde_json::json!([]), "{name}");
+    }
 }

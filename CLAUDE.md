@@ -103,7 +103,7 @@ Kurzform: `.\build-android-apk.ps1` (Stand `origin/main`, eigener Arbeitsordner
 ```powershell
 $java = (Get-ChildItem C:\Repositories\LoopStudio\.installer\android\java -Directory | Select-Object -First 1).FullName
 .\scripts\build-android-preview.ps1 -Targets aarch64 -SdkPath C:\Repositories\LoopStudio\.installer\android\sdk -JavaPath $java
-C:\Repositories\BandSession\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.9-Android-aarch64-Preview.apk
+C:\Repositories\BandSession\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.10-Android-aarch64-Preview.apk
 ```
 
 - In einem neuen Arbeitsordner vorher `.installer\android\user\debug.keystore` aus dem
@@ -132,7 +132,8 @@ installers“ hat ein Häkchen pro Plattform (standardmäßig nur Windows); Andr
 eigene Workflows (`android.yml`, `ios-device.yml`), der Mac ebenfalls (`macos.yml`, DMG für
 Apple Silicon und Intel, siehe `MACOS.md`). Beim Abgleich mit LoopStudio beibehalten.
 `scripts/prepare-installer.py` versucht Downloads bei Netzfehlern und 5xx bis zu fünfmal und legt
-jede geprüfte Datei nach SHA-256 in `.runtime-downloads/installer/sha256` ab; Windows- und
+jede geprüfte Datei nach SHA-256 in `.runtime-downloads/installer/sha256` ab. Die Installer
+enthalten kein Python (das Skript prüft es); Python läuft nur beim Bauen. Windows- und
 Mac-Builds halten diesen Ordner im Actions-Cache.
 
 ## Regeln im Code
