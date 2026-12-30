@@ -6,7 +6,7 @@
 <meta name="google-site-verification" content="mdNsS0AoB0vxLS8B_FvH09AETyWHv5fDxyIxSA3CF3I" />   
 <meta name="claude:search" content="Landing page for Proberaum23, a free open-source app for bands: practice at home, rehearse with all tablets in sync, jam online. Dark stage-like design with amber and cyan accents, a drawing of synced devices, screenshots, feature sections and download links. Switchable between English and German.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Proberaum23 – free open-source band app: keeps every tablet in your band in sync at rehearsal. Practice at home with loops, stems, notation, lyrics and guitar effects. Free and open source.">
+<meta name="description" content="Proberaum23 – free open-source band app: keeps every tablet in your band in sync at rehearsal. Practice at home with loops, stems, notation, lyrics and guitar effects. Free and open source. Formerly BandSession.">
 <meta property="og:title" content="Proberaum23 – practice, rehearse, play together">
 <meta property="og:description" content="Free, open-source app that keeps every tablet in your band in sync at rehearsal.">
 <meta property="og:image" content="https://lepusagri.github.io/Proberaum23/img/pc-practice.jpg">
@@ -75,6 +75,8 @@ a{color:var(--cyan)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px);align-items:center}
 .hero h1{font-size:clamp(40px,6vw,68px);font-weight:900;font-stretch:78%}
 .hero .lead{font-size:18px;color:var(--mute);margin:20px 0 28px;max-width:34em}
+.hero .former{margin-top:16px;color:var(--amber);font-weight:600}
+.hero .former+.lead{margin-top:10px}
 .hero .row{display:flex;gap:12px;flex-wrap:wrap}
 .hero .small{margin-top:18px;font-size:14px;color:var(--mute)}
 .stage{width:100%;height:auto;display:block}
@@ -87,6 +89,7 @@ a{color:var(--cyan)}
 <section class="band hero" id="top"><div class="wrap">
   <div>
     <h1 data-t="hTitle">Your whole band in the same bar.</h1>
+    <p class="former" data-t="hFormer">Formerly BandSession</p>
     <p class="lead" data-t="hLead">Proberaum23 keeps every tablet at rehearsal in sync: same song, same spot, same tempo. The singer sees lyrics with chords, the guitarist their tab. At home, everyone loops the tricky bits, slows them down and mutes their own instrument out of the original.</p>
     <div class="row">
       <a class="btn main" href="https://github.com/lepusagri/Proberaum23/releases" data-t="hDl">Download for free</a>
@@ -368,6 +371,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     nRehearsal:'Probe',nHome:'Üben',nSound:'Sound',nDownload:'Download',
     hTitle:'Deine ganze Band im selben Takt.',
     hLead:'Proberaum23 hält bei der Probe alle Tablets synchron: gleicher Song, gleiche Stelle, gleiches Tempo. Der Sänger sieht den Songtext mit Akkorden, die Gitarristin ihre Tabs. Zu Hause loopt jeder die schwierigen Stellen, übt langsamer und nimmt sein eigenes Instrument aus dem Original heraus.',
+    hFormer:'Früher BandSession',
     hDl:'Kostenlos herunterladen',hSrc:'Quellcode auf GitHub',
     hSmall:'Open Source (AGPL-3.0) · Windows, Linux, Android, iPhone, Browser · läuft auf deinen eigenen Geräten',
     scKick:'Ansehen',scTitle:'Auf der Bühne, am PC und in der Hosentasche.',

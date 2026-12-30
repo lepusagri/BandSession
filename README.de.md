@@ -1,5 +1,7 @@
 # Proberaum23
 
+*Früher BandSession.*
+
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band: für jeden
 Musiker, der zu Hause an seinem Part arbeitet, für die Bandprobe, in der alle Geräte im selben
 Takt laufen, und für das Zusammenspielen übers Internet.

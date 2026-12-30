@@ -1,5 +1,7 @@
 # Proberaum23
 
+*Formerly BandSession.*
+
 **Practice. Rehearse. Play together.** Proberaum23 keeps every tablet in your band in sync at
 rehearsal: same song, same bar, same tempo. Everyone sees their own part: lyrics with chords for
 the singer, tabs or notation for the players. At home, each musician loops the tricky bits, slows
