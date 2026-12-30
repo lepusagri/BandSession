@@ -1,6 +1,6 @@
 # Proberaum23 – Handbuch
 
-Version 0.9.11 · Stand 30. Dezember 2026
+Version 0.9.12 · Stand 30. Dezember 2026
 
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.11-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.12-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -183,6 +183,8 @@ Die Schritte 3 bis 5 sind optional und lassen sich überspringen.
    liegen Projekte im Speicher der App.
 2. **Aufnahme** – Audio oder Video von deinem Gerät oder **Von Jellyfin**. Die Datei wird ins
    Projekt kopiert, das Original bleibt unverändert. Mit diesem Schritt wird das Projekt angelegt.
+   Falsche Datei? Mit **Zurück** oder einem Tipp auf **Aufnahme** kommst du auch später wieder
+   hierher und wählst eine andere; Songtext und Noten bleiben, getrennte Spuren fallen weg.
 3. **Songtext** – einfügen, Datei laden (Text, LRC, UltraStar) oder in LRCLIB suchen. Fehlen die
    Zeitmarken, setzt **Danach automatisch synchronisieren** sie selbst.
 4. **Noten** – eine Guitar-Pro- oder MIDI-Datei wählen. Keine Notendatei? Einfach überspringen.
