@@ -402,7 +402,11 @@ pub fn run() {
     }
     #[cfg(target_os = "ios")]
     write_panics_to_documents();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Only for the Rust side (exports); the web view gets no permission for its commands.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_fs::init());
+    builder
         .setup(|app| {
             if let Ok(dir) = native_audio::fx::commands::library_dir(app.handle()) {
                 native_audio::fx::store::set_library_dir(dir);
@@ -466,6 +470,9 @@ pub fn run() {
             projects::default_project_dir,
             projects::open_project,
             projects::create_project,
+            projects::replace_recording,
+            projects::restore_recording,
+            projects::lock_project,
             projects::save_project,
             projects::save_project_material,
             projects::load_project_material,

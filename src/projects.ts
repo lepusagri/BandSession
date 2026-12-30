@@ -21,6 +21,8 @@ export type ProjectSnapshot = {
   session: Session;
   workspace: ProjectWorkspace;
   updatedAt: number;
+  /** Only for practising until it is unlocked (`projects/lock.rs`). */
+  locked?: boolean;
 };
 export type OpenProject = { path: string; mediaPath: string; snapshot: ProjectSnapshot; warnings: string[] };
 export type RecentProject = {
@@ -33,6 +35,10 @@ export type RecentProject = {
   missing?: boolean;
   /** Outside the project folder, so it can be taken off the list. */
   elsewhere?: boolean;
+  /** The recording that was replaced and can be brought back. */
+  previousMedia?: string | null;
+  /** Locked against changes; only practising is possible. */
+  locked?: boolean;
 };
 export type NewProject = {
   parent: string;
@@ -119,6 +125,22 @@ export async function createProject(
     session,
     workspace,
   });
+}
+/** Another recording for a project; loops, takes and tracks of the old one go (`projects/replace.rs`). */
+export async function replaceRecording(
+  path: string,
+  source: string,
+  mediaName?: string,
+): Promise<OpenProject> {
+  return invoke('replace_recording', { path, source, mediaName: mediaName ?? null });
+}
+/** Swaps the project with its state before the recording was replaced. */
+export async function restoreRecording(path: string): Promise<OpenProject> {
+  return invoke('restore_recording', { path });
+}
+/** Locks a project against changes, or unlocks it. */
+export async function lockProject(path: string, locked: boolean): Promise<void> {
+  await invoke('lock_project', { path, locked });
 }
 export async function saveProject(
   path: string,

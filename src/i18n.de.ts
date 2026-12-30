@@ -2492,4 +2492,39 @@ export const de: Record<string, string> = {
     'Die Wippe oder dein Expression-Pedal bewegt das Wah.',
   'The harder you pick, the further the wah opens.':
     'Je kräftiger du anschlägst, desto weiter öffnet das Wah.',
+  'Replace recording': 'Aufnahme ersetzen',
+  'Bring back the previous recording': 'Vorige Aufnahme zurückholen',
+  'Until now: {name}': 'Bisher: {name}',
+  Change: 'Ändern',
+  Replace: 'Ersetzen',
+  Goes: 'Fällt weg',
+  'Loops, takes, separated tracks and the fine tuning': 'Loops, Takes, getrennte Spuren und die Feinstimmung',
+  Stays: 'Bleibt',
+  'Name, lyrics, notes, tempo and sound': 'Name, Songtext, Noten, Tempo und Sound',
+  'You can bring back the recording you have now, with everything.':
+    'Du kannst die bisherige Aufnahme mit allem zurückholen.',
+  'Replacing the recording …': 'Aufnahme wird ersetzt …',
+  'The previous recording is back, with its loops, takes and tracks.':
+    'Die vorige Aufnahme ist zurück, mit ihren Loops, Takes und Spuren.',
+  'Recording replaced.': 'Aufnahme ersetzt.',
+  'Recording replaced. Notes and lyrics may be shifted against the new recording.':
+    'Aufnahme ersetzt. Noten und Songtext können gegen die neue Aufnahme verschoben sein.',
+  'Sync again': 'Neu synchronisieren',
+  'Undo in the ⋯ menu': 'Rückgängig im Menü ⋯',
+  Lock: 'Verriegeln',
+  Unlock: 'Entriegeln',
+  Locked: 'Verriegelt',
+  'Only practise, change nothing': 'Nur noch üben, nichts verändern',
+  'Allow preparing again': 'Vorbereiten wieder erlauben',
+  'The project is locked': 'Projekt ist verriegelt',
+  'To prepare “{name}” you have to unlock it.': 'Zum Vorbereiten musst du „{name}“ entriegeln.',
+  'Keep practising': 'Weiter üben',
+  'The project is locked. Unlock it to change it.':
+    'Das Projekt ist verriegelt. Zum Ändern musst du es entriegeln.',
+  'The tracks and notes are still being prepared. Lock the project when that is done.':
+    'Spuren und Noten werden noch vorbereitet. Verriegle das Projekt, wenn das fertig ist.',
+  'Locked. The song can only be practised now.': 'Verriegelt. Der Song lässt sich jetzt nur noch üben.',
+  'Lock project': 'Projekt verriegeln',
+  'Unlock: allow preparing again': 'Entriegeln: Vorbereiten wieder erlauben',
+  'Lock: only practise, change nothing': 'Verriegeln: nur noch üben, nichts verändern',
 };

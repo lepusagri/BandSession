@@ -12,6 +12,8 @@ import {
   ImageOff,
   ListMusic,
   ListX,
+  Lock,
+  LockOpen,
   Monitor,
   MoreHorizontal,
   Play,
@@ -21,12 +23,15 @@ import {
   Search,
   Server,
   Share,
+  Replace,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import type { Session } from './music';
 import { projectSize, type RecentProject } from './projects';
-import { iosApp, mobileApp } from './platform';
+import { mobileApp } from './platform';
+import { ReplaceRecording, type NewRecording } from './ReplaceRecording';
 import { t } from './i18n';
 import type { JellyfinFetched } from './JellyfinDialog';
 import { SetlistPanel } from './SetlistPanel';
@@ -76,6 +81,10 @@ type Props = {
   onForget: (paths: string[]) => void;
   /** Deletes a project's files (recycle bin) and removes it from the list. */
   onDelete: (path: string) => void;
+  /** Gives a project another recording, or brings the replaced one back (`null`). */
+  onReplace: (path: string, recording: NewRecording | null) => void;
+  /** Locks a project against changes, or unlocks it. */
+  onLock: (path: string, locked: boolean) => void;
 };
 
 function formatSize(bytes: number): string {
@@ -95,6 +104,8 @@ export function ProjectHome({
   openPath,
   onForget,
   onDelete,
+  onReplace,
+  onLock,
 }: Props) {
   /** The project whose menu is open ('+' for the one that adds things), and the one waiting for confirmation of its deletion. */
   const [menu, setMenu] = useState<string | null>(null);
@@ -117,6 +128,8 @@ export function ProjectHome({
   const pictureInput = useRef<HTMLInputElement>(null);
   /** The project a cover is being searched for on the internet. */
   const [coverFor, setCoverFor] = useState<RecentProject | null>(null);
+  /** The project that is getting another recording. */
+  const [replaceIn, setReplaceIn] = useState<RecentProject | null>(null);
   // Back in the app: projects may have been added to the folder in the meantime.
   const refresh = useRef(onRefresh);
   useEffect(() => {
@@ -263,11 +276,45 @@ export function ProjectHome({
   ];
   function projectActions(item: RecentProject): Action[] {
     const own = looks.get(item.path)?.own;
+    const locked = !!item.locked;
+    const hint = (text: string) => (locked ? t('Locked') : text);
     return [
+      locked
+        ? {
+            icon: <LockOpen />,
+            label: t('Unlock'),
+            hint: t('Allow preparing again'),
+            onClick: () => onLock(item.path, false),
+          }
+        : {
+            icon: <Lock />,
+            label: t('Lock'),
+            hint: t('Only practise, change nothing'),
+            onClick: () => onLock(item.path, true),
+          },
+      {
+        icon: <Replace />,
+        label: t('Replace recording'),
+        hint: hint(item.mediaName),
+        disabled: locked,
+        onClick: () => setReplaceIn(item),
+      },
+      ...(item.previousMedia
+        ? [
+            {
+              icon: <Undo2 />,
+              label: t('Bring back the previous recording'),
+              hint: hint(item.previousMedia),
+              disabled: locked,
+              onClick: () => onReplace(item.path, null),
+            },
+          ]
+        : []),
       {
         icon: <Image />,
         label: t('Choose picture'),
-        hint: t('A photo or image of your own'),
+        hint: hint(t('A photo or image of your own')),
+        disabled: locked,
         onClick: () => {
           pictureFor.current = item.path;
           pictureInput.current?.click();
@@ -276,7 +323,8 @@ export function ProjectHome({
       {
         icon: <Globe />,
         label: t('Search the internet for a cover'),
-        hint: t('Among albums and singles'),
+        hint: hint(t('Among albums and singles')),
+        disabled: locked,
         onClick: () => setCoverFor(item),
       },
       ...(own
@@ -284,20 +332,18 @@ export function ProjectHome({
             {
               icon: <ImageOff />,
               label: t('Remove chosen picture'),
+              hint: locked ? t('Locked') : undefined,
+              disabled: locked,
               onClick: () => void changePicture(item.path, null),
             },
           ]
         : []),
-      ...(!mobileApp || iosApp
-        ? [
-            {
-              icon: <Share />,
-              label: t('Export'),
-              hint: t('As one file to pass on'),
-              onClick: () => setExporting(item.path),
-            },
-          ]
-        : []),
+      {
+        icon: <Share />,
+        label: t('Export'),
+        hint: t('As one file to pass on'),
+        onClick: () => setExporting(item.path),
+      },
       ...(item.elsewhere
         ? [
             {
@@ -314,7 +360,8 @@ export function ProjectHome({
             {
               icon: <Trash2 />,
               label: t('Delete project'),
-              hint: t('Recording, tracks and notes'),
+              hint: hint(t('Recording, tracks and notes')),
+              disabled: locked,
               danger: true,
               onClick: () => askDelete(item),
             },
@@ -475,7 +522,12 @@ export function ProjectHome({
                           <ProjectCover look={look} />
                         )}
                         <span className="library-text">
-                          <strong>{item.name}</strong>
+                          <strong>
+                            {item.name}
+                            {item.locked && (
+                              <Lock className="lock-mark" size={14} role="img" aria-label={t('Locked')} />
+                            )}
+                          </strong>
                           <small>
                             {item.missing
                               ? t('Folder missing')
@@ -627,6 +679,17 @@ export function ProjectHome({
             ))}
           </section>
         )}
+        {replaceIn && (
+          <ReplaceRecording
+            key={replaceIn.path}
+            project={replaceIn}
+            onReplace={(recording) => {
+              setReplaceIn(null);
+              onReplace(replaceIn.path, recording);
+            }}
+            onClose={() => setReplaceIn(null)}
+          />
+        )}
         {coverFor && <CoverSearch key={coverFor.path} project={coverFor} onClose={() => setCoverFor(null)} />}
         <input
           ref={pictureInput}
@@ -669,7 +732,10 @@ function Latest(props: {
     >
       <ProjectCover look={look} />
       <span className="library-text">
-        <strong>{project.name}</strong>
+        <strong>
+          {project.name}
+          {project.locked && <Lock className="lock-mark" size={14} role="img" aria-label={t('Locked')} />}
+        </strong>
         <small>{parts.join(', ')}</small>
       </span>
       <span className="library-play" aria-hidden="true">

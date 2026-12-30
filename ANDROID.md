@@ -2,7 +2,7 @@
 
 Stand: 7. November 2026. Eine Android-Version lässt sich mit dem vorhandenen Tauri-/Rust-Kern bauen. Es wurden APKs für ARM64 (`aarch64`, typische aktuelle Telefone) und x86_64 (Emulator) erzeugt. Diese Dateien sind ausdrücklich eine **Android-Vorschau**, kein Ersatz für die vollständige Desktop-Anwendung.
 
-Die Vorschau hat die separate Anwendungs-ID `local.loopstudio.preview` und Versionsbezeichnung `0.9.10`. Sie verwendet einen Debug-Schlüssel. Für eine reguläre Veröffentlichung wären ein verwalteter Release-Schlüssel, weitere Geräteprüfungen und die folgenden Portierungsarbeiten nötig.
+Die Vorschau hat die separate Anwendungs-ID `local.loopstudio.preview` und Versionsbezeichnung `0.9.11`. Sie verwendet einen Debug-Schlüssel. Für eine reguläre Veröffentlichung wären ein verwalteter Release-Schlüssel, weitere Geräteprüfungen und die folgenden Portierungsarbeiten nötig.
 
 ## Tatsächlich auf diesem Rechner geprüft
 
@@ -47,7 +47,7 @@ Die Dateitests verwenden DevTools zum Setzen des Dateiinputs und ausschließlich
 | --- | --- |
 | Demucs, Basic Pitch, MuScriptor, Rhythmusanalyse | Die Desktop-App startet externe Programme und benutzt Desktop-Laufzeitbibliotheken. Für Android sind passende NDK-Bibliotheken und eine mobile Ausführung innerhalb der App sowie Speicher-/Leistungstests nötig. |
 | PDF-to-GP5 und Guitar Tab OMR | Die Desktop-Python-Laufzeit wird nicht in das APK gepackt. Der bisherige Python-Konverter und seine Bibliotheken können nicht unverändert übernommen werden. Eine Android-Laufzeit oder eine nachgewiesen gleichwertige native/ONNX-Pipeline müsste eigens integriert werden. (Die Notenerkennung aus Fotos ist seit Vorschau 3 portiert.) |
-| Projektimport/-export | Projekte im App-Speicher funktionieren (siehe oben). Projekte von außen öffnen oder in gemeinsame Ordner exportieren braucht noch den Storage Access Framework statt Desktop-Dateipfaden. |
+| Projektimport/-export | Projekte im App-Speicher funktionieren (siehe oben). Projekte und Setlists lassen sich als `.lspack`-Datei importieren und exportieren; der Export geht über den Speichern-Dialog von Android (Downloads, Cloud-Speicher). Einzelne `.loopstudio`-Projekte von außen öffnen braucht noch den Storage Access Framework statt Desktop-Dateipfaden. |
 | Externer Guitar-Pro-Editor | Die Desktop-Integration startet Guitar Pro beziehungsweise Wine. Android benötigt eine eigene Intent-/Dokumentübergabe und ein abgestimmtes Verfahren für den Rückimport. |
 | Benutzeroberfläche | Grundansicht und Wiedergabe funktionieren. Eine vollständige Prüfung von Touch-Bedienung, Tablets, Tastatur, Drehung und allen Notenbearbeitungsfunktionen steht aus. |
 
@@ -71,7 +71,7 @@ Auf diesem Windows-System kann der offizielle Tauri-Build keine Symlinks anlegen
 Beispieltest auf dem Emulator:
 
 ```powershell
-.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/Proberaum23-0.9.10-Android-x86_64-Preview.apk
+.installer/android/sdk/platform-tools/adb.exe -s emulator-5554 install -r installers/android-preview/Proberaum23-0.9.11-Android-x86_64-Preview.apk
 node scripts/smoke-android.mjs --adb .installer/android/sdk/platform-tools/adb.exe --serial emulator-5554 --output .installer/evidence/android
 ```
 

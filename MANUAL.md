@@ -1,6 +1,6 @@
 # Proberaum23 – Handbuch
 
-Version 0.9.10 · Stand 28. Dezember 2026
+Version 0.9.11 · Stand 30. Dezember 2026
 
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.10-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.11-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -202,6 +202,20 @@ nach Name, die Lupe sucht. Ganz oben steht der zuletzt geübte Song zum Weiterü
 
 Über **⋯** lässt sich ein Projekt exportieren oder ganz löschen; Projekte aus anderen Ordnern lassen
 sich auch nur aus der Liste entfernen. Am PC und Mac sind Einträge, deren Ordner fehlt, markiert.
+
+Falsche Datei erwischt? **⋯ → Aufnahme ersetzen** tauscht sie gegen eine andere. Name, Songtext,
+Noten, Tempo und Sound bleiben; Loops, Takes, getrennte Spuren und die Feinstimmung fallen weg.
+Passen Noten oder Songtext danach nicht mehr genau, synchronisiere sie neu. **⋯ → Vorige Aufnahme
+zurückholen** macht den letzten Tausch rückgängig, mit allem, was dabei weggefallen ist.
+
+Fertig vorbereitet? **⋯ → Verriegeln** schützt ein Projekt vor versehentlichen Änderungen: Es trägt
+dann ein kleines Schloss und lässt sich nur noch üben. Tempo und Tonhöhe je Loop merkt sich
+Proberaum23 weiter, Takes und Export gehen auch. Loops, Noten, Songtext und Klang bleiben, wie sie
+sind: Verschiebst du beim Üben den Rand eines Loops oder probierst einen anderen Klang, wird das nicht
+gespeichert. Auch die zuletzt gewählte Notenspur bleibt die vom Verriegeln. Aufnahme, Bild und
+Löschen sind gesperrt. **Entriegeln** steht an derselben Stelle, im offenen Song am PC am Schloss neben
+**Üben | Vorbereiten**, am Handy im ⋯-Menü. Ein Passwort gibt es nicht. Das Schloss wandert beim
+Abgleich mit auf deine anderen Geräte, sobald dort diese Version läuft.
 
 Das Bild eines Songs nimmt Proberaum23 aus der Aufnahme (eingebettetes Cover), von Jellyfin oder aus
 dem Video. Gibt es keins, zeigt die Kachel die Wellenform. Mit **⋯ → Bild wählen** nimmst du ein

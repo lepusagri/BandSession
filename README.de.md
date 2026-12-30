@@ -97,7 +97,7 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 
 | | |
 | --- | --- |
-| **Version** | 0.9.10 (bisher als LoopStudio entwickelt) |
+| **Version** | 0.9.11 (bisher als LoopStudio entwickelt) |
 | **Plattformen** | Windows x64, macOS (Apple Silicon und Intel), Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (Tablet-Vorschau), iPhone (unsignierte Testversion), Browser (über einen Master) |
 | **Technik** | Tauri 2 mit Rust-Kern, React/TypeScript, alphaTab |
 | **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/Proberaum23-Handbuch.pdf) |
@@ -149,8 +149,11 @@ Installer (Setup, DMG, DEB, AppImage, APK, IPA) tragen den neuen Namen. Interne 
 (`local.loopstudio.*`), Laufzeitordner, Umgebungsvariablen (`LOOPSTUDIO_…`) und die Projektendung
 `.loopstudio` – bleiben, damit vorhandene Projekte, Einstellungen und Tablets ohne Umzug
 weiterlaufen; auch der bisherige Projektordner bleibt. Auf dem iPhone ersetzt die neue
-Version die alte App, auf Android nur bei gleichem Signaturschlüssel. Meldet Android einen
-Konflikt, zuerst die Projekte exportieren, dann die alte App deinstallieren. Unter Windows und auf dem Mac wird Proberaum23 neben BandSession
+Version die alte App. Auf Android lässt sich Proberaum23 nicht über BandSession installieren (anderer
+Signaturschlüssel), und BandSession kann dort keine Projekte exportieren: zuerst die Projekte mit dem PC
+abgleichen (Handbuch, „Abgleich mit dem PC“), dann die alte App deinstallieren; dabei gehen alle Daten
+verloren, die nicht abgeglichen sind. Ab 0.9.11 tragen alle APKs denselben Schlüssel, Updates behalten
+die Daten. Unter Windows und auf dem Mac wird Proberaum23 neben BandSession
 eingerichtet; die alte App lässt sich danach entfernen (unter Windows ohne „App-Daten löschen“,
 beide nutzen dieselben Daten). Das DEB ersetzt das alte Paket.
 

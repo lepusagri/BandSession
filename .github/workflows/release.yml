@@ -175,7 +175,7 @@ jobs:
         run: |
           flags=()
           [ "$KIND" = prerelease ] && flags+=(--prerelease)
-          notes="Android: Proberaum23-$VERSION-Android-aarch64.apk (installs over the existing app, data is kept).
+          notes="Android: Proberaum23-$VERSION-Android-aarch64.apk (updates Proberaum23 and keeps your data). Coming from BandSession: Android refuses the update because the signing key changed. Sync your projects with the PC first, then uninstall BandSession; uninstalling deletes everything that is not synced.
           iPhone/iPad: Proberaum23-$VERSION-iOS-unsigned.ipa (install with Sideloadly or AltStore, see IOS.md).
           "
           [ "$WINDOWS" = true ] && notes="${notes}Windows: Proberaum23-$VERSION-Windows-x64-Setup.exe.

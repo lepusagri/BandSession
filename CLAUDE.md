@@ -103,7 +103,7 @@ Kurzform: `.\build-android-apk.ps1` (Stand `origin/main`, eigener Arbeitsordner
 ```powershell
 $java = (Get-ChildItem C:\Repositories\LoopStudio\.installer\android\java -Directory | Select-Object -First 1).FullName
 .\scripts\build-android-preview.ps1 -Targets aarch64 -SdkPath C:\Repositories\LoopStudio\.installer\android\sdk -JavaPath $java
-C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\Proberaum23-0.9.10-Android-aarch64-Preview.apk
+C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\Proberaum23-0.9.11-Android-aarch64-Preview.apk
 ```
 
 - In einem neuen Arbeitsordner vorher `.installer\android\user\debug.keystore` aus dem
@@ -161,7 +161,9 @@ Mac-Builds halten diesen Ordner im Actions-Cache.
 - Import: neue Projekte entstehen in einem versteckten `.import-*`-Ordner und werden erst am Ende
   umbenannt. „Gleicher Stand“ = gleicher Name, gleiche Aufnahme, gleiche Session (ohne `key` und
   `speed`) und alle Dateien gleich. Eine Setlist gleichen Namens wird aktualisiert.
-- Auf Android noch ausgeblendet: dort gibt es bisher keine Dateiauswahl (content-URIs).
+- Handy: Der Import kommt über die Dateiauswahl der Web-Ansicht und wird in den Cache kopiert.
+  Export: iPhone nach `Documents/Exporte`; Android über den Speichern-Dialog, der eine
+  `content://`-Adresse liefert (erst in den Cache packen, dann über `tauri-plugin-fs` kopieren).
 
 ## Band-Session
 
