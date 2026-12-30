@@ -172,8 +172,8 @@ fn json_of(response: reqwest::blocking::Response) -> Result<Value, String> {
 
 fn unreachable(e: reqwest::Error) -> String {
     crate::trf!(
-        "The PC cannot be reached. Is BandSession running there with the home service switched on, in the same network? ({})",
-        "Der PC ist nicht erreichbar. Läuft BandSession dort mit eingeschaltetem Heimdienst, im selben Netz? ({})",
+        "The PC cannot be reached. Is Proberaum23 running there with the home service switched on, in the same network? ({})",
+        "Der PC ist nicht erreichbar. Läuft Proberaum23 dort mit eingeschaltetem Heimdienst, im selben Netz? ({})",
         e
     )
 }

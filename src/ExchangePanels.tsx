@@ -86,7 +86,7 @@ export function ExportPanel({ paths, setlistName, name, onClose }: ExportProps) 
         ? await invoke<string>('mobile_export_path', { fileName: packFileName(name) })
         : await save({
             defaultPath: packFileName(name),
-            filters: [{ name: t('BandSession export'), extensions: [PACK_EXTENSION] }],
+            filters: [{ name: t('Proberaum23 export'), extensions: [PACK_EXTENSION] }],
           });
       if (!destination) return;
       setBusy(true);
@@ -171,7 +171,7 @@ export function ExportPanel({ paths, setlistName, name, onClose }: ExportProps) 
       )}
       {done && iosApp && (
         <p className="exchange-hint">
-          {t('In the Files app under On My iPhone › BandSession › {folder} – share it from there.', {
+          {t('In the Files app under On My iPhone › Proberaum23 › {folder} – share it from there.', {
             folder: done.destination.split('/').slice(-2, -1)[0] ?? '',
           })}
         </p>
@@ -231,7 +231,7 @@ export async function choosePack(onCopying?: (copying: boolean) => void): Promis
       const pack = { path: picked.path, name: picked.name, staged: true };
       if (!picked.name.toLowerCase().endsWith(`.${PACK_EXTENSION}`)) {
         discardPack(pack);
-        throw new Error(t('Please choose a BandSession export (.lspack).'));
+        throw new Error(t('Please choose a Proberaum23 export (.lspack).'));
       }
       return pack;
     } finally {
@@ -240,7 +240,7 @@ export async function choosePack(onCopying?: (copying: boolean) => void): Promis
   }
   const path = await open({
     multiple: false,
-    filters: [{ name: t('BandSession export'), extensions: [PACK_EXTENSION] }],
+    filters: [{ name: t('Proberaum23 export'), extensions: [PACK_EXTENSION] }],
   });
   return typeof path === 'string' ? { path, name: path.split(/[\\/]/).pop() ?? path, staged: false } : null;
 }

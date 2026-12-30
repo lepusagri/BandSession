@@ -2,7 +2,7 @@ import { mediaTimeAt, scoreTimeAt, type ScoreSync } from './scoreSync';
 
 /**
  * MIDI tracks that play with a song and go to external devices only (an FM3, an e-drum module,
- * a keyboard); nothing of it sounds in BandSession itself. Kept in the project's session, so the
+ * a keyboard); nothing of it sounds in Proberaum23 itself. Kept in the project's session, so the
  * band session, export and the home sync take it along; imported from and exported to standard
  * MIDI files.
  *

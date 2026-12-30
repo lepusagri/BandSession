@@ -8,8 +8,8 @@ Je Prozessor eine DMG-Datei, beide in der Offline-Variante (mit Modellen, kein D
 
 | Datei | Für |
 | --- | --- |
-| `BandSession-<Version>-macOS-Apple-Silicon.dmg` | Macs mit M1, M2, M3, M4 … |
-| `BandSession-<Version>-macOS-Intel.dmg` | Macs mit Intel-Prozessor (auch Hackintosh) |
+| `Proberaum23-<Version>-macOS-Apple-Silicon.dmg` | Macs mit M1, M2, M3, M4 … |
+| `Proberaum23-<Version>-macOS-Intel.dmg` | Macs mit Intel-Prozessor (auch Hackintosh) |
 
 Mindestens macOS 12 (Monterey). Alles läuft in Rust mit ONNX Runtime, ohne Python:
 
@@ -24,18 +24,18 @@ direkt erkannt, ASIO gibt es nur unter Windows).
 
 ## Installation und erster Start
 
-1. DMG öffnen und BandSession in den Ordner „Programme“ ziehen.
+1. DMG öffnen und Proberaum23 in den Ordner „Programme“ ziehen.
 2. Die App ist nur ad hoc signiert (kein Apple-Entwicklerkonto). macOS meldet beim ersten Start,
    dass die App nicht geprüft werden kann. Dann entweder
    - Systemeinstellungen → Datenschutz & Sicherheit → unten „Dennoch öffnen“ und bestätigen, oder
-   - im Terminal: `xattr -dr com.apple.quarantine /Applications/BandSession.app`
+   - im Terminal: `xattr -dr com.apple.quarantine /Applications/Proberaum23.app`
 3. Beim ersten Aufnehmen/Mithören fragt macOS nach dem Mikrofon, bei der Probe und
    Heimdienst nach dem lokalen Netzwerk. Beides erlauben.
 
-Meldet macOS „BandSession ist beschädigt“, hilft ebenfalls der `xattr`-Befehl oben.
+Meldet macOS „Proberaum23 ist beschädigt“, hilft ebenfalls der `xattr`-Befehl oben.
 
 Kommt beim Mithören nichts an: Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon,
-BandSession einschalten. Nach einem Update fragt macOS eventuell erneut (ad-hoc-Signatur);
+Proberaum23 einschalten. Nach einem Update fragt macOS eventuell erneut (ad-hoc-Signatur);
 notfalls mit `tccutil reset Microphone local.loopstudio.desktop` zurücksetzen und neu starten.
 
 ## Aufbau
@@ -56,7 +56,7 @@ notfalls mit `tccutil reset Microphone local.loopstudio.desktop` zurücksetzen u
   Mithören blieb stumm (19.12.).
 - `src-tauri/Info.macos.plist`: Mikrofon, lokales Netz und Bonjour-Dienste, wird in die
   Info.plist der App übernommen.
-- Die Laufzeiten liegen in `BandSession.app/Contents/Resources` (schreibgeschützt). Beim Start
+- Die Laufzeiten liegen in `Proberaum23.app/Contents/Resources` (schreibgeschützt). Beim Start
   verlinkt die App sie nach `~/Library/Application Support/local.loopstudio.desktop/runtimes`
   (wie bei AppImage/DEB unter Linux), dort landen auch Zwischenspeicher und nachgeladene Modelle.
 
@@ -82,11 +82,11 @@ CoreML falsch; sie bleiben auf dem Prozessor (`native-analysis/src/coreml_model.
 Macs zeigen, dass es schneller ist und gleich klingt.
 
 Die Messung vergleicht alle Wege mit dem bisherigen (vier Threads) und braucht keine Musikdatei.
-Mit installierter App im Terminal, BandSession dabei schließen und das Netzteil anstecken:
+Mit installierter App im Terminal, Proberaum23 dabei schließen und das Netzteil anstecken:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/BandSession.app
-LOOPSTUDIO_LANGUAGE=de /Applications/BandSession.app/Contents/Resources/LoopStudio-runtime/loopstudio-analysis bench --report ~/Desktop/BandSession-Messung.txt
+xattr -dr com.apple.quarantine /Applications/Proberaum23.app
+LOOPSTUDIO_LANGUAGE=de /Applications/Proberaum23.app/Contents/Resources/LoopStudio-runtime/loopstudio-analysis bench --report ~/Desktop/Proberaum23-Messung.txt
 ```
 
 Der Bericht liegt danach auf dem Schreibtisch. `macos.yml` misst mit dem Häkchen „bench“ auch auf

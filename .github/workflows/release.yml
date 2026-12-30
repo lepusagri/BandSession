@@ -146,20 +146,20 @@ jobs:
             [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || { echo "::error::Expected exactly one $1, found: $found"; exit 1; }
             cp "$found" "upload/$2"
           }
-          pick '*-Android-aarch64.apk' "BandSession-$VERSION-Android-aarch64.apk"
-          pick '*-iOS-unsigned.ipa' "BandSession-$VERSION-iOS-unsigned.ipa"
+          pick '*-Android-aarch64.apk' "Proberaum23-$VERSION-Android-aarch64.apk"
+          pick '*-iOS-unsigned.ipa' "Proberaum23-$VERSION-iOS-unsigned.ipa"
           expected=2
           if [ "$WINDOWS" = true ]; then
-            pick '*-Windows-x64-Offline-Setup.exe' "BandSession-$VERSION-Windows-x64-Setup.exe"
+            pick '*-Windows-x64-Offline-Setup.exe' "Proberaum23-$VERSION-Windows-x64-Setup.exe"
             expected=$((expected + 1))
           fi
           if [ "$MACOS" = true ]; then
-            pick '*-macOS-Apple-Silicon.dmg' "BandSession-$VERSION-macOS-Apple-Silicon.dmg"
-            pick '*-macOS-Intel.dmg' "BandSession-$VERSION-macOS-Intel.dmg"
+            pick '*-macOS-Apple-Silicon.dmg' "Proberaum23-$VERSION-macOS-Apple-Silicon.dmg"
+            pick '*-macOS-Intel.dmg' "Proberaum23-$VERSION-macOS-Intel.dmg"
             expected=$((expected + 2))
           fi
           if [ "$RASPBERRY" = true ]; then
-            pick '*.deb' "BandSession-$VERSION-RaspberryPi5-arm64.deb"
+            pick '*.deb' "Proberaum23-$VERSION-RaspberryPi5-arm64.deb"
             expected=$((expected + 1))
           fi
           (cd upload && sha256sum * && ls -la)
@@ -175,13 +175,13 @@ jobs:
         run: |
           flags=()
           [ "$KIND" = prerelease ] && flags+=(--prerelease)
-          notes="Android: BandSession-$VERSION-Android-aarch64.apk (installs over the existing app, data is kept).
-          iPhone/iPad: BandSession-$VERSION-iOS-unsigned.ipa (install with Sideloadly or AltStore, see IOS.md).
+          notes="Android: Proberaum23-$VERSION-Android-aarch64.apk (installs over the existing app, data is kept).
+          iPhone/iPad: Proberaum23-$VERSION-iOS-unsigned.ipa (install with Sideloadly or AltStore, see IOS.md).
           "
-          [ "$WINDOWS" = true ] && notes="${notes}Windows: BandSession-$VERSION-Windows-x64-Setup.exe.
+          [ "$WINDOWS" = true ] && notes="${notes}Windows: Proberaum23-$VERSION-Windows-x64-Setup.exe.
           "
-          [ "$MACOS" = true ] && notes="${notes}Mac: BandSession-$VERSION-macOS-Apple-Silicon.dmg (M1 and newer) or BandSession-$VERSION-macOS-Intel.dmg (first start, see MACOS.md).
+          [ "$MACOS" = true ] && notes="${notes}Mac: Proberaum23-$VERSION-macOS-Apple-Silicon.dmg (M1 and newer) or Proberaum23-$VERSION-macOS-Intel.dmg (first start, see MACOS.md).
           "
-          [ "$RASPBERRY" = true ] && notes="${notes}Raspberry Pi 5 (Raspberry Pi OS 64-bit): BandSession-$VERSION-RaspberryPi5-arm64.deb (sudo apt install ./ and the file name)."
+          [ "$RASPBERRY" = true ] && notes="${notes}Raspberry Pi 5 (Raspberry Pi OS 64-bit): Proberaum23-$VERSION-RaspberryPi5-arm64.deb (sudo apt install ./ and the file name)."
           gh release create "v$VERSION" upload/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "BandSession $VERSION" --notes "$notes" --generate-notes "${flags[@]}"
+            --title "Proberaum23 $VERSION" --notes "$notes" --generate-notes "${flags[@]}"

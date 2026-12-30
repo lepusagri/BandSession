@@ -246,7 +246,7 @@ export function MidiTracksPanel(props: Props) {
         <div className="midi-empty">
           <p>
             {t(
-              'MIDI tracks play with the song and go to external devices: commands for an effects unit (program and controller changes), drums for an e-drum module, keys for a keyboard. Nothing of it sounds in BandSession.',
+              'MIDI tracks play with the song and go to external devices: commands for an effects unit (program and controller changes), drums for an e-drum module, keys for a keyboard. Nothing of it sounds in Proberaum23.',
             )}
           </p>
           <p>{t('Take over a MIDI file made for the song, or add a track and set commands by hand.')}</p>

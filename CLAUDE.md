@@ -103,7 +103,7 @@ Kurzform: `.\build-android-apk.ps1` (Stand `origin/main`, eigener Arbeitsordner
 ```powershell
 $java = (Get-ChildItem C:\Repositories\LoopStudio\.installer\android\java -Directory | Select-Object -First 1).FullName
 .\scripts\build-android-preview.ps1 -Targets aarch64 -SdkPath C:\Repositories\LoopStudio\.installer\android\sdk -JavaPath $java
-C:\Repositories\BandSession\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\BandSession-0.9.10-Android-aarch64-Preview.apk
+C:\Repositories\LoopStudio\.installer\android\sdk\platform-tools\adb.exe install -r .\installers\android-preview\Proberaum23-0.9.10-Android-aarch64-Preview.apk
 ```
 
 - In einem neuen Arbeitsordner vorher `.installer\android\user\debug.keystore` aus dem
@@ -118,13 +118,13 @@ C:\Repositories\BandSession\.installer\android\sdk\platform-tools\adb.exe instal
 ## iPhone bauen
 
 Unsignierte IPA über GitHub Actions: `gh workflow run ios-device.yml --ref <branch>` (läuft auf
-`macos-15-intel`), Artefakt `BandSession-ios-device-ipa`; installiert wird unter Windows mit
+`macos-15-intel`), Artefakt `Proberaum23-ios-device-ipa`; installiert wird unter Windows mit
 Sideloadly und kostenloser Apple-ID. Auf dem iPhone ist im Native-Modus die Audio-Engine der
 Taktgeber (`driven` in `useMediaPlayer.ts`), das Video-Element bleibt pausiert. iPhone und iPad
 laufen auch im Browser auf WebKit (`iosDevice`); Handy-Oberfläche in `PhoneUi.tsx` und
 `styles/25-phone.css` (kürzere Seite ≤ 520 px).
 
-## GitHub Actions (BandSession)
+## GitHub Actions (Proberaum23)
 
 Alle Workflows starten nur von Hand. Ausnahme: Die Linux-Prüfungen der CI (Frontend und
 Rust-Crates, ohne den Windows-Job) laufen bei jedem Push auf `main` und bei Pull Requests. „Build

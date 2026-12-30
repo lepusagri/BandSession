@@ -556,7 +556,7 @@ export function ProjectWizard({
               </h3>
               <p className="wizard-lead">
                 {t(
-                  'Paste the text, load a file or search LRCLIB. Without time markers, BandSession can set them.',
+                  'Paste the text, load a file or search LRCLIB. Without time markers, Proberaum23 can set them.',
                 )}
               </p>
               <DropZone accept={['lrc', 'txt']} multiple={false} onFiles={([file]) => void loadLyrics(file)}>
@@ -698,7 +698,7 @@ export function ProjectWizard({
                 </p>
               )}
               <p className="wizard-hint">
-                {t('No score file? Just skip. In the next step BandSession can work out the instruments.')}
+                {t('No score file? Just skip. In the next step Proberaum23 can work out the instruments.')}
               </p>
             </>
           )}
@@ -748,7 +748,7 @@ export function ProjectWizard({
                           <>
                             <small>
                               {t(
-                                'The tracks are separated by BandSession on your PC. Connect this device with it once.',
+                                'The tracks are separated by Proberaum23 on your PC. Connect this device with it once.',
                               )}
                             </small>
                             <button className="button light" onClick={() => setPairing(true)}>

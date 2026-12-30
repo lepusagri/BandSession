@@ -1,5 +1,5 @@
 name: Build macOS app
-# BandSession for the Mac as a DMG, one per processor: Apple Silicon (M1 and newer) and Intel.
+# Proberaum23 for the Mac as a DMG, one per processor: Apple Silicon (M1 and newer) and Intel.
 # Offline: Demucs, tab and sheet music recognition come with their models; everything runs in
 # Rust with ONNX Runtime, no Python. Signed ad hoc (no Apple developer account): the first
 # start needs one confirmation, see MACOS.md.
@@ -128,7 +128,7 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           mkdir -p installers
           dmg=$(ls src-tauri/target/release/bundle/dmg/*.dmg | head -n 1)
-          cp "$dmg" "installers/BandSession-$version-macOS-${{ matrix.name }}.dmg"
+          cp "$dmg" "installers/Proberaum23-$version-macOS-${{ matrix.name }}.dmg"
       - name: Check the app bundle
         run: |
           app=$(ls -d src-tauri/target/release/bundle/macos/*.app | head -n 1)
@@ -145,7 +145,7 @@ jobs:
           (cd installers && shasum -a 256 *.dmg | tee SHA256SUMS-macOS-${{ matrix.name }}.txt && ls -la)
       - uses: actions/upload-artifact@v6
         with:
-          name: BandSession-macOS-${{ matrix.name }}
+          name: Proberaum23-macOS-${{ matrix.name }}
           path: installers/
           compression-level: 0
           retention-days: 30
@@ -168,5 +168,5 @@ jobs:
           find dist -type f | sort
           gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
           gh release create "$tag" $(find dist -type f \( -name '*.dmg' -o -name 'bench-*.txt' \)) -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
-            --title "BandSession macOS test build ${GITHUB_SHA::7}" \
+            --title "Proberaum23 macOS test build ${GITHUB_SHA::7}" \
             --notes "Mac test build from ${GITHUB_REF_NAME}. Apple Silicon or Intel DMG; first start: see MACOS.md."

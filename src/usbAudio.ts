@@ -110,7 +110,7 @@ export async function startUsbAudio(options: UsbAudioOptions = {}): Promise<stri
       await new Promise((resolve) => setTimeout(resolve, 250));
       fd = b.openUsbAudio();
     }
-    if (fd < 0) throw new Error(t('BandSession was not allowed to use the USB interface.'));
+    if (fd < 0) throw new Error(t('Proberaum23 was not allowed to use the USB interface.'));
   }
   try {
     return await invoke<string>('usb_audio_start', { fd, options });
@@ -135,7 +135,7 @@ export async function attachUsbAudio(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 250));
       fd = b.openUsbAudio();
     }
-    if (fd < 0) throw new Error(t('BandSession was not allowed to use the USB interface.'));
+    if (fd < 0) throw new Error(t('Proberaum23 was not allowed to use the USB interface.'));
   }
   await invoke('usb_audio_attach', { fd });
 }

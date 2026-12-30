@@ -185,7 +185,7 @@ export function JellyfinDialog({
           >
             <p className="analysis-hint">
               {t(
-                'BandSession fetches the chosen video from your Jellyfin server and opens it like a local file. Only a sign-in token is stored on this device, not the password.',
+                'Proberaum23 fetches the chosen video from your Jellyfin server and opens it like a local file. Only a sign-in token is stored on this device, not the password.',
               )}
             </p>
             <label>
@@ -273,7 +273,7 @@ export function JellyfinDialog({
                     disabled={(!item.folder && !item.playable) || !!transfer}
                     title={
                       item.playable && !item.supported
-                        ? t('The format {format} may not play in BandSession.', {
+                        ? t('The format {format} may not play in Proberaum23.', {
                             format: item.container ?? '?',
                           })
                         : undefined

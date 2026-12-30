@@ -416,7 +416,7 @@ export function AnalysisPanel(props: Props) {
     ? t('Global settings not loaded yet. Please open the settings.')
     : !ready
       ? remote
-        ? t('Connect this device with BandSession on your PC first.')
+        ? t('Connect this device with Proberaum23 on your PC first.')
         : t('The local analysis environment is not ready yet.')
       : !props.valid
         ? t('Please choose a valid passage with A and B.')
@@ -585,7 +585,7 @@ export function AnalysisPanel(props: Props) {
           ) : remote && !pc ? (
             <p className="analysis-hint" role="status">
               {t(
-                'Tracks and notes are computed on your PC. Connect this device with BandSession on your PC first.',
+                'Tracks and notes are computed on your PC. Connect this device with Proberaum23 on your PC first.',
               )}{' '}
               {props.onConnectPc && (
                 <button className="link-button" onClick={props.onConnectPc}>

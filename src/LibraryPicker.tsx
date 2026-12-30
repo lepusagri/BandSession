@@ -162,7 +162,7 @@ function LibraryInfo({ item, onClose }: { item: LibraryItem; onClose: () => void
           ) : (
             <p>{t('This file says nothing about its gear or who made it.')}</p>
           ))}
-        <h3>{t('In BandSession')}</h3>
+        <h3>{t('In Proberaum23')}</h3>
         <Rows
           rows={[
             [t('Category'), category ? categoryName(category) : t('Unsorted')],

@@ -174,7 +174,7 @@ fn computer() -> String {
         });
     let cores = |level| sysctl(&format!("hw.perflevel{level}.physicalcpu")).unwrap_or("?".into());
     format!(
-        "BandSession {} · {}\n{} · {} + {} {} · {memory} GB · {system}\n",
+        "Proberaum23 {} · {}\n{} · {} + {} {} · {memory} GB · {system}\n",
         crate::tr!("stem separation benchmark", "Messung Spurentrennen"),
         env!("CARGO_PKG_VERSION"),
         sysctl("machdep.cpu.brand_string").unwrap_or(std::env::consts::ARCH.into()),

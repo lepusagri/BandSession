@@ -87,7 +87,7 @@ export function WebProjectHome({ projects, busy, error, openPath, onOpen, onRefr
           <BrandLogo />
         </span>
         <span className="web-head-title">
-          <strong>BandSession</strong>
+          <strong>Proberaum23</strong>
           {master && (
             <small>
               <span className="web-dot" aria-hidden="true" />

@@ -79,7 +79,7 @@ export function MidiOutputSettings({ prefs, onPrefs, used }: Props) {
           </label>
           <p>
             {t(
-              'MIDI tracks name an output such as “FM3”. Choose here which MIDI port of this device it is. MIDI only goes to external devices; nothing of it sounds in BandSession.',
+              'MIDI tracks name an output such as “FM3”. Choose here which MIDI port of this device it is. MIDI only goes to external devices; nothing of it sounds in Proberaum23.',
             )}
           </p>
           {error && <p className="analysis-error">{error}</p>}
@@ -186,7 +186,7 @@ export function MidiOutputSettings({ prefs, onPrefs, used }: Props) {
       </div>
       <small>
         {t(
-          'Scene marks in the song switch the guitar sound inside BandSession; this lead time makes the new scene sound on the beat.',
+          'Scene marks in the song switch the guitar sound inside Proberaum23; this lead time makes the new scene sound on the beat.',
         )}
       </small>
     </section>

@@ -125,7 +125,7 @@ export function Sidebar({
           <BrandLogo />
         </span>
         <span className="brand-text">
-          BandSession
+          Proberaum23
           <small>{t('Practise. Rehearse. Play together.')}</small>
         </span>
       </div>
@@ -266,7 +266,7 @@ export function Sidebar({
           </select>
         </label>
         <small>
-          BandSession{' '}
+          Proberaum23{' '}
           <span>
             {__APP_VERSION__} · {webClient ? t('Browser') : 'Local Studio'}
           </span>

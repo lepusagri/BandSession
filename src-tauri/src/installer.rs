@@ -101,7 +101,7 @@ pub async fn install_standard_models() -> Result<(), String> {
         let client = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(20))
             .timeout(None::<Duration>)
-            .user_agent("BandSession")
+            .user_agent("Proberaum23")
             .build()
             .map_err(|e| e.to_string())?;
         for (relative, url, sha) in MODELS {

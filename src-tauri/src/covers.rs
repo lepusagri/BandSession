@@ -33,7 +33,7 @@ pub struct CoverHit {
 
 fn client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
-        .user_agent(concat!("BandSession/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Proberaum23/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(25))
         .build()

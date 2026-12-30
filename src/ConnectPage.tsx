@@ -65,7 +65,7 @@ export function ConnectPage({
       <header className="topbar">
         <BackToSongButton back={back} />
         <div className="breadcrumb">
-          BandSession <span>/</span> <strong>{t('Connect')}</strong>
+          Proberaum23 <span>/</span> <strong>{t('Connect')}</strong>
         </div>
       </header>
       <div className="workspace settings-workspace">

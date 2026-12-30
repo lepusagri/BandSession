@@ -124,7 +124,7 @@ it('does not import unchanged files or overwrite intervening internal edits', as
   vi.mocked(invoke).mockReset();
   await expect(
     prepareExternalImport({ ...doc, gp: await pitchEdit(doc) }, 'loop:1', undefined, () => true),
-  ).rejects.toThrow('has since been changed in BandSession');
+  ).rejects.toThrow('has since been changed in Proberaum23');
   expect(invoke).not.toHaveBeenCalled();
   await expect(prepareExternalImport(doc, 'loop:2', undefined, () => true)).rejects.toThrow(
     'open this score in Guitar Pro first',

@@ -117,7 +117,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force installers/light | Out-Null
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
-          Copy-Item $setup.FullName "installers/light/BandSession-$version-Windows-x64-Light-Setup.exe"
+          Copy-Item $setup.FullName "installers/light/Proberaum23-$version-Windows-x64-Light-Setup.exe"
           Remove-Item src-tauri/target/release/bundle/nsis/*.exe
       - name: Add standard models and test the programs
         if: ${{ inputs.windows_offline }}
@@ -130,7 +130,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force installers/offline | Out-Null
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
-          Copy-Item $setup.FullName "installers/offline/BandSession-$version-Windows-x64-Offline-Setup.exe"
+          Copy-Item $setup.FullName "installers/offline/Proberaum23-$version-Windows-x64-Offline-Setup.exe"
       - name: Package checksums
         run: |
           Get-ChildItem installers -Recurse -File -Filter *.exe | ForEach-Object {
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: BandSession-Windows-x64-installers
+          name: Proberaum23-Windows-x64-installers
           path: installers/
           compression-level: 0
           retention-days: 30
@@ -199,7 +199,7 @@ jobs:
       - name: Verify installed light DEB
         run: |
           sudo apt-get install -y --reinstall ./installers/light/*.deb
-          home=/usr/lib/BandSession
+          home=/usr/lib/Proberaum23
           if find "$home" -iname 'python*' -o -name '*.py' | grep . || dpkg-deb -f installers/light/*.deb Depends | grep -i python; then
             echo "::error::The package still contains or needs Python"; exit 1
           fi
@@ -218,7 +218,7 @@ jobs:
       - name: Verify installed offline DEB
         run: |
           sudo apt-get install -y --reinstall ./installers/offline/*.deb
-          home=/usr/lib/BandSession
+          home=/usr/lib/Proberaum23
           if find "$home" -iname 'python*' -o -name '*.py' | grep . || dpkg-deb -f installers/offline/*.deb Depends | grep -i python; then
             echo "::error::The package still contains or needs Python"; exit 1
           fi
@@ -233,7 +233,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: BandSession-Linux-x64-installers
+          name: Proberaum23-Linux-x64-installers
           path: installers/
           compression-level: 0
           retention-days: 30
@@ -283,14 +283,14 @@ jobs:
         run: |
           sudo apt-get install -y ./installers/*.deb
           test -x /usr/bin/loopstudio || ls /usr/bin
-          file /usr/lib/BandSession/LoopStudio-runtime/loopstudio-analysis | grep -q aarch64
-          /usr/lib/BandSession/LoopStudio-runtime/runtime/ffmpeg -hide_banner -version | head -1
+          file /usr/lib/Proberaum23/LoopStudio-runtime/loopstudio-analysis | grep -q aarch64
+          /usr/lib/Proberaum23/LoopStudio-runtime/runtime/ffmpeg -hide_banner -version | head -1
       - name: Package checksums
         run: cd installers && sha256sum *.deb > SHA256SUMS.txt
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: BandSession-Linux-ARM64-installers
+          name: Proberaum23-Linux-ARM64-installers
           path: installers/
           compression-level: 0
           retention-days: 30
@@ -343,10 +343,10 @@ jobs:
             fi
             cp "$file" "upload/$name"
           done
-          cp docs/manual/BandSession-Handbuch.pdf upload/
+          cp docs/manual/Proberaum23-Handbuch.pdf upload/
           ls -la upload
           cat > notes.md <<NOTES
-          **Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band: zu Hause
+          **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band: zu Hause
           am eigenen Part üben, in der Probe alle Geräte im selben Takt, online zusammenspielen.
 
           - **Windows:** \`Light-Setup\` lädt die großen Analysemodelle bei Bedarf nach, \`Offline-Setup\` enthält sie.
@@ -354,7 +354,7 @@ jobs:
           - **Raspberry Pi 5:** Light-DEB für Raspberry Pi OS 64-Bit (ARM64).
           - **Android (Tablet-Vorschau):** APK für ARM64, installiert sich über ältere Vorschau-Versionen.
           - **iPhone/iPad:** unsignierte IPA; signiert wird beim Installieren, z. B. mit Sideloadly und kostenloser Apple-ID (läuft dann 7 Tage).
-          - **Handbuch:** \`BandSession-Handbuch.pdf\`, online in [MANUAL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/MANUAL.md).
+          - **Handbuch:** \`Proberaum23-Handbuch.pdf\`, online in [MANUAL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/MANUAL.md).
 
           Prüfsummen stehen in den SHA256SUMS-Dateien.
           NOTES
@@ -364,5 +364,5 @@ jobs:
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" upload/* --clobber
           else
-            gh release create "$tag" upload/* --target "$GITHUB_SHA" --title "BandSession $version" --notes-file notes.md "${flags[@]}"
+            gh release create "$tag" upload/* --target "$GITHUB_SHA" --title "Proberaum23 $version" --notes-file notes.md "${flags[@]}"
           fi

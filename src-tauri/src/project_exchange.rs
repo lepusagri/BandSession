@@ -548,7 +548,7 @@ pub struct ExportResult {
 /// Writes projects (and a setlist over them) to one pack file. `songs` lists the project paths of
 /// the setlist in order; without a setlist name `paths` are exported on their own.
 /// iOS: where an export goes. The app's Documents are shared with the Files app ("On My
-/// iPhone › BandSession"), so the file can be passed on from there (AirDrop, mail, a computer).
+/// iPhone › Proberaum23"), so the file can be passed on from there (AirDrop, mail, a computer).
 /// Answers a path in its export folder that is not taken yet.
 #[tauri::command]
 pub fn mobile_export_path(file_name: String) -> Result<String, String> {
@@ -563,7 +563,7 @@ pub fn mobile_export_path(file_name: String) -> Result<String, String> {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .filter(|name| !name.starts_with('.'))
-            .unwrap_or_else(|| "BandSession.lspack".into());
+            .unwrap_or_else(|| "Proberaum23.lspack".into());
         let path = Path::new(&name);
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         let ending = path.extension().unwrap_or_default().to_string_lossy();
@@ -769,8 +769,8 @@ pub(crate) fn write_pack(
 fn read_pack(path: &Path) -> Result<(ZipArchive<fs::File>, Pack), String> {
     let not_a_pack = || {
         crate::tr!(
-            "This is not a BandSession export file.",
-            "Das ist keine BandSession-Exportdatei."
+            "This is not a Proberaum23 export file.",
+            "Das ist keine Proberaum23-Exportdatei."
         )
         .to_owned()
     };
@@ -790,8 +790,8 @@ fn read_pack(path: &Path) -> Result<(ZipArchive<fs::File>, Pack), String> {
     }
     if pack.version != 1 {
         return Err(crate::tr!(
-            "This file comes from a newer BandSession version. Please update the app.",
-            "Diese Datei stammt aus einer neueren BandSession-Version. Bitte die App aktualisieren."
+            "This file comes from a newer Proberaum23 version. Please update the app.",
+            "Diese Datei stammt aus einer neueren Proberaum23-Version. Bitte die App aktualisieren."
         )
         .into());
     }

@@ -204,7 +204,7 @@ export function UsbPlaybackSettings({ settings, change, status }: Props) {
       </p>
       <p>
         {t(
-          'BandSession drives the interface itself, past Android’s audio. Song, stems and what you hear of yourself all go through it. Other apps cannot use the interface meanwhile.',
+          'Proberaum23 drives the interface itself, past Android’s audio. Song, stems and what you hear of yourself all go through it. Other apps cannot use the interface meanwhile.',
         )}
       </p>
       {running && (

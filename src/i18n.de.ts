@@ -24,10 +24,10 @@ export const de: Record<string, string> = {
   'Running now:': 'Läuft gerade:',
   'NAM through Apple Accelerate (matrix unit)': 'NAM über Apple Accelerate (Matrix-Rechenblock)',
   'Loops, lyrics, score and sound': 'Loops, Songtext, Noten und Klang',
-  'Please choose a BandSession export (.lspack).': 'Bitte eine BandSession-Exportdatei (.lspack) wählen.',
+  'Please choose a Proberaum23 export (.lspack).': 'Bitte eine Proberaum23-Exportdatei (.lspack) wählen.',
   'Copying the file into the app …': 'Datei wird in die App kopiert …',
-  'In the Files app under On My iPhone › BandSession › {folder} – share it from there.':
-    'In der Dateien-App unter Auf meinem iPhone › BandSession › {folder} – von dort teilen.',
+  'In the Files app under On My iPhone › Proberaum23 › {folder} – share it from there.':
+    'In der Dateien-App unter Auf meinem iPhone › Proberaum23 › {folder} – von dort teilen.',
   'This track has no tablature; it shows the notes.': 'Diese Spur hat keine Tabulatur; sie zeigt die Noten.',
   'The sound runs through the browser part of the app. With the audio engine, loops play without a gap and the pitch can be changed; without it the player plays and the pitch stays fixed.':
     'Der Ton läuft über den Browser-Teil der App. Mit der Audio-Engine spielen Loops ohne Lücke und die Tonhöhe lässt sich ändern; ohne sie spielt der Player und die Tonhöhe bleibt fest.',
@@ -79,8 +79,8 @@ export const de: Record<string, string> = {
   General: 'Allgemein',
   'Language of the app.': 'Sprache der App.',
   Playback: 'Wiedergabe',
-  'How BandSession plays the sound: through the browser, natively or with ASIO.':
-    'Wie BandSession den Ton ausgibt: über den Browser, nativ oder mit ASIO.',
+  'How Proberaum23 plays the sound: through the browser, natively or with ASIO.':
+    'Wie Proberaum23 den Ton ausgibt: über den Browser, nativ oder mit ASIO.',
   Recording: 'Aufnahme',
   'Inputs for takes and live monitoring.': 'Eingänge für Takes und Live-Mithören.',
   'Jam over the network': 'Jam über das Netz',
@@ -311,7 +311,7 @@ export const de: Record<string, string> = {
   'Loop: {loop} bars · score: {score} bars. Check for missing or extra bars.':
     'Loop: {loop} Takte · Partitur: {score} Takte. Fehlende oder zusätzliche Takte prüfen.',
   loops: 'Loops',
-  'BandSession project': 'BandSession-Projekt',
+  'Proberaum23 project': 'Proberaum23-Projekt',
   'Main voice': 'Hauptstimme',
   'Make the notes visible': 'Noten sichtbar machen',
   'MIDI / analysis': 'MIDI / Analyse',
@@ -536,8 +536,8 @@ export const de: Record<string, string> = {
   'Sheet music page {n}': 'Notenseite {n}',
   'Sheet music recognition is available in the desktop app.':
     'Die Notenerkennung ist in der Desktop-App verfügbar.',
-  'Sheet music recognition is not set up yet. Run {script} once in the BandSession folder (downloads about 160 MB of models) and restart the app.':
-    'Die Notenerkennung ist noch nicht eingerichtet. Einmal {script} im BandSession-Ordner ausführen (lädt etwa 160 MB Modelle) und die App neu starten.',
+  'Sheet music recognition is not set up yet. Run {script} once in the Proberaum23 folder (downloads about 160 MB of models) and restart the app.':
+    'Die Notenerkennung ist noch nicht eingerichtet. Einmal {script} im Proberaum23-Ordner ausführen (lädt etwa 160 MB Modelle) und die App neu starten.',
   'Sheet music recognition needs the desktop app; it is not available on phones and tablets yet.':
     'Die Notenerkennung braucht die Desktop-App; auf Handys und Tablets ist sie noch nicht verfügbar.',
   'Sheet music recognition needs the local desktop app.':
@@ -676,8 +676,8 @@ export const de: Record<string, string> = {
   'The score file could not be read.': 'Die Notendatei konnte nicht gelesen werden.',
   'The score has changed. Please save the current notes first.':
     'Die Partitur hat sich geändert. Bitte den aktuellen Notenstand zuerst speichern.',
-  'The score has since been changed in BandSession. Please open a new working copy in Guitar Pro. The previous external file is kept.':
-    'Die Partitur wurde inzwischen in BandSession geändert. Bitte eine neue Arbeitskopie in Guitar Pro öffnen. Die bisherige externe Datei bleibt erhalten.',
+  'The score has since been changed in Proberaum23. Please open a new working copy in Guitar Pro. The previous external file is kept.':
+    'Die Partitur wurde inzwischen in Proberaum23 geändert. Bitte eine neue Arbeitskopie in Guitar Pro öffnen. Die bisherige externe Datei bleibt erhalten.',
   'The score has tempo or time signature changes; check the alignment manually.':
     'Partitur enthält Tempo- oder Taktartwechsel; Zuordnung manuell prüfen.',
   'The score is not ready yet. Please let the editor finish loading or discard.':
@@ -686,8 +686,8 @@ export const de: Record<string, string> = {
   'The score length or the bar information is incomplete.':
     'Die Partiturlänge oder die Taktangaben sind unvollständig.',
   'The selected note is missing.': 'Die gewählte Note fehlt.',
-  'The standard models are ready. Please restart BandSession.':
-    'Standardmodelle sind bereit. BandSession bitte neu starten.',
+  'The standard models are ready. Please restart Proberaum23.':
+    'Standardmodelle sind bereit. Proberaum23 bitte neu starten.',
   'The time signatures of loop and score do not match yet.':
     'Taktart von Loop und Partitur stimmt noch nicht überein.',
   'The whole recognised score is taken over. Loop tempo, time signature and number of bars follow the score; the chosen start counts as its beginning. The previous score can be restored.':
@@ -930,8 +930,8 @@ export const de: Record<string, string> = {
   'Open from Jellyfin': 'Aus Jellyfin öffnen',
   'Sign out': 'Abmelden',
   'Checking the sign-in …': 'Anmeldung wird geprüft …',
-  'BandSession fetches the chosen video from your Jellyfin server and opens it like a local file. Only a sign-in token is stored on this device, not the password.':
-    'BandSession holt das gewählte Video von deinem Jellyfin-Server und öffnet es wie eine lokale Datei. Auf diesem Gerät wird nur ein Anmelde-Token gespeichert, nicht das Passwort.',
+  'Proberaum23 fetches the chosen video from your Jellyfin server and opens it like a local file. Only a sign-in token is stored on this device, not the password.':
+    'Proberaum23 holt das gewählte Video von deinem Jellyfin-Server und öffnet es wie eine lokale Datei. Auf diesem Gerät wird nur ein Anmelde-Token gespeichert, nicht das Passwort.',
   'Server address': 'Serveradresse',
   'User name': 'Benutzername',
   Password: 'Passwort',
@@ -942,8 +942,8 @@ export const de: Record<string, string> = {
   'Search all libraries …': 'In allen Bibliotheken suchen …',
   'Loading …': 'Wird geladen …',
   'Nothing to show here.': 'Hier gibt es nichts anzuzeigen.',
-  'The format {format} may not play in BandSession.':
-    'Das Format {format} wird in BandSession eventuell nicht abgespielt.',
+  'The format {format} may not play in Proberaum23.':
+    'Das Format {format} wird in Proberaum23 eventuell nicht abgespielt.',
   'format?': 'Format?',
   'Showing {shown} of {total}. Use the search to narrow it down.':
     '{shown} von {total} angezeigt. Grenze die Auswahl mit der Suche ein.',
@@ -992,8 +992,8 @@ export const de: Record<string, string> = {
   'No MIDI device found. Plug one in; it is detected automatically.':
     'Kein MIDI-Gerät gefunden. Schließe eins an; es wird automatisch erkannt.',
   'MIDI control': 'MIDI-Steuerung',
-  'Control BandSession with a MIDI device (foot switch, pad, keyboard)':
-    'BandSession mit einem MIDI-Gerät steuern (Fußschalter, Pad, Keyboard)',
+  'Control Proberaum23 with a MIDI device (foot switch, pad, keyboard)':
+    'Proberaum23 mit einem MIDI-Gerät steuern (Fußschalter, Pad, Keyboard)',
   'Click “Assign” and press a key, pad or pedal on your device. The controls work in the practice room, like the keyboard shortcuts.':
     'Klicke auf „Zuweisen“ und drücke eine Taste, ein Pad oder ein Pedal an deinem Gerät. Die Steuerung wirkt im Übungsraum, wie die Tastaturkürzel.',
   'Press a control …': 'Bedienelement drücken …',
@@ -1081,8 +1081,8 @@ export const de: Record<string, string> = {
   'Sound on this device too (otherwise only picture, notes and lyrics follow the master, and the separated tracks are not transferred)':
     'Ton auch auf diesem Gerät (sonst folgen nur Bild, Noten und Songtext dem Master, und die getrennten Spuren werden nicht übertragen)',
   'Loading the separated tracks …': 'Getrennte Spuren werden geladen …',
-  'Rehearsal needs access to the local network. Please allow "Nearby devices" for BandSession in the Android settings (Apps → BandSession → Permissions).':
-    'Die Probe braucht Zugriff auf das lokale Netzwerk. Bitte in den Android-Einstellungen für BandSession „Geräte in der Nähe“ erlauben (Apps → BandSession → Berechtigungen).',
+  'Rehearsal needs access to the local network. Please allow "Nearby devices" for Proberaum23 in the Android settings (Apps → Proberaum23 → Permissions).':
+    'Die Probe braucht Zugriff auf das lokale Netzwerk. Bitte in den Android-Einstellungen für Proberaum23 „Geräte in der Nähe“ erlauben (Apps → Proberaum23 → Berechtigungen).',
   'In the rehearsal the master controls playback.': 'In der Probe steuert der Master die Wiedergabe.',
   'Score tracks and separated tracks': 'Notenspuren und getrennte Spuren',
   '{count} set by hand': '{count} von Hand gesetzt',
@@ -1375,7 +1375,7 @@ export const de: Record<string, string> = {
   'Reading the file …': 'Datei wird gelesen …',
   'This file says nothing about its gear or who made it.':
     'In dieser Datei stehen keine Angaben zu Gerät oder Ersteller.',
-  'In BandSession': 'In BandSession',
+  'In Proberaum23': 'In Proberaum23',
   'Tone chosen': 'Klang gewählt',
   'Tone measured': 'Klang gemessen',
   'Cannot be judged': 'Nicht einschätzbar',
@@ -1398,8 +1398,8 @@ export const de: Record<string, string> = {
   'Sounds in the preset (scene 1)': 'Im Preset (Szene 1) klingt',
   'Amp model of this scene': 'Amp-Modell dieser Szene',
   'Scene marks: change the sound earlier (ms)': 'Szenen-Marken: Klang früher umschalten (ms)',
-  'Scene marks in the song switch the guitar sound inside BandSession; this lead time makes the new scene sound on the beat.':
-    'Szenen-Marken im Song schalten den Gitarrenklang in BandSession um; mit diesem Vorlauf klingt die neue Szene genau auf dem Schlag.',
+  'Scene marks in the song switch the guitar sound inside Proberaum23; this lead time makes the new scene sound on the beat.':
+    'Szenen-Marken im Song schalten den Gitarrenklang in Proberaum23 um; mit diesem Vorlauf klingt die neue Szene genau auf dem Schlag.',
   'Scene {n}': 'Szene {n}',
   'Scene marks': 'Szenen-Marken',
   'Places in the song where the guitar sound changes to another preset or scene.':
@@ -1488,9 +1488,9 @@ export const de: Record<string, string> = {
   'Hear this input live through its chain': 'Diesen Eingang live durch seine Kette hören',
   'Switch off direct monitoring on the interface, or you hear yourself twice.':
     'Direct Monitoring am Interface ausschalten, sonst hörst du dich doppelt.',
-  'Recording and monitoring need the microphone. Please allow it for BandSession in the Android settings (Apps → BandSession → Permissions).':
-    'Aufnehmen und Mithören brauchen das Mikrofon. Bitte erlaube es für BandSession in den Android-Einstellungen (Apps → BandSession → Berechtigungen).',
-  'Practise with BandSession': 'Mit BandSession üben',
+  'Recording and monitoring need the microphone. Please allow it for Proberaum23 in the Android settings (Apps → Proberaum23 → Permissions).':
+    'Aufnehmen und Mithören brauchen das Mikrofon. Bitte erlaube es für Proberaum23 in den Android-Einstellungen (Apps → Proberaum23 → Berechtigungen).',
+  'Practise with Proberaum23': 'Mit Proberaum23 üben',
   'Enter the code shown on the master under Connect → Practise in a browser, or scan its QR code.':
     'Gib den Code ein, den der Master unter Verbinden → Im Browser üben zeigt, oder scanne seinen QR-Code.',
   Code: 'Code',
@@ -1502,12 +1502,12 @@ export const de: Record<string, string> = {
     'Dieses Gerät ist der Master. Beitrittscode zeigen oder Master beenden.',
   'Make this device the master: tablets and browsers in the WLAN can follow it.':
     'Dieses Gerät zum Master machen: Tablets und Browser im WLAN können ihm folgen.',
-  'Tablets with BandSession: {count}': 'Tablets mit BandSession: {count}',
+  'Tablets with Proberaum23: {count}': 'Tablets mit Proberaum23: {count}',
   'Browsers: {count}': 'Browser: {count}',
   'Web access is not running.': 'Der Web-Zugang läuft nicht.',
   'Web access could not be started: {reason}': 'Der Web-Zugang konnte nicht starten: {reason}',
-  'Tablets with BandSession join under Connect → Rehearsal or find the master by themselves.':
-    'Tablets mit BandSession treten unter Verbinden → Probe bei oder finden den Master von selbst.',
+  'Tablets with Proberaum23 join under Connect → Rehearsal or find the master by themselves.':
+    'Tablets mit Proberaum23 treten unter Verbinden → Probe bei oder finden den Master von selbst.',
   'PRACTICE SETTINGS STAY IN THIS BROWSER': 'ÜBUNGSEINSTELLUNGEN BLEIBEN IN DIESEM BROWSER',
   'FROM THE MASTER': 'VOM MASTER',
   'Choose a song to practise.': 'Wähle einen Song zum Üben.',
@@ -1521,14 +1521,14 @@ export const de: Record<string, string> = {
   'Storage used in this browser: {size}': 'Belegter Speicher in diesem Browser: {size}',
   Practice: 'Üben',
   'The master answered with an error ({status}).': 'Der Master hat mit einem Fehler geantwortet ({status}).',
-  'The master cannot be reached. Is BandSession running there, in the same network?':
-    'Der Master ist nicht erreichbar. Läuft BandSession dort, im selben Netzwerk?',
+  'The master cannot be reached. Is Proberaum23 running there, in the same network?':
+    'Der Master ist nicht erreichbar. Läuft Proberaum23 dort, im selben Netzwerk?',
   'QR code for {address}': 'QR-Code für {address}',
   'Web access': 'Web-Zugang',
   'Server on': 'Server an',
   'Other devices in this network practise with the projects of this device in a browser – phones, tablets and laptops, without installing anything. Projects stay here and are not changed; everyone’s practice settings stay in their own browser.':
     'Andere Geräte in diesem Netzwerk üben im Browser mit den Projekten dieses Geräts – Handys, Tablets und Laptops, ohne Installation. Die Projekte bleiben hier und werden nicht verändert; die Übungseinstellungen bleiben im Browser des jeweiligen Geräts.',
-  'Scan to open BandSession in a browser': 'Scannen, um BandSession im Browser zu öffnen',
+  'Scan to open Proberaum23 in a browser': 'Scannen, um Proberaum23 im Browser zu öffnen',
   'Network address': 'Netzwerkadresse',
   'New code': 'Neuer Code',
   'This device is not connected to a network.': 'Dieses Gerät ist mit keinem Netzwerk verbunden.',
@@ -1553,8 +1553,8 @@ export const de: Record<string, string> = {
   'Jam session over the network': 'Jam-Session übers Netz',
   'Plugin loopstudio-jam not installed': 'Plugin loopstudio-jam nicht installiert',
   'Plugin loopstudio-jam': 'Plugin loopstudio-jam',
-  'Play together with people in other places. The other side can use BandSession or plain JackTrip. The plugin only runs during a session.':
-    'Gemeinsam spielen mit Leuten an anderen Orten. Die Gegenseite kann BandSession oder das normale JackTrip nutzen. Das Plugin läuft nur während einer Session.',
+  'Play together with people in other places. The other side can use Proberaum23 or plain JackTrip. The plugin only runs during a session.':
+    'Gemeinsam spielen mit Leuten an anderen Orten. Die Gegenseite kann Proberaum23 oder das normale JackTrip nutzen. Das Plugin läuft nur während einer Session.',
   'Address of the other side': 'Adresse der Gegenseite',
   'e.g. jam.example.org or 84.152.17.3': 'z. B. jam.example.org oder 84.152.17.3',
   Port: 'Port',
@@ -1581,8 +1581,8 @@ export const de: Record<string, string> = {
   'Connecting to {host} …': 'Verbinde mit {host} …',
   Lost: 'Verloren',
   Dropouts: 'Aussetzer',
-  'Other side without BandSession: start JackTrip like this':
-    'Gegenseite ohne BandSession: JackTrip so starten',
+  'Other side without Proberaum23: start JackTrip like this':
+    'Gegenseite ohne Proberaum23: JackTrip so starten',
   Copy: 'Kopieren',
   Copied: 'Kopiert',
   'Whoever waits must open UDP port {port} in the router. Replace <IP> with this computer’s internet address.':
@@ -1604,8 +1604,8 @@ export const de: Record<string, string> = {
   'Jam · connected with {peer} · {ms} ms': 'Jam · verbunden mit {peer} · {ms} ms',
   'USB audio needs the Android app.': 'USB-Audio braucht die Android-App.',
   'No USB audio interface is connected.': 'Es ist kein USB-Audio-Interface angeschlossen.',
-  'BandSession was not allowed to use the USB interface.':
-    'BandSession hat keine Erlaubnis für das USB-Interface bekommen.',
+  'Proberaum23 was not allowed to use the USB interface.':
+    'Proberaum23 hat keine Erlaubnis für das USB-Interface bekommen.',
   both: 'beide',
   'Out {channels} × {bits} bit': 'Aus {channels} × {bits} bit',
   'In {channels} × {bits} bit': 'Ein {channels} × {bits} bit',
@@ -1637,8 +1637,8 @@ export const de: Record<string, string> = {
   'Running · latency ≈ {ms} ms · real time {realtime} · effects load {load} %':
     'Läuft · Latenz ≈ {ms} ms · Echtzeit {realtime} · Effekt-Last {load} %',
   'Starts when a song is opened.': 'Startet, sobald ein Song geöffnet ist.',
-  'BandSession drives the interface itself, past Android’s audio. Song, stems and what you hear of yourself all go through it. Other apps cannot use the interface meanwhile.':
-    'BandSession steuert das Interface selbst, an Androids Audio vorbei. Song, Stems und das Mithören laufen gemeinsam darüber. Andere Apps können das Interface so lange nicht nutzen.',
+  'Proberaum23 drives the interface itself, past Android’s audio. Song, stems and what you hear of yourself all go through it. Other apps cannot use the interface meanwhile.':
+    'Proberaum23 steuert das Interface selbst, an Androids Audio vorbei. Song, Stems und das Mithören laufen gemeinsam darüber. Andere Apps können das Interface so lange nicht nutzen.',
   'With USB direct you hear these inputs live through their sound; takes cannot be recorded with it yet.':
     'Mit USB direkt hörst du diese Eingänge live mit ihrem Sound; Takes lassen sich damit noch nicht aufnehmen.',
   'Real time: AAudio is missing.': 'Echtzeit: AAudio fehlt.',
@@ -1851,7 +1851,7 @@ export const de: Record<string, string> = {
     'Klang: {presets} Presets, {files} Dateien – neu hier: {newPresets} Presets, {newFiles} Dateien',
   'Include your recorded takes – {size}': 'Eigene Aufnahmen (Takes) mitnehmen – {size}',
   'Keep the existing one': 'Vorhandenes behalten',
-  'BandSession export': 'BandSession-Export',
+  'Proberaum23 export': 'Proberaum23-Export',
   'One file with recording, loops, notes, lyrics and tracks – {size}.':
     'Eine Datei mit Aufnahme, Loops, Noten, Songtext und Spuren – {size}.',
   'One file with the setlist and all its projects': 'Eine Datei mit der Setlist und allen ihren Projekten',
@@ -2017,8 +2017,8 @@ export const de: Record<string, string> = {
     'Audio oder Video. Die Datei wird ins Projekt kopiert, das Original bleibt unverändert.',
   'Current recording': 'Aktuelle Aufnahme',
   'Add lyrics': 'Songtext hinzufügen',
-  'Paste the text, load a file or search LRCLIB. Without time markers, BandSession can set them.':
-    'Text einfügen, eine Datei laden oder in LRCLIB suchen. Fehlen die Zeitmarken, kann BandSession sie setzen.',
+  'Paste the text, load a file or search LRCLIB. Without time markers, Proberaum23 can set them.':
+    'Text einfügen, eine Datei laden oder in LRCLIB suchen. Fehlen die Zeitmarken, kann Proberaum23 sie setzen.',
   '{count} lines': '{count} Zeilen',
   'Lyrics taken over without markers.': 'Songtext ohne Zeitmarken übernommen.',
   'Then sync automatically': 'Danach automatisch synchronisieren',
@@ -2084,15 +2084,15 @@ export const de: Record<string, string> = {
   Queue: 'Warteschlange',
   Compute: 'Rechnen',
   Fetch: 'Abholen',
-  'Connect this device with BandSession on your PC first.':
-    'Verbinde dieses Gerät zuerst mit BandSession auf deinem PC.',
+  'Connect this device with Proberaum23 on your PC first.':
+    'Verbinde dieses Gerät zuerst mit Proberaum23 auf deinem PC.',
   'Separate on the PC': 'Am PC trennen lassen',
   'Detect notes on the PC': 'Am PC erkennen lassen',
   'Model as set on the PC.': 'Modell wie am PC eingestellt.',
   'Computed on {name}. You can keep practising; the tracks appear in the mixer when they are ready.':
     'Gerechnet wird auf {name}. Du kannst weiter üben; die Spuren erscheinen im Mixer, sobald sie da sind.',
-  'Tracks and notes are computed on your PC. Connect this device with BandSession on your PC first.':
-    'Spuren und Noten werden auf deinem PC berechnet. Verbinde dieses Gerät zuerst mit BandSession auf deinem PC.',
+  'Tracks and notes are computed on your PC. Connect this device with Proberaum23 on your PC first.':
+    'Spuren und Noten werden auf deinem PC berechnet. Verbinde dieses Gerät zuerst mit Proberaum23 auf deinem PC.',
   'Sent to {name}: {passage}.': 'An {name} gesendet: {passage}.',
   'Choose this passage and fetch the result': 'Diesen Abschnitt wählen und das Ergebnis abholen',
   'Computed on {name}. The recording is sent there once; you can keep practising meanwhile.':
@@ -2114,8 +2114,8 @@ export const de: Record<string, string> = {
   'Check connection': 'Verbindung prüfen',
   Disconnect: 'Trennen',
   'Search again': 'Erneut suchen',
-  'Switch on the PC home service in BandSession on your PC (Global settings) and enter the device code shown there.':
-    'Schalte in BandSession auf deinem PC den PC-Heimdienst ein (Globale Einstellungen) und gib den dort angezeigten Gerätecode ein.',
+  'Switch on the PC home service in Proberaum23 on your PC (Global settings) and enter the device code shown there.':
+    'Schalte in Proberaum23 auf deinem PC den PC-Heimdienst ein (Globale Einstellungen) und gib den dort angezeigten Gerätecode ein.',
   'No PC found in this network.': 'Kein PC in diesem Netz gefunden.',
   'Address of the PC': 'Adresse des PCs',
   'Connecting …': 'Verbinde …',
@@ -2207,8 +2207,8 @@ export const de: Record<string, string> = {
   'Guitar Pro or MIDI. Sync it with the recording on the Notes page.':
     'Guitar Pro oder MIDI. Mit der Aufnahme synchronisierst du sie auf der Seite „Noten“.',
   'No PC connected yet': 'Noch kein PC verbunden',
-  'No score file? Just skip. In the next step BandSession can work out the instruments.':
-    'Keine Notendatei? Einfach überspringen. Im nächsten Schritt kann BandSession die Instrumente heraushören.',
+  'No score file? Just skip. In the next step Proberaum23 can work out the instruments.':
+    'Keine Notendatei? Einfach überspringen. Im nächsten Schritt kann Proberaum23 die Instrumente heraushören.',
   'Send the recording to the PC': 'Aufnahme an den PC schicken',
   'Send to the PC': 'An PC senden',
   'Send to the PC and sync': 'An PC senden und synchronisieren',
@@ -2224,8 +2224,8 @@ export const de: Record<string, string> = {
   'The PC separates the tracks': 'PC trennt die Spuren',
   'The tracks are here and the notes are synced.': 'Die Spuren sind da und die Noten synchronisiert.',
   'The tracks are here.': 'Die Spuren sind da.',
-  'The tracks are separated by BandSession on your PC. Connect this device with it once.':
-    'Die Spuren trennt BandSession auf deinem PC. Verbinde dieses Gerät einmal damit.',
+  'The tracks are separated by Proberaum23 on your PC. Connect this device with it once.':
+    'Die Spuren trennt Proberaum23 auf deinem PC. Verbinde dieses Gerät einmal damit.',
   'Then the Lyrics page opens.': 'Danach öffnet sich die Seite „Songtext“.',
   'Then your score file is synced with the separated tracks. If you skip, it is synced with the whole recording, which is less precise.':
     'Danach wird deine Notendatei mit den getrennten Spuren synchronisiert. Überspringst du, wird sie mit der ganzen Aufnahme synchronisiert, das ist ungenauer.',
@@ -2252,8 +2252,8 @@ export const de: Record<string, string> = {
   'Sending MIDI is not available in this version of the app yet.':
     'In dieser Version der App kann noch kein MIDI gesendet werden.',
   'Send the MIDI tracks of a song while it plays': 'MIDI-Spuren eines Songs beim Abspielen senden',
-  'MIDI tracks name an output such as “FM3”. Choose here which MIDI port of this device it is. MIDI only goes to external devices; nothing of it sounds in BandSession.':
-    'MIDI-Spuren nennen einen Ausgang wie „FM3“. Hier legst du fest, welcher MIDI-Anschluss dieses Geräts das ist. MIDI geht nur an externe Geräte; in BandSession selbst erklingt davon nichts.',
+  'MIDI tracks name an output such as “FM3”. Choose here which MIDI port of this device it is. MIDI only goes to external devices; nothing of it sounds in Proberaum23.':
+    'MIDI-Spuren nennen einen Ausgang wie „FM3“. Hier legst du fest, welcher MIDI-Anschluss dieses Geräts das ist. MIDI geht nur an externe Geräte; in Proberaum23 selbst erklingt davon nichts.',
   'No MIDI output found. Plug in a device and search again.':
     'Kein MIDI-Ausgang gefunden. Gerät anschließen und erneut suchen.',
   'MIDI port': 'MIDI-Anschluss',
@@ -2281,8 +2281,8 @@ export const de: Record<string, string> = {
     'Takt 1 der MIDI-Spuren beginnt an der aktuellen Stelle der Aufnahme',
   Here: 'Hier',
   'Tempo factor (%)': 'Tempofaktor (%)',
-  'MIDI tracks play with the song and go to external devices: commands for an effects unit (program and controller changes), drums for an e-drum module, keys for a keyboard. Nothing of it sounds in BandSession.':
-    'MIDI-Spuren laufen mit dem Song und gehen an externe Geräte: Befehle für ein Effektgerät (Program und Control Change), Drums für ein E-Drum-Modul, Keys für ein Keyboard. In BandSession selbst erklingt davon nichts.',
+  'MIDI tracks play with the song and go to external devices: commands for an effects unit (program and controller changes), drums for an e-drum module, keys for a keyboard. Nothing of it sounds in Proberaum23.':
+    'MIDI-Spuren laufen mit dem Song und gehen an externe Geräte: Befehle für ein Effektgerät (Program und Control Change), Drums für ein E-Drum-Modul, Keys für ein Keyboard. In Proberaum23 selbst erklingt davon nichts.',
   'Take over a MIDI file made for the song, or add a track and set commands by hand.':
     'Übernimm eine MIDI-Datei, die zum Song passt, oder lege eine Spur an und setze Befehle von Hand.',
   Bar: 'Takt',
@@ -2458,8 +2458,8 @@ export const de: Record<string, string> = {
   'More about {name}': 'Mehr zu {name}',
   'No project matches this search.': 'Kein Projekt passt zu dieser Suche.',
   'Which song do you want to practise?': 'Welchen Song willst du üben?',
-  'Take a recording, and BandSession makes a project of it.':
-    'Nimm eine Aufnahme, und BandSession macht ein Projekt daraus.',
+  'Take a recording, and Proberaum23 makes a project of it.':
+    'Nimm eine Aufnahme, und Proberaum23 macht ein Projekt daraus.',
   'Project folders are saved in the desktop app.': 'Projektordner werden in der Desktop-App gespeichert.',
   '{percent} % tempo': '{percent} % Tempo',
   'Go on practising {name}': '{name} weiterüben',

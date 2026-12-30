@@ -59,7 +59,7 @@ export async function prepareExternalImport(
   if ((await gpHash(document.gp)) !== edit.baselineHash)
     throw new Error(
       t(
-        'The score has since been changed in BandSession. Please open a new working copy in Guitar Pro. The previous external file is kept.',
+        'The score has since been changed in Proberaum23. Please open a new working copy in Guitar Pro. The previous external file is kept.',
       ),
     );
   assertCurrent(isCurrent);

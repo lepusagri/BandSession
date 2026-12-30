@@ -82,7 +82,7 @@ fn host_name() -> String {
         .ok()
         .map(|n| n.trim().to_owned())
         .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| "BandSession".into())
+        .unwrap_or_else(|| "Proberaum23".into())
 }
 
 pub(crate) fn new_token() -> String {

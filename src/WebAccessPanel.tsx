@@ -136,7 +136,7 @@ export function WebAccessPanel() {
             <div className="web-join-box">
               <QrCode text={joinUrl(info, shownAddress)} />
               <div>
-                <p className="analysis-hint">{t('Scan to open BandSession in a browser')}</p>
+                <p className="analysis-hint">{t('Scan to open Proberaum23 in a browser')}</p>
                 <strong className="web-address">
                   {shownAddress}:{info.port}
                 </strong>

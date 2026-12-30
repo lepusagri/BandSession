@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 import { t } from './i18n';
 
 /**
- * Jam sessions: playing together over the network with BandSession or JackTrip on the other side
+ * Jam sessions: playing together over the network with Proberaum23 or JackTrip on the other side
  * (Rust: `src-tauri/src/jam.rs`, plugin program `native-jam`). Connecting and setting up happen
  * in the global settings; the practice room only shows the other side's level and the status.
  */

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "BandSession",
+  "productName": "Proberaum23",
   "version": "0.9.10",
   "identifier": "local.loopstudio.desktop",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "BandSession \u00b7 Üben. Proben. Zusammenspielen.",
+        "title": "Proberaum23 \u00b7 Üben. Proben. Zusammenspielen.",
         "width": 1440,
         "height": 960,
         "minWidth": 900,

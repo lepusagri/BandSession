@@ -164,7 +164,7 @@ export function ProjectHome({
     try {
       const path = await open({
         multiple: false,
-        filters: [{ name: t('BandSession project'), extensions: ['loopstudio'] }],
+        filters: [{ name: t('Proberaum23 project'), extensions: ['loopstudio'] }],
       });
       if (typeof path === 'string') onOpen(path);
     } catch (e) {
@@ -569,7 +569,7 @@ export function ProjectHome({
           !busy && (
             <section className="library-start">
               <h2>{t('Which song do you want to practise?')}</h2>
-              <p>{t('Take a recording, and BandSession makes a project of it.')}</p>
+              <p>{t('Take a recording, and Proberaum23 makes a project of it.')}</p>
               <div>
                 {[fromRecording, fromJellyfin, mobileApp ? fromPc : fromFolder, fromPack].map(
                   (action, index) => (

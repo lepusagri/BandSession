@@ -1,4 +1,4 @@
-/** BandSession mark: a loop arrow around three level bars. */
+/** Proberaum23 mark: a loop arrow around three level bars. */
 export function BrandLogo({ size = 38 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">

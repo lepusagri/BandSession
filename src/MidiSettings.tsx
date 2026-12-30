@@ -63,7 +63,7 @@ export function MidiSettings({
             onPrefs({ ...prefs, enabled: e.target.checked });
           }}
         />
-        {t('Control BandSession with a MIDI device (foot switch, pad, keyboard)')}
+        {t('Control Proberaum23 with a MIDI device (foot switch, pad, keyboard)')}
       </label>
       {statusText && (
         <p role="status">

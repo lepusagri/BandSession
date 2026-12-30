@@ -294,7 +294,7 @@ export async function ensureLocalNetwork(): Promise<boolean> {
   }
   set({
     error: t(
-      'Rehearsal needs access to the local network. Please allow "Nearby devices" for BandSession in the Android settings (Apps → BandSession → Permissions).',
+      'Rehearsal needs access to the local network. Please allow "Nearby devices" for Proberaum23 in the Android settings (Apps → Proberaum23 → Permissions).',
     ),
   });
   return false;

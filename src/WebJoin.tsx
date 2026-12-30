@@ -50,7 +50,7 @@ export function WebJoin({ onJoined }: { onJoined: () => void }) {
         <span className="brand-icon">
           <BrandLogo />
         </span>
-        <h1>{t('Practise with BandSession')}</h1>
+        <h1>{t('Practise with Proberaum23')}</h1>
         <p>
           {t(
             'Enter the code shown on the master under Connect → Practise in a browser, or scan its QR code.',

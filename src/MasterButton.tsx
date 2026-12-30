@@ -43,7 +43,7 @@ export function useMaster(onError: (message: string) => void) {
   async function start() {
     setBusy(true);
     try {
-      await startMaster(bandDeviceName() || 'BandSession');
+      await startMaster(bandDeviceName() || 'Proberaum23');
       const now = bandState();
       if (now.role !== 'master') {
         if (now.error) onError(now.error);
@@ -77,14 +77,14 @@ export function MasterJoin({ state, onStop }: { state: MasterState; onStop?: () 
   return (
     <div className="master-join">
       <p>
-        {t('Tablets with BandSession: {count}', { count: devices })} ·{' '}
+        {t('Tablets with Proberaum23: {count}', { count: devices })} ·{' '}
         {t('Browsers: {count}', { count: browsers })}
       </p>
       {web?.running && shownAddress ? (
         <div className="web-join-box">
           <QrCode text={joinUrl(web, shownAddress)} />
           <div>
-            <p className="analysis-hint">{t('Scan to open BandSession in a browser')}</p>
+            <p className="analysis-hint">{t('Scan to open Proberaum23 in a browser')}</p>
             <strong className="web-address">
               {shownAddress}:{web.port}
             </strong>
@@ -108,7 +108,7 @@ export function MasterJoin({ state, onStop }: { state: MasterState; onStop?: () 
         <p className="analysis-hint">{t('Web access is not running.')}</p>
       )}
       <p className="analysis-hint">
-        {t('Tablets with BandSession join under Connect → Rehearsal or find the master by themselves.')}
+        {t('Tablets with Proberaum23 join under Connect → Rehearsal or find the master by themselves.')}
       </p>
       <button
         className="button subtle"

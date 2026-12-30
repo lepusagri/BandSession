@@ -7,7 +7,7 @@
 // CHROME may name the browser; otherwise google-chrome / chromium are tried.
 // Layout: dark cover with logo, name, version and the intro; contents; each chapter on a new page;
 // footer "<Name> Handbuch · page/pages". The product name comes from the first heading
-// ("# LoopStudio – Handbuch"), so the same script serves BandSession.
+// ("# LoopStudio – Handbuch"), so the same script serves Proberaum23.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

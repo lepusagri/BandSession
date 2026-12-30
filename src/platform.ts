@@ -1,7 +1,7 @@
 // Mobile preview capabilities are explicit so desktop-only actions stay honest.
 
 /**
- * BandSession in a browser, served by a master device's web access (`web_access.rs`): the master
+ * Proberaum23 in a browser, served by a master device's web access (`web_access.rs`): the master
  * marks the page it serves with this meta tag.
  */
 export const webClient =

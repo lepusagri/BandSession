@@ -63,6 +63,8 @@ HOMR_MODELS = {
 }
 # Ubuntu 24.04 packages of the DEB; FFmpeg and all other libraries are inside the package.
 DEB_DEPENDS = ["libwebkit2gtk-4.1-0", "libgtk-3-0t64", "libgomp1", "libstdc++6", "libasound2t64", "libgl1", "ocl-icd-libopencl1"]
+# Packages of the former names; all of them install /usr/bin/loopstudio.
+OLD_PACKAGES = ["band-session", "loop-studio"]
 
 # Waits between download attempts. Mirrors such as gyan.dev answer 503 now and then; a retry
 # saves a whole installer build.
@@ -195,7 +197,7 @@ def stage_openvino():
     unpacked = CACHE / f"openvino-{SYSTEM}"
     extract(archive, unpacked)
     for file in (unpacked / "openvino/libs").iterdir():
-        # Only CPU and Intel GPU are exposed by BandSession, not Intel NPU; no linker libraries.
+        # Only CPU and Intel GPU are exposed by Proberaum23, not Intel NPU; no linker libraries.
         if file.is_file() and "npu" not in file.name.lower() and file.suffix.lower() not in (".lib", ".a"):
             copy(file, ANALYSIS / "runtime/openvino-2026.4.1" / file.name)
     for file in (unpacked / "openvino-2026.4.1.dist-info").rglob("*"):
@@ -289,7 +291,7 @@ def prepare(models):
         # The hooks remove the Python runtime that versions up to 0.9.7 installed.
         config["bundle"]["windows"] = {"bundleVCRuntime": True, "nsis": {"installMode": "currentUser", "languages": ["German", "English"], "displayLanguageSelector": True, "installerHooks": "./windows/hooks.nsh"}}
     else:
-        config["bundle"]["linux"] = {"appimage": {"bundleMediaFramework": True}, "deb": {"depends": DEB_DEPENDS}}
+        config["bundle"]["linux"] = {"appimage": {"bundleMediaFramework": True}, "deb": {"depends": DEB_DEPENDS, "conflicts": OLD_PACKAGES, "replaces": OLD_PACKAGES}}
     (STAGE / f"tauri-{flavor}.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     size = sum(path.stat().st_size for path in RES.rglob("*") if path.is_file())
     print(f"Installer resources staged ({flavor}, {size / 1e6:.0f} MB)", flush=True)

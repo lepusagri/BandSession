@@ -1,5 +1,5 @@
 name: Build iOS device app (unsigned IPA)
-# Builds BandSession for a real iPhone/iPad (arm64) without a developer account. The IPA is
+# Builds Proberaum23 for a real iPhone/iPad (arm64) without a developer account. The IPA is
 # unsigned: Sideloadly (Windows) or AltStore signs it with a free Apple ID while installing
 # (the app then runs for 7 days). See IOS.md.
 on:
@@ -89,11 +89,11 @@ jobs:
           rm -rf ipa && mkdir -p ipa/Payload installers/ios
           ditto "$app" "ipa/Payload/$(basename "$app")"
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
-          (cd ipa && zip -qry "../installers/ios/BandSession-$version-iOS-unsigned.ipa" Payload)
+          (cd ipa && zip -qry "../installers/ios/Proberaum23-$version-iOS-unsigned.ipa" Payload)
           ls -la installers/ios
       - uses: actions/upload-artifact@v6
         with:
-          name: BandSession-ios-device-ipa
+          name: Proberaum23-ios-device-ipa
           path: installers/ios/
           retention-days: 14
   # Only the IPA as a pre-release, without raising the version (the artifact host is not
@@ -107,7 +107,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: BandSession-ios-device-ipa
+          name: Proberaum23-ios-device-ipa
           path: ipa
       - name: Publish pre-release
         env:
@@ -117,5 +117,5 @@ jobs:
           tag="ios-${GITHUB_SHA::7}"
           gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
           gh release create "$tag" ipa/*.ipa -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
-            --title "BandSession iPhone build ($GITHUB_REF_NAME, ${GITHUB_SHA::7})" \
+            --title "Proberaum23 iPhone build ($GITHUB_REF_NAME, ${GITHUB_SHA::7})" \
             --notes "Unsigned IPA of $GITHUB_REF_NAME at ${GITHUB_SHA::7}. Install with Sideloadly or AltStore (see IOS.md)."

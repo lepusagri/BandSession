@@ -5,7 +5,7 @@ import { isMasterLoop, mergeLocal, stableJson, textHash, type LocalProject } fro
 import { t } from './i18n';
 
 /**
- * BandSession in a browser, served by a master device (see `web_access.rs`): projects come from
+ * Proberaum23 in a browser, served by a master device (see `web_access.rs`): projects come from
  * the master and are only read; the practice state is kept in this browser.
  */
 export { webClient } from './platform';
@@ -47,7 +47,7 @@ async function request(path: string): Promise<Response> {
   try {
     response = await fetch(path, { headers: { 'X-LoopStudio-Token': webToken() ?? '' } });
   } catch {
-    throw new Error(t('The master cannot be reached. Is BandSession running there, in the same network?'));
+    throw new Error(t('The master cannot be reached. Is Proberaum23 running there, in the same network?'));
   }
   if (!response.ok) throw await failure(response);
   return response;
@@ -75,7 +75,7 @@ export async function webLogin(code: string): Promise<void> {
   try {
     response = await fetch(`/api/login?code=${encodeURIComponent(code)}`);
   } catch {
-    throw new Error(t('The master cannot be reached. Is BandSession running there, in the same network?'));
+    throw new Error(t('The master cannot be reached. Is Proberaum23 running there, in the same network?'));
   }
   if (!response.ok) throw await failure(response);
   const { token } = (await response.json()) as { token: string };

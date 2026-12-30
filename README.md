@@ -1,14 +1,14 @@
-# BandSession
+# Proberaum23
 
-**Practice. Rehearse. Play together.** BandSession keeps every tablet in your band in sync at
+**Practice. Rehearse. Play together.** Proberaum23 keeps every tablet in your band in sync at
 rehearsal: same song, same bar, same tempo. Everyone sees their own part: lyrics with chords for
 the singer, tabs or notation for the players. At home, each musician loops the tricky bits, slows
 them down and mutes their own instrument out of the original recording.
 
 Free and open source (AGPL-3.0). Runs locally on your own devices.
 
-**[⬇ Download](https://github.com/lepusagri/BandSession/releases)** ·
-[Website](https://lepusagri.github.io/BandSession/) ·
+**[⬇ Download](https://github.com/lepusagri/Proberaum23/releases)** ·
+[Website](https://lepusagri.github.io/Proberaum23/) ·
 [Manual (German)](MANUAL.md) ·
 [Deutsch](README.de.md)
 
@@ -29,7 +29,7 @@ Free and open source (AGPL-3.0). Runs locally on your own devices.
   steps.
 - **Your PC does the heavy work**: tablets and phones have tracks separated and notes detected on
   your PC and keep projects and presets in sync with it.
-- **Solo sections**: BandSession finds the solos in a Guitar Pro track by itself. The guitarist who
+- **Solo sections**: Proberaum23 finds the solos in a Guitar Pro track by itself. The guitarist who
   takes over a solo gets the solo line in their full-screen notes, without the empty bars before
   and after, with a notice shortly before it starts.
 - **Tuner** in front of the effect chain, with adjustable reference pitch.
@@ -37,11 +37,11 @@ Free and open source (AGPL-3.0). Runs locally on your own devices.
 - **Presets 1–99 with scenes**, switched via MIDI, and automatic alignment of Guitar Pro files to
   the original recording.
 
-## Why BandSession
+## Why Proberaum23
 
 ### At rehearsal: everyone in the same bar
 
-This is what BandSession was built for. One device is the **master**; every other tablet, laptop
+This is what Proberaum23 was built for. One device is the **master**; every other tablet, laptop
 and phone on the Wi-Fi follows it, **in sync to within a few milliseconds**.
 
 - The master picks the song, position, tempo and loop, and every device follows.
@@ -89,7 +89,7 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
 
 - **Jam over the internet** for rehearsals when not everyone is in the same room, and for
   **remote lessons**.
-- JackTrip-compatible: the other side doesn't even need BandSession.
+- JackTrip-compatible: the other side doesn't even need Proberaum23.
 - The jam plugin only runs during a session and uses no memory otherwise.
 
 ### For everyone
@@ -105,11 +105,11 @@ For every musician in the band: guitar, bass, vocals, keys or drums.
 | **Version** | 0.9.10 (developed as LoopStudio until 0.8.1) |
 | **Platforms** | Windows x64, macOS (Apple Silicon and Intel), Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (tablet preview), iPhone (unsigned test version), browser (via a master) |
 | **Built with** | Tauri 2 with a Rust core, React/TypeScript, alphaTab |
-| **Manual** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) (German) |
+| **Manual** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/Proberaum23-Handbuch.pdf) (German) |
 
 ## Install
 
-Ready-made packages are on the **[Releases](https://github.com/lepusagri/BandSession/releases)**
+Ready-made packages are on the **[Releases](https://github.com/lepusagri/Proberaum23/releases)**
 page:
 
 | Platform | Package |
@@ -160,12 +160,15 @@ Runtime folders next to the EXE, or set via environment variables:
 | `LoopStudio-omr-runtime` | notation from photos | `LOOPSTUDIO_OMR_RUNTIME` |
 | `LoopStudio-jam` | jam plugin `loopstudio-jam` | – |
 
-BandSession was called LoopStudio up to version 0.8.1. Since 0.9.0 the app name and installers
-(setup, DEB, AppImage, APK, IPA) carry the new name. Internal identifiers – the app ID
+Proberaum23 was called LoopStudio up to version 0.8.1 and BandSession up to 0.9.10. The app name
+and installers (setup, DMG, DEB, AppImage, APK, IPA) carry the new name. Internal identifiers – the app ID
 (`local.loopstudio.*`), runtime folders, environment variables (`LOOPSTUDIO_…`) and the
 `.loopstudio` project extension – stay the same, so existing projects, settings and tablets keep
-working without migration. On Windows, BandSession installs next to an older LoopStudio
-installation, which you can uninstall afterwards.
+working without migration; the previous project folder stays in use too. On iPhone the new
+version replaces the old app; on Android only if both are signed with the same key. If Android
+reports a conflict, export your projects first, then uninstall the old app. On Windows and macOS, Proberaum23 installs next to BandSession,
+which you can remove afterwards (on Windows without "Delete the application data": both use the
+same data). The DEB replaces the old package.
 
 Model weights and runtime libraries are not in the repository; the setup scripts download them at
 pinned revisions with SHA-256 checksums.
@@ -211,12 +214,12 @@ Integration tests with real models are marked `--ignored` and need the runtimes 
 ## Feedback and contributing
 
 Bug reports, ideas and pull requests are welcome via
-[Issues](https://github.com/lepusagri/BandSession/issues). New features are developed on their
+[Issues](https://github.com/lepusagri/Proberaum23/issues). New features are developed on their
 own `feature/…` branches. Notes for working with Claude are in [CLAUDE.md](CLAUDE.md).
 
 ## License
 
-BandSession is licensed under the **GNU Affero General Public License v3.0 or later**
+Proberaum23 is licensed under the **GNU Affero General Public License v3.0 or later**
 (AGPL-3.0-or-later), see [LICENSE](LICENSE). If you distribute a modified version or offer it
 over a network, you must publish its source code as well.
 

@@ -49,7 +49,7 @@ export function GlobalSettingsPanel({
     setInstallMessage(t('Downloading and checking the standard models. This can take a few minutes …'));
     try {
       await invoke('install_standard_models');
-      setInstallMessage(t('The standard models are ready. Please restart BandSession.'));
+      setInstallMessage(t('The standard models are ready. Please restart Proberaum23.'));
     } catch (e) {
       setInstallMessage(String(e));
     } finally {
@@ -94,7 +94,7 @@ export function GlobalSettingsPanel({
       <header className="topbar">
         <BackToSongButton back={back} />
         <div className="breadcrumb">
-          BandSession <span>/</span> <strong>{t('Global settings')}</strong>
+          Proberaum23 <span>/</span> <strong>{t('Global settings')}</strong>
         </div>
       </header>
       <div className="workspace settings-workspace">
@@ -293,7 +293,7 @@ function sectionGroups(): { label: string; items: { id: SectionId; label: string
         {
           id: 'playback',
           label: t('Playback'),
-          intro: t('How BandSession plays the sound: through the browser, natively or with ASIO.'),
+          intro: t('How Proberaum23 plays the sound: through the browser, natively or with ASIO.'),
         },
         { id: 'recording', label: t('Recording'), intro: t('Inputs for takes and live monitoring.') },
         {

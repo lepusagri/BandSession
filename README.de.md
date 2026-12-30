@@ -1,13 +1,13 @@
-# BandSession
+# Proberaum23
 
-**Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band: für jeden
+**Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band: für jeden
 Musiker, der zu Hause an seinem Part arbeitet, für die Bandprobe, in der alle Geräte im selben
 Takt laufen, und für das Zusammenspielen übers Internet.
 
 Kostenlos und Open Source (AGPL-3.0). Läuft lokal auf deinen eigenen Geräten.
 
-**[⬇ Download](https://github.com/lepusagri/BandSession/releases)** ·
-[Website](https://lepusagri.github.io/BandSession/) ·
+**[⬇ Download](https://github.com/lepusagri/Proberaum23/releases)** ·
+[Website](https://lepusagri.github.io/Proberaum23/) ·
 [Handbuch](MANUAL.md) ·
 [English](README.md)
 
@@ -25,7 +25,7 @@ Kostenlos und Open Source (AGPL-3.0). Läuft lokal auf deinen eigenen Geräten.
   richtet einen Song in fünf Schritten ein.
 - **Dein PC macht die schwere Arbeit**: Tablets und Handys lassen am PC Spuren trennen und Noten
   erkennen und gleichen Projekte und Presets mit ihm ab.
-- **Soloabschnitte**: BandSession findet die Solos in einer Guitar-Pro-Spur selbst. Wer ein Solo
+- **Soloabschnitte**: Proberaum23 findet die Solos in einer Guitar-Pro-Spur selbst. Wer ein Solo
   übernimmt, bekommt die Solozeile in seine Vollbild-Noten, ohne die leeren Takte davor und
   danach, mit einem Hinweis kurz vor dem Einsatz.
 - **Stimmgerät** vor der Effektkette, mit einstellbarem Kammerton.
@@ -37,7 +37,7 @@ Kostenlos und Open Source (AGPL-3.0). Läuft lokal auf deinen eigenen Geräten.
 
 ### In der Bandprobe: alle im selben Takt
 
-Der Höhepunkt von BandSession. Ein Gerät ist der **Master**, alle anderen Tablets, Laptops und
+Der Höhepunkt von Proberaum23. Ein Gerät ist der **Master**, alle anderen Tablets, Laptops und
 Handys im WLAN folgen ihm, **synchron auf wenige Millisekunden**.
 
 - Der Master wählt Song, Stelle, Tempo und Loop, und alle Geräte springen mit.
@@ -83,7 +83,7 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 ### Online: zusammen spielen über Entfernung
 
 - **Jam übers Netz** für Proben, wenn nicht alle im selben Raum sind, und für **Fernunterricht**.
-- JackTrip-kompatibel: Die Gegenseite braucht nicht einmal BandSession.
+- JackTrip-kompatibel: Die Gegenseite braucht nicht einmal Proberaum23.
 - Das Jam-Plugin läuft nur während einer Session und belegt sonst keinen Speicher.
 
 ### Für alle gilt
@@ -98,12 +98,12 @@ Für jeden Musiker der Band, ob Gitarre, Bass, Gesang, Keys oder Drums.
 | **Version** | 0.9.10 (bisher als LoopStudio entwickelt) |
 | **Plattformen** | Windows x64, macOS (Apple Silicon und Intel), Linux x64 (DEB, AppImage), Linux ARM64 / Raspberry Pi 5 (DEB), Android (Tablet-Vorschau), iPhone (unsignierte Testversion), Browser (über einen Master) |
 | **Technik** | Tauri 2 mit Rust-Kern, React/TypeScript, alphaTab |
-| **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/BandSession-Handbuch.pdf) |
+| **Handbuch** | [MANUAL.md](MANUAL.md) · [PDF](docs/manual/Proberaum23-Handbuch.pdf) |
 
 ## Installation
 
 Fertige Pakete (Windows-Setup, Linux DEB/AppImage, Raspberry-Pi-DEB, Android-APK, iPhone-IPA) gibt es unter
-**[Releases](https://github.com/lepusagri/BandSession/releases)**. Sie entstehen über GitHub
+**[Releases](https://github.com/lepusagri/Proberaum23/releases)**. Sie entstehen über GitHub
 Actions (Workflow **Build installers**) oder lokal:
 
 | Paket | Bauen |
@@ -142,12 +142,15 @@ Laufzeitordner neben der EXE, alternativ über Umgebungsvariablen:
 | `LoopStudio-omr-runtime` | Noten aus Foto | `LOOPSTUDIO_OMR_RUNTIME` |
 | `LoopStudio-jam` | Jam-Plugin `loopstudio-jam` | – |
 
-BandSession hieß bis Version 0.8.1 LoopStudio. Seit 0.9.0 tragen App-Name und Installer
-(Setup, DEB, AppImage, APK, IPA) den neuen Namen. Interne Bezeichner – App-Kennung
+Proberaum23 hieß bis Version 0.8.1 LoopStudio und danach bis 0.9.10 BandSession. App-Name und
+Installer (Setup, DMG, DEB, AppImage, APK, IPA) tragen den neuen Namen. Interne Bezeichner – App-Kennung
 (`local.loopstudio.*`), Laufzeitordner, Umgebungsvariablen (`LOOPSTUDIO_…`) und die Projektendung
 `.loopstudio` – bleiben, damit vorhandene Projekte, Einstellungen und Tablets ohne Umzug
-weiterlaufen. Unter Windows wird BandSession neben einer älteren LoopStudio-Installation
-eingerichtet; die alte lässt sich danach deinstallieren.
+weiterlaufen; auch der bisherige Projektordner bleibt. Auf dem iPhone ersetzt die neue
+Version die alte App, auf Android nur bei gleichem Signaturschlüssel. Meldet Android einen
+Konflikt, zuerst die Projekte exportieren, dann die alte App deinstallieren. Unter Windows und auf dem Mac wird Proberaum23 neben BandSession
+eingerichtet; die alte App lässt sich danach entfernen (unter Windows ohne „App-Daten löschen“,
+beide nutzen dieselben Daten). Das DEB ersetzt das alte Paket.
 
 Modellgewichte und Laufzeitbibliotheken liegen nicht im Repository; die Setup-Skripte laden sie
 mit festen Revisionen und SHA-256-Prüfsummen.
@@ -198,7 +201,7 @@ für die Arbeit mit Claude stehen in [CLAUDE.md](CLAUDE.md).
 
 ## Lizenz
 
-BandSession steht unter der **GNU Affero General Public License v3.0 oder später**
+Proberaum23 steht unter der **GNU Affero General Public License v3.0 oder später**
 (AGPL-3.0-or-later), siehe [LICENSE](LICENSE). Wer eine veränderte Fassung weitergibt oder über
 das Netz anbietet, muss ihren Quellcode ebenfalls offenlegen.
 

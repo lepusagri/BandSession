@@ -25,7 +25,7 @@ mod desktop {
     use std::{thread, time::Duration};
     use tauri::{AppHandle, Emitter};
 
-    const CLIENT: &str = "BandSession";
+    const CLIENT: &str = "Proberaum23";
     const RESCAN: Duration = Duration::from_millis(1500);
 
     pub fn start(app: AppHandle, state: &MidiState) -> Result<(), String> {
@@ -247,7 +247,7 @@ mod output {
         use midir::{MidiOutput, MidiOutputConnection};
         use std::{collections::HashMap, sync::mpsc};
 
-        const CLIENT: &str = "BandSession";
+        const CLIENT: &str = "Proberaum23";
 
         pub fn names() -> Result<Vec<String>, String> {
             let output = MidiOutput::new(CLIENT).map_err(|e| {

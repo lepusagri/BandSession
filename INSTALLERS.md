@@ -1,4 +1,4 @@
-# BandSession-Installer
+# Proberaum23-Installer
 
 Es gibt zwei Varianten für Windows x64 und Linux x64:
 
@@ -15,7 +15,7 @@ MuScriptor-Modelle sind in beiden Varianten ein separater, optionaler Download. 
 
 Windows: die jeweilige `Setup.exe` starten. Die Installation erfolgt für den aktuellen Benutzer. Wer über eine Version bis 0.9.9 installiert, wird deren mitgelieferte Python-Laufzeit dabei los.
 
-Linux: Das Debian-Paket richtet die Anwendung samt Desktop-Eintrag ein. Auf Ubuntu 24.04 beispielsweise `sudo apt install ./BandSession-0.9.10-Linux-x64-Light.deb` verwenden. Alternativ das AppImage ausführbar machen und starten (`chmod +x BandSession*.AppImage`). AppImages benötigen FUSE 2 oder können mit `--appimage-extract-and-run` gestartet werden. Die Pakete werden auf Ubuntu 24.04 gebaut; ältere Distributionen sind nicht zugesichert.
+Linux: Das Debian-Paket richtet die Anwendung samt Desktop-Eintrag ein. Auf Ubuntu 24.04 beispielsweise `sudo apt install ./Proberaum23-0.9.10-Linux-x64-Light.deb` verwenden. Alternativ das AppImage ausführbar machen und starten (`chmod +x Proberaum23*.AppImage`). AppImages benötigen FUSE 2 oder können mit `--appimage-extract-and-run` gestartet werden. Die Pakete werden auf Ubuntu 24.04 gebaut; ältere Distributionen sind nicht zugesichert.
 
 AppImage und DEB enthalten dieselben Programme, Bibliotheken, FFmpeg und Modelle. Das DEB nimmt nur die Bibliotheken für Oberfläche, Audio und OpenCL aus Ubuntu-Paketen; `apt` installiert sie automatisch. Für die Erstinstallation müssen sie über Internet, einen lokalen Paketspiegel oder einen Paketcache verfügbar sein. In einem Paket-Installationsskript wird nichts heruntergeladen.
 
@@ -49,7 +49,7 @@ Die Windows-Ausgabe liegt in `src-tauri/target/release/bundle/nsis/`. Beide Buil
 
 Die Guitar-Tab-OMR-Modelle liegen als Release `models-omr-1` in diesem Repository (ONNX-Umwandlung von `kk9293/guitar-tab-omr`, siehe `tooling/export_tab_omr.py`). Dieses Release nie löschen: Windows, Linux, Mac und Raspberry Pi laden es beim Bauen.
 
-GitHub Actions: Den Workflow **Build installers** manuell starten. Der Windows-Job erstellt die beiden NSIS-Setups (Light und Offline) als Artifact `BandSession-Windows-x64-installers`. Der Linux-Job erstellt AppImage und DEB, jeweils als Light und Offline, installiert die DEBs und lässt die installierten Programme eine Testtabulatur und Testnoten lesen.
+GitHub Actions: Den Workflow **Build installers** manuell starten. Der Windows-Job erstellt die beiden NSIS-Setups (Light und Offline) als Artifact `Proberaum23-Windows-x64-installers`. Der Linux-Job erstellt AppImage und DEB, jeweils als Light und Offline, installiert die DEBs und lässt die installierten Programme eine Testtabulatur und Testnoten lesen.
 
 Unter Linux baut `npm run tauri build -- --config .installer/tauri-light.json -- --locked` nach `python scripts/prepare-installer.py` beide Pakete. Die Paketabhängigkeiten des DEBs stehen in `DEB_DEPENDS` in `scripts/prepare-installer.py`.
 
@@ -59,7 +59,7 @@ Den früheren Python-Konverter (PDF-to-GP5) gibt es nur noch für Vergleiche in 
 
 ## Raspberry Pi 5 (Linux ARM64)
 
-Der Workflow *Build installers* baut zusätzlich im Job `linux-arm64` ein leichtes DEB für Raspberry Pi OS 64-Bit (Bookworm oder Trixie), gedacht als Band-Master mit Web-Clients. Es enthält die Tab-Erkennung samt Modellen und kein Python; die übrigen Standardmodelle lädt die App bei Bedarf nach. Installation auf dem Pi: `sudo apt install ./BandSession_<version>_arm64.deb`.
+Der Workflow *Build installers* baut zusätzlich im Job `linux-arm64` ein leichtes DEB für Raspberry Pi OS 64-Bit (Bookworm oder Trixie), gedacht als Band-Master mit Web-Clients. Es enthält die Tab-Erkennung samt Modellen und kein Python; die übrigen Standardmodelle lädt die App bei Bedarf nach. Installation auf dem Pi: `sudo apt install ./Proberaum23_<version>_arm64.deb`.
 
 Bei einem Release (Eingabe `release` oder `prerelease`) baut *Build installers* außerdem die Android-APK (`android.yml`) und die unsignierte iPhone-IPA (`ios-device.yml`) und hängt beide an. Für ein schon vorhandenes Release ohne die Apps gibt es den Workflow *Release mobile apps* (Eingabe: Tag, leer = `v<Version>`).
 

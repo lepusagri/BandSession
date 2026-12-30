@@ -64,7 +64,7 @@ def prepare():
     config = {"bundle": {"active": True, "targets": ["deb"], "resources": {RES.as_posix() + "/": ""},
                          "category": "Music", "shortDescription": "Lokales Musikstudio mit Loops und Guitar-Pro-Bearbeitung",
                          "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
-                         "linux": {"deb": {"depends": DEPENDS}}}}
+                         "linux": {"deb": {"depends": DEPENDS, "conflicts": common.OLD_PACKAGES, "replaces": common.OLD_PACKAGES}}}}
     (STAGE / "tauri-arm64.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     size = sum(p.stat().st_size for p in RES.rglob("*") if p.is_file())
     print(f"ARM64 resources staged ({size / 1e6:.0f} MB)", flush=True)

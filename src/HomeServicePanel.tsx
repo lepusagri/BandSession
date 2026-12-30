@@ -347,7 +347,7 @@ export function HomePairForm({ onPaired }: { onPaired: (link: LinkInfo) => void 
     <>
       <p>
         {t(
-          'Switch on the PC home service in BandSession on your PC (Global settings) and enter the device code shown there.',
+          'Switch on the PC home service in Proberaum23 on your PC (Global settings) and enter the device code shown there.',
         )}
       </p>
       {!manual &&
@@ -493,7 +493,7 @@ function HomeLinkCard() {
             <strong>{hello?.name ?? link.name}</strong>
             <small>
               {hello?.state === 'ok'
-                ? `BandSession ${hello.version ?? ''} · ${
+                ? `Proberaum23 ${hello.version ?? ''} · ${
                     hello.analysisReady ? t('Analysis ready') : t('Analysis not set up on the PC')
                   }`
                 : `${link.address}:${link.port}`}

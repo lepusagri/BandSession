@@ -12,7 +12,7 @@ import {
 import { t } from './i18n';
 
 /**
- * Jam session settings: connect to the other side (BandSession or JackTrip), choose what is sent
+ * Jam session settings: connect to the other side (Proberaum23 or JackTrip), choose what is sent
  * and how much network audio is buffered, and see how the connection runs.
  */
 export function JamSettings() {
@@ -45,7 +45,7 @@ export function JamSettings() {
       <div className="settings-fields">
         <p>
           {t(
-            'Play together with people in other places. The other side can use BandSession or plain JackTrip. The plugin only runs during a session.',
+            'Play together with people in other places. The other side can use Proberaum23 or plain JackTrip. The plugin only runs during a session.',
           )}
         </p>
         <div className="jam-group">
@@ -221,7 +221,7 @@ export function JamSettings() {
           </div>
         )}
         <div className="jam-group">
-          <small>{t('Other side without BandSession: start JackTrip like this')}</small>
+          <small>{t('Other side without Proberaum23: start JackTrip like this')}</small>
           <div className="jam-command">
             <code>{command}</code>
             <button className="button subtle small" onClick={() => void copy()} title={t('Copy')}>

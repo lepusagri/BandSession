@@ -1,8 +1,8 @@
-# BandSession – Handbuch
+# Proberaum23 – Handbuch
 
 Version 0.9.10 · Stand 28. Dezember 2026
 
-**Üben. Proben. Zusammenspielen.** BandSession ist das Studio für die ganze Band, für drei
+**Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
 
 - **In der Bandprobe** ist ein Gerät der Master, und alle Tablets und Browser im WLAN laufen
@@ -14,7 +14,7 @@ Situationen:
 - **Online** spielt ihr über das Internet zusammen, zur Probe auf Distanz oder im Fernunterricht.
   → [Kapitel 11](#11-verbinden)
 
-Alles läuft lokal auf deinen Geräten. Nur wenn du es ausdrücklich auslöst, lädt BandSession etwas
+Alles läuft lokal auf deinen Geräten. Nur wenn du es ausdrücklich auslöst, lädt Proberaum23 etwas
 aus dem Netz: Analysemodelle, bessere Instrumentenklänge, Songtexte aus LRCLIB oder Songs von
 deinem Jellyfin-Server.
 
@@ -52,13 +52,13 @@ Herausgeberzertifikat signiert, Windows warnt deshalb beim ersten Start. Prüfsu
 `SHA256SUMS.txt` neben den Paketen.
 
 Nach der Light-Installation: **Globale Einstellungen → Modelle und Erkennung → Standardmodelle
-herunterladen / prüfen** (etwa 450 MB), danach BandSession neu starten.
+herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./BandSession-0.9.10-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.10-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
-- **AppImage**: `chmod +x BandSession*.AppImage` und starten. Ohne FUSE 2 mit
+- **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
 
 ### Android
@@ -77,7 +77,7 @@ Master noch PC.
 
 Die App gibt es als unsignierte IPA. Installiert wird sie unter Windows mit Sideloadly und einer
 kostenlosen Apple-ID; Einzelheiten stehen in `IOS.md`. Der Funktionsumfang entspricht Android.
-Exporte landen in der Dateien-App unter **Auf meinem iPhone › BandSession**.
+Exporte landen in der Dateien-App unter **Auf meinem iPhone › Proberaum23**.
 
 ### Sprache
 
@@ -89,7 +89,7 @@ Meldungen der Analyse.
 
 ## 2. Die Oberfläche: Üben und Vorbereiten
 
-BandSession kennt zwei Arbeitsweisen, und man sieht sofort, in welcher man ist:
+Proberaum23 kennt zwei Arbeitsweisen, und man sieht sofort, in welcher man ist:
 
 | Modus | Aussehen | Wofür |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ Projektliste, im Assistenten, beim Songtext und bei den MIDI-Spuren. Sobald du e
 Die Schritte 3 bis 5 sind optional und lassen sich überspringen.
 
 1. **Name** – meist der Songtitel; er steht in der Projektliste und in Setlists. Am PC wählst du
-   dazu den übergeordneten Ordner (Vorgabe `Dokumente/BandSession/Projekte`, bei älteren Installationen `Dokumente/BandSession/Projekte`); auf Handy und Tablet
+   dazu den übergeordneten Ordner (Vorgabe `Dokumente/Proberaum23/Projekte`, bei älteren Installationen `Dokumente/BandSession/Projekte` oder `Dokumente/LoopStudio/Projekte`); auf Handy und Tablet
    liegen Projekte im Speicher der App.
 2. **Aufnahme** – Audio oder Video von deinem Gerät oder **Von Jellyfin**. Die Datei wird ins
    Projekt kopiert, das Original bleibt unverändert. Mit diesem Schritt wird das Projekt angelegt.
@@ -203,7 +203,7 @@ nach Name, die Lupe sucht. Ganz oben steht der zuletzt geübte Song zum Weiterü
 Über **⋯** lässt sich ein Projekt exportieren oder ganz löschen; Projekte aus anderen Ordnern lassen
 sich auch nur aus der Liste entfernen. Am PC und Mac sind Einträge, deren Ordner fehlt, markiert.
 
-Das Bild eines Songs nimmt BandSession aus der Aufnahme (eingebettetes Cover), von Jellyfin oder aus
+Das Bild eines Songs nimmt Proberaum23 aus der Aufnahme (eingebettetes Cover), von Jellyfin oder aus
 dem Video. Gibt es keins, zeigt die Kachel die Wellenform. Mit **⋯ → Bild wählen** nimmst du ein
 eigenes Foto. **⋯ → Cover im Internet suchen** zeigt passende Alben und Singles zum Antippen; Titel
 und Künstler gehen dabei nur an MusicBrainz, wenn du suchst. Ein gewähltes Bild wird mit dem Projekt
@@ -356,7 +356,7 @@ bei jedem Einsatz tippen bzw. **Marker setzen** drücken (oder Taste **M**). **Z
 markiert das Ende einer Zeile vor einer längeren Pause. **Einen Schritt zurück** korrigiert.
 
 **Automatisch:** **Automatisch synchronisieren** hört den getrennten Gesang ab und setzt die Marker
-selbst. Beim ersten Mal lädt BandSession dafür ein Modell (356 MB, CC BY-NC). Unsichere Zeilen
+selbst. Beim ersten Mal lädt Proberaum23 dafür ein Modell (356 MB, CC BY-NC). Unsichere Zeilen
 werden zum Nachprüfen angezeigt. Vorher die Spuren des ganzen Songs trennen.
 
 ### Anzeigen
@@ -405,7 +405,7 @@ bringt sie zusammen; danach **folgen die Noten der Aufnahme**, die Notendatei bl
 
 **Automatisch synchronisieren** hört die getrennten Spuren des ganzen Songs (oder die Aufnahme) ab
 und setzt jeden Takt selbst, auf die Schläge des Schlagzeugs. Das dauert ein paar Sekunden. Danach
-zeigt BandSession:
+zeigt Proberaum23:
 
 - die gefundene **Stimmung der Aufnahme** (z. B. „+12 Cent“),
 - eine **Taktleiste** mit einem Feld pro Takt: *sicher*, *bitte prüfen*, *von Hand* oder
@@ -487,7 +487,7 @@ Notenwert ändern, anhören, rückgängig machen (Strg+Z). **Übernehmen & schli
 **Schließen** verlässt den Editor ohne Übernahme.
 
 **In Guitar Pro bearbeiten** exportiert die Partitur und öffnet sie in Guitar Pro (falls
-installiert). Dort mit **Strg+S in derselben Datei** speichern und in BandSession **Änderungen aus
+installiert). Dort mit **Strg+S in derselben Datei** speichern und in Proberaum23 **Änderungen aus
 Guitar Pro übernehmen**. Frühere Fassungen werden gesichert.
 
 ---
@@ -656,10 +656,10 @@ Fläche, auch als ganze **ZIP-Datei** mit Unterordnern. Vor dem Übernehmen legs
 fest, einmal für alle und bei Ausnahmen einzeln: **Pedal**, **Amp-Head**, **Amp + Cab** oder
 **Cabinet**. Die Angaben in den Dateien stimmen oft nicht, deshalb ist die Vorauswahl nur ein
 Vorschlag. Mit **+** kommt eine Datei in die Kette, ein Pedal vor den Amp. Enthält ein Amp-Modell
-schon eine Box (**Amp + Cab**), schaltet BandSession den Box-Block dahinter aus.
+schon eine Box (**Amp + Cab**), schaltet Proberaum23 den Box-Block dahinter aus.
 
 Der **Info-Knopf** (i) neben einer Datei zeigt, was in ihr steht: Gerät, Ersteller, Datum,
-Gain-Wert und mehr, dazu den in BandSession gemessenen Klang.
+Gain-Wert und mehr, dazu den in Proberaum23 gemessenen Klang.
 
 **Datei für einen Block wählen:** Ein neuer Amp- oder Box-Block öffnet gleich die Auswahl aus der
 Bibliothek, mit Suche nach Name, Gerät oder Ersteller und Filtern nach Rubrik und Klang. Ein Tipp
@@ -677,7 +677,7 @@ umschaltbar **Klang für** Gitarre oder Gesang; dazu gibt es einen **Standard de
 klingt die Strophe clean und der Refrain verzerrt. Takes klingen immer mit dem Sound ihres Loops.
 
 Öffnest du den Bereich Klang aus einem Song heraus (am Handy über ⋯ → Klang), startet er mit dem
-Preset des Loops. Probierst du ein anderes, sagt BandSession das, und **Für {Song} verwenden**
+Preset des Loops. Probierst du ein anderes, sagt Proberaum23 das, und **Für {Song} verwenden**
 übernimmt es.
 
 ### Live mithören
@@ -792,7 +792,7 @@ Mit einer **Setlist** öffnet „Nächster Song“ am Master den nächsten Song 
 ### Jam über das Netz
 
 Für Proben mit Leuten an anderen Orten und für Fernunterricht. Das Plugin `loopstudio-jam` läuft nur
-während einer Session und spricht das JackTrip-Protokoll – die Gegenseite kann BandSession oder ein
+während einer Session und spricht das JackTrip-Protokoll – die Gegenseite kann Proberaum23 oder ein
 normales JackTrip sein.
 
 - **Was gesendet wird:** *Bandprobe – jeder hat den Song selbst* (nur dein Spiel) oder
@@ -801,14 +801,14 @@ normales JackTrip sein.
   Port).
 - Beide Seiten brauchen dieselbe Samplerate, Bits pro Sample und Frames pro Paket. Kleiner Puffer =
   weniger Verzögerung, größer = weniger Aussetzer.
-- Für eine Gegenseite ohne BandSession zeigt die App den passenden JackTrip-Befehl zum Kopieren.
+- Für eine Gegenseite ohne Proberaum23 zeigt die App den passenden JackTrip-Befehl zum Kopieren.
 
 Während der Session zeigt eine Statusanzeige Verbindung und Aussetzer; im Mixer gibt es eine eigene
 Zeile für die Gegenseite.
 
 ### PC-Heimdienst und Mit PC verbinden
 
-Deine eigenen Tablets und Handys arbeiten mit BandSession auf deinem PC zusammen: Der PC trennt
+Deine eigenen Tablets und Handys arbeiten mit Proberaum23 auf deinem PC zusammen: Der PC trennt
 Spuren und erkennt Noten für sie, und er hält ihre Projekte abgeglichen („PC als private Cloud“).
 
 **Am PC** (Karte **PC-Heimdienst**):
@@ -839,7 +839,7 @@ Effekt-Presets und die Klang-Bibliothek gleichen sich mit ab; die MIDI-Plätze f
 
 ### Im Browser üben
 
-Wer BandSession nicht installiert hat, macht im Browser mit.
+Wer Proberaum23 nicht installiert hat, macht im Browser mit.
 
 1. Am Master: **Master** tippen, oder ohne Probe **Verbinden → Im Browser üben → Server an**.
    Ist der Server dort eingeschaltet, bleibt er auch nach **Master beenden** an.
@@ -856,7 +856,7 @@ sperrt alle bisherigen Browser aus, einzelne lassen sich **Entfernen**.
 
 ## 12. MIDI-Steuerung
 
-**Globale Einstellungen → MIDI-Steuerung**, Haken bei **BandSession mit einem MIDI-Gerät steuern**.
+**Globale Einstellungen → MIDI-Steuerung**, Haken bei **Proberaum23 mit einem MIDI-Gerät steuern**.
 Angeschlossene Geräte werden automatisch erkannt. Für jede Aktion **Zuweisen** drücken und dann den
 Taster am Gerät betätigen (Note, CC oder Program Change).
 
@@ -910,7 +910,7 @@ unter **Modelle und Erkennung** die Standardmodelle einrichten und neu starten.
 **Spürbare Verzögerung beim Mitspielen** – Unter Wiedergabe **ASIO** (Windows) bzw. **USB direkt**
 (Android) wählen und den Puffer verkleinern. Über den Browser-Weg ist die Latenz deutlich höher.
 
-**Ich höre mich doppelt** – Direct Monitoring am Audio-Interface ausschalten, wenn du in BandSession
+**Ich höre mich doppelt** – Direct Monitoring am Audio-Interface ausschalten, wenn du in Proberaum23
 mithörst.
 
 **Takes liegen zu spät** – Unter Aufnahme einen Take-Versatz in Millisekunden eintragen.
