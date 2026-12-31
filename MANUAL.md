@@ -1,6 +1,6 @@
 # Proberaum23 – Handbuch
 
-Version 0.9.12 · Stand 30. Dezember 2026
+Version 0.9.13 · Stand 31. Dezember 2026
 
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.12-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.13-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -269,6 +269,11 @@ Songs hinzufügen, mit den Pfeilen sortieren, starten. **Nächster Song** öffne
 nach dem anderen; öffnest du ein Projekt außerhalb der Setlist, endet sie. **Setlist exportieren …**
 packt die Setlist mit allen Projekten in eine Datei. In einer Probe laden alle Tablets die
 Songs der Setlist vorab.
+
+Sind Handy oder Tablet mit dem PC gekoppelt, gleichen sich auch die Setlists ab. Songs, deren Projekt
+hier noch fehlt, sind grau und tragen **Nur am PC**: Ein Tipp auf die Wolke holt einen Song, **…
+fehlende Songs holen** alle. Startest du die Setlist oder tippst auf **Nächster Song**, wird ein
+fehlender Song erst geholt und dann geöffnet. Exportieren geht, sobald alle Songs da sind.
 
 ### Abgleich mit dem PC
 
@@ -526,10 +531,41 @@ das Instrument und die Darstellung:
 - **Tab**, **Noten** oder **Beides**,
 - **Takte**: die Akkorde Takt für Takt, groß, mit dem gesungenen Text klein darüber
   (2, 4 oder 8 Takte pro Zeile; am Handy 2). Ein Tipp auf einen Takt spielt ab dort.
+- **3D**: die Notenbahn. Blöcke laufen auf einem Griffbrett auf dich zu und treffen vorne auf die
+  Saiten. Jede Saite hat ihre Farbe (von tief nach hoch: Rot, Gelb, Blau, Orange, Grün, Violett),
+  der Block zeigt den Bund, die helle Bahn die Lage der Greifhand. Slides (`/`), Bendings (`↑`),
+  Vibrato (`~`), Hammer-on (`H`), Pull-off (`P`), Palm Mute (`PM`) und tote Töne (`×`) kommen aus der
+  Guitar-Pro-Datei; bei MIDI und Analysen gibt es nur Bund und Länge. **Tiefe Saite oben** und
+  **Linkshändig** drehen die Ansicht, **Abstand** (− / +) zieht die Blöcke auseinander: mehr Platz,
+  dafür weniger Vorschau. Die Balken oben zeigen, wie viel in jedem Takt zu spielen ist;
+  ein Tipp springt dorthin.
 
 Dazu Größe von Noten und Text und die **Songtextzeile** ein- oder ausblenden. Ein Tipp auf die
 Noten blendet die Wiedergabe (±5 s, Play, Loop) und rechts das Panel Üben & Mix (**P**) für zwei
 Sekunden ein.
+
+### Griffbrett
+
+Der Knopf **Griffbrett** über den Noten (im Noten-Vollbild das Gitter-Symbol) zeigt unter den Noten
+alle Töne des laufenden Takts dort, wo sie gegriffen werden. Die Zahl ist das **Intervall zum
+Akkord**, der an dieser Stelle klingt: 1 ist der Grundton (orange), Akkordtöne sind blau. Der
+gerade klingende Ton hat einen weißen Ring; ein gestrichelter Kreis kündigt die erste Note des
+nächsten Takts an. Übernimmst du ein Solo, wechselt das Griffbrett mit zur Solospur.
+
+- **Akkorde** kommen aus der Guitar-Pro-Datei. Stehen dort keine, liest Proberaum23 sie aus den
+  anderen Spuren; spielt nur ein Bass, gilt dessen erster Ton im Takt als Grundton. Ohne Akkord
+  stehen Tonnamen statt Intervallen da.
+- **CAGED** nennt die Form des Akkords, in deren Bünden die meisten Noten liegen. Sie wechselt mit
+  dem Akkord, auch wenn die Hand bleibt.
+- **Box** nennt die Pentatonik-Box (1–5), wenn mindestens 70 % der Noten des Takts darin liegen,
+  oder die Box von **B.B. King** oder **Albert King**, wenn die Noten dazu passen.
+- Das Regler-Symbol öffnet die Anzeige: Beschriftung (Intervalle, Töne, Bünde), was blass hinter
+  den Noten steht (CAGED, Box, alle Akkordtöne), Ausschnitt oder ganzer Hals, Linkshändig.
+
+Die Boxen richten sich nach der **Tonart**. Proberaum23 schätzt sie aus den Noten; stimmt sie nicht,
+stellst du sie beim Vorbereiten unter **Soloabschnitte → Tonart** um. Formen und Boxen gibt es für
+die übliche Gitarrenstimmung, auch tiefer gestimmt oder mit Drop D, nicht für offene Stimmungen.
+Am quer gehaltenen Handy steht das Griffbrett anstelle der Noten.
 
 ### Solo übernehmen
 
@@ -851,7 +887,8 @@ Unter **Gekoppelte Geräte** siehst du, wer verbunden ist, und kannst Geräte en
    zusammengeführt; wo beide dasselbe geändert haben, gilt die Fassung des PCs und das Gerät behält
    seine als Kopie.
 
-Effekt-Presets und die Klang-Bibliothek gleichen sich mit ab; die MIDI-Plätze folgen dem PC.
+Effekt-Presets, die Klang-Bibliothek und Setlists gleichen sich mit ab; die MIDI-Plätze folgen dem PC.
+Welche Setlist gerade läuft, bleibt auf jedem Gerät für sich.
 
 ### Im Browser üben
 
