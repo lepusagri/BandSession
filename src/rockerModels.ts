@@ -22,6 +22,7 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  type Object3D,
   Quaternion,
   ShaderMaterial,
   Shape,
@@ -34,7 +35,6 @@ import {
   Vector3,
   type BufferGeometry,
   type Material,
-  type Object3D,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -508,12 +508,13 @@ export function makeRocker() {
 
 /** The front cloth: woven, with the speakers showing through. */
 const cloth = (w: number) =>
-  painted(256, 160, (g) => {
+  painted(Math.round(Math.min(2048, 128 * speakersIn(w))), 160, (g) => {
+    const { width } = g.canvas,
+      many = speakersIn(w);
     g.fillStyle = '#b8b8b8';
-    g.fillRect(0, 0, 256, 160);
-    const many = w > 2 ? 2 : 1;
+    g.fillRect(0, 0, width, 160);
     for (let i = 0; i < many; i++) {
-      const x = (256 * (i + 0.5)) / many;
+      const x = (width * (i + 0.5)) / many;
       for (const [r, tone] of [
         [74, '#8d8d8d'],
         [64, '#c9c9c9'],
@@ -589,33 +590,12 @@ export function ampMaker() {
     known.set(key, found);
     return found;
   };
-  const words = new Map<string, MeshBasicMaterial>();
-  const word = (text: string) => {
-    let found = words.get(text);
-    if (!found) {
-      const map = painted(192, 128, (g) => {
-        g.font = "700 92px 'Space Grotesk', sans-serif";
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.lineJoin = 'round';
-        g.lineWidth = 18;
-        g.strokeStyle = '#141116';
-        g.strokeText(text, 96, 68);
-        g.fillStyle = '#fff';
-        g.fillText(text, 96, 68);
-      });
-      words.set(
-        text,
-        (found = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })),
-      );
-    }
-    return found;
-  };
-  const label = new PlaneGeometry(0.93, 0.62);
   const light = new SphereGeometry(0.045, 12, 8);
-  return (w: number) => {
-    const amp = new Group(),
+  return (wide: number) => {
+    const w = Math.max(LEAST_AMP, wide),
+      amp = new Group(),
       own = shapes(w);
+    amp.scale.setScalar(wide / w);
     const front = new MeshStandardMaterial({
       map: own.cloth,
       emissiveMap: own.cloth,
@@ -630,16 +610,13 @@ export function ampMaker() {
     const jewel = new MeshBasicMaterial({ color: '#5a1a1a' });
     mesh(light, jewel, amp, [w / 2 - 0.3, -0.24, AMP_DEEP / 2 + 0.04]).castShadow = false;
     const rim = mesh(own.rim, halo, amp);
-    const text = mesh(label, word('?'), amp, [0, -AMP_HIGH / 2 - 0.14, AMP_DEEP / 2 + 0.03]);
-    rim.castShadow = text.castShadow = false;
+    rim.castShadow = false;
     const goal = new Color();
     return {
       group: amp,
       halo,
       /** `color` null: off; `loud` lets it shine. */
-      show(name: string | null, color: string | null, loud: number, next: boolean, ease: number) {
-        text.visible = name !== null;
-        if (name !== null) text.material = word(name);
+      show(color: string | null, loud: number, next: boolean, ease: number) {
         rim.visible = next;
         front.emissive.lerp(color ? goal.set(color).multiplyScalar(0.55 + loud) : goal.set('#000'), ease);
         jewel.color.set(color ? '#ff3b2f' : '#4a1717').multiplyScalar(color ? 2.5 : 1);
@@ -648,6 +625,10 @@ export function ampMaker() {
   };
 }
 
+/** Narrower ones are smaller as a whole. */
+export const LEAST_AMP = 1.3;
+/** How many speakers stand side by side. */
+export const speakersIn = (w: number) => Math.max(1, Math.round(w / 1.5));
 // ---- Monsters
 
 /** A shaggy ball with horns, big eyes and teeth that stands between two amplifiers. */
@@ -909,7 +890,7 @@ export function makeBendArrow(points: number[][], size: string, semitones: numbe
     g.fillText(size, 192, 66);
   });
   const text = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
-  mesh(new PlaneGeometry(2.4, 0.8), text, group, [tipAt[0] + 0.85, tipAt[1] + 0.45, 0.1]).castShadow = false;
+  mesh(new PlaneGeometry(2.4, 0.8), text, group, [tipAt[0] - 0.5, tipAt[1] + 0.2, 0.1]).castShadow = false;
   group.position.z = 0.35;
   const count = filling.geometry.index!.count / many;
   return {

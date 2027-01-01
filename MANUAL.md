@@ -1,6 +1,6 @@
 # Proberaum23 – Handbuch
 
-Version 0.9.15 · Stand 1. Januar 2027
+Version 0.9.16 · Stand 1. Januar 2027
 
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.15-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.16-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -591,6 +591,44 @@ einzelne Töne spielt. Oben wählst du zwischen zwei Spielen: **Gitarrenflug** (
    Reihe oben zeigt, was sitzt; ein Tipp springt dorthin. Proberaum23 merkt sich den Stand auf
    diesem Gerät.
 
+**Schwierigkeit** wählst du in beiden Spielen oben:
+
+- **Leicht:** Das Griffbrett zeigt, welcher Ton oder welche Töne als Nächstes kommen, auch im Takt. In
+  der Ansicht **Signal** stehen Saite und Bund daneben.
+- **Mittel** (Vorgabe): Auf den Noten stehen die Namen, z. B. E oder A. Wo sie liegen, suchst du selbst.
+- **Schwer:** Überall stehen Fragezeichen, du findest die Töne nur nach Gehör.
+
+**Griffbrett:** In beiden Spielen liegt unter dem Bild das Griffbrett mit der Lage, im Gitarrenflug in der
+Ansicht **Signal**. Mit dem Knopf **Griffbrett** blendest du es aus und wieder ein. Bei *Leicht* bleibt es
+stehen, weil es dort den nächsten Ton zeigt, und beim Antippen, solange du die Töne suchst.
+
+**Deadnotes:** Abgedämpfte Schläge (x) spielst du mit. Am Griffbrett steht ein x an der richtigen Stelle,
+auf Box und Röhre steht **x(A)** für die A-Saite, und zwar in jeder Schwierigkeit. Es zählt der dumpfe
+Anschlag zur richtigen Zeit, die Saite prüft Proberaum23 nicht.
+
+**Flageoletts** dürfen so klingen wie notiert oder wie der gegriffene Ton, in jeder Oktave.
+
+**Von selbst vorspielen:** Jedes neue Stück wird einmal vorgespielt, sobald deine Gitarre still ist. Nach 3
+Fehlversuchen, Stürzen oder misslungenen Durchgängen hörst du es noch einmal, danach geht es ohne Klick
+weiter. In den Einstellungen des Spiels wählst du 1, 2, 3 oder 5 Versuche oder **Aus**.
+
+**Lösung zeigen:** Suchst du ohne Takt und findest die Note nicht, erscheinen nach 2 Sekunden ihr Name
+und ihre Stelle am Griffbrett. In den Einstellungen des Spiels wählst du 2, 5 oder 10 Sekunden oder **Nie**.
+
+**Anhören per Fußschalter:** In den Einstellungen des Spiels auf **Zuweisen** tippen und den MIDI-Schalter
+treten. Im Spiel spielt er nur das Stück vor, auch wenn er sonst ein Preset umschaltet. Außerhalb der
+Spiele bleibt alles, wie es war. Andere MIDI-Tasten ändern im Spiel nur den Gitarrensound.
+
+**Bereich wählen:** Mit **Stück … bis …** übst du mehrere Stücke am Stück, z. B. 2 bis 4. **Ganzes
+Solo** nimmt alle. Der Bereich läuft im Takt und wiederholt sich, bis er sitzt oder du etwas anderes
+wählst. Ein einzelnes Stück suchst du wie gewohnt erst nach Gehör.
+
+**Doppelgriffe:** Klingen zwei Saiten zusammen, stehen zwei Kästchen, zwei Röhren und zwei Punkte
+übereinander. Auf dem Griffbrett tippst du beide nacheinander an, die Reihenfolge ist egal. Mit der
+Gitarre spielst du beide zusammen; erkannt werden auch Doppelgriffe, die du ziehst und wieder
+ablässt. Hört Proberaum23 nur eine der beiden Saiten, sagt es das. Im Takt reicht bei *Locker* eine von
+beiden. Zwei Saiten im Abstand einer Oktave lassen sich nicht sicher auseinanderhalten.
+
 **Griffbrett** und **3D** zeigen dasselbe. In 3D kommen gesuchte Töne als Tore, die nur zeigen, wann
 der Ton kommt, gefundene als farbige Blöcke.
 
@@ -598,11 +636,13 @@ der Ton kommt, gefundene als farbige Blöcke.
 Form einer Gitarre durch drei Welten: Weltraum, Neonstadt und Inseln. Mit jedem Stück wechselt
 das Level. Auf langsamen Geräten vereinfacht sich die Grafik von selbst.
 
-- **Beim Finden** stehen die Röhren so hoch wie die nächsten Noten, ohne ihren Namen zu verraten; ein
+- **Beim Finden** stehen die Röhren so hoch wie die nächsten Noten; ein
   Bending biegt sich nach oben. Die Punktlinie zeigt die gesuchte Höhe, der Pfeil am Schiff die
-  Richtung. Passt dein Ton, wird die Röhre grün und das Schiff fliegt hindurch. Ein falscher Ton lässt es
+  Richtung. Passt dein Ton, leuchtet die Röhre auf und das Schiff fliegt hindurch. Ein falscher Ton lässt es
   nur kurz trudeln. Beim **Anhören** fliegt das Schiff vor.
-- **Im Takt** ist jedes Tor der Anfang einer Note und die Röhre dahinter ihre Länge. Deine Lautstärke
+- **Im Takt** ist jedes Tor der Anfang einer Note und die Röhre dahinter ihre Länge. Jede Röhre behält die
+  Farbe ihrer Saite. Ein Treffer blitzt kurz auf, bei einem Fehler wackelt das Schiff, und was vorbei
+  ist, löst sich auf. Nach dem Stoppen siehst du, welche Noten gefehlt haben. Deine Lautstärke
   wächst als Landschaft mit. Ging der Durchgang daneben, verschluckt ein schwarzes Loch das Schiff und
   spuckt es am Anfang des Stücks wieder aus.
 
@@ -624,8 +664,12 @@ Das Regler-Symbol öffnet die Einstellungen:
   sehr leise, sonst spielt sie mit. Die Aufnahme muss mit den Noten abgeglichen sein; ohne sie hörst
   du nur den Klick. *Nur Klick* und *Akkorde* gibt es auch.
 - **Stimmung der Gitarre:** erscheint, wenn der Song tiefer oder höher gestimmt notiert ist. Mit
-  *E-Standard* klingt das ganze Spiel passend zur normal gestimmten Gitarre, die Bünde bleiben
-  gleich. *Wie in den Noten* nimmt die Stimmung der Datei.
+  *E-Standard* erwartet das Spiel deine normal gestimmte Gitarre, die Bünde bleiben gleich. *Wie in
+  den Noten* nimmt die Stimmung der Datei.
+- **Vorspielen klingt wie:** erscheint, wenn der Song anders klingt als deine Gitarre. *Song*
+  (Vorgabe) spielt in der Stimmung der Noten und mit der eingestellten Tonhöhe der Aufnahme, zum
+  Beispiel wenn dein Pitch-Effekt die Gitarre tiefer stimmt. *Meine Gitarre* spielt so, wie deine
+  Gitarre ohne Effekt klingt. Notennamen und Erkennung bleiben gleich. Der Song merkt es sich.
 - **Länge der Stücke** und **Töne zur Auswahl** (wenige, die Pentatonik-Box, jeder Bund).
 - **Welt:** das Level der Signalansicht in 3D, im Wechsel oder immer dasselbe.
 - **Klang der Gitarre:** *Crunch* (Vorgabe), *Verzerrt* oder *Clean*. Zu hören sind Aufnahmen einer
@@ -652,20 +696,37 @@ Rocker mit E-Gitarre springt von Verstärker zu Verstärker, und jeder richtige 
 
 - **Anhören:** Ein Glühwürmchen springt das Stück vor. Die Verstärker stehen so hoch wie ihre Töne,
   ein Halbton ist überall gleich hoch.
-- **Falscher Ton:** Der Rocker purzelt zurück, und du erfährst, ob der gesuchte Ton höher oder tiefer
-  liegt. Wie weit es zurückgeht, stellst du ein: ein Sprung, der Anfang des Stücks oder des Solos.
+- **Falscher Ton:** Bei **Finden** wackelt der Rocker und bleibt stehen. Du erfährst, ob der gesuchte Ton
+  höher oder tiefer liegt, und versuchst ihn noch einmal. **Im Takt** stolpert er und läuft weiter. Am Ende
+  steht da, welche Töne gefehlt haben, ihre Verstärker sind rot und tragen ein **!**, und es geht von vorn
+  los. Soll er lieber zurückpurzeln, stell in den Einstellungen unter **Nach einem falschen Ton** ein, wie
+  weit: ein Sprung, der Anfang des Stücks oder des Solos.
+- **Notennamen** schweben über den Verstärkern und sind immer gleich gut lesbar, der nächste ist größer und
+  heller. Wiederholt sich ein Ton schnell, steht der Name nur einmal da. Vor großen Tonsprüngen geht die
+  Kamera rechtzeitig weiter weg, damit du die nächsten Verstärker siehst.
 - **Monster:** Es sitzt vor jedem Bending. Spiel den Ton und zieh ihn hoch, dann fliegst du darüber.
   Ein Pfeil wie in der Tabulatur zeigt, wie weit du ziehen musst (1 = ein Ganzton), und füllt sich
   dabei. Beim Antippen hältst du den Ton gedrückt und ziehst nach oben oder unten. Bendings kommen aus der Guitar-Pro-Datei.
 - **Ringe:** Sie hängen bei Hammer-ons, Pull-offs, Slides und großen Tonsprüngen. Du springst
   hindurch, ohne etwas Besonderes zu tun.
-- **In Ruhe** wartet der Rocker auf dich. **Im Takt** läuft er nach einem Takt Einzähler von selbst,
-  und du musst rechtzeitig abspringen: mit der Gitarre, mit einem Tipp ins Bild oder der Leertaste.
+- **Rhythmus:** Der Weg ist eine Zeitachse, gleich lange Zeit ist ein gleich langer Weg. Eine Viertel ist
+  also doppelt so lang wie eine Achtel. Dünne Striche zeigen die Zählzeiten, dicke den Anfang eines Takts.
+  Am Anfang jeder Note steht ein Verstärker, dahinter liegt ein Steg, so lang wie der Ton klingt. Er leuchtet
+  auf, während der Rocker darüber läuft. Ganz kurze Noten haben nur einen kleinen Verstärker.
+  In Pausen klafft eine Lücke mit Pausenzeichen, in langen liegt darin ein Steg ohne Verstärker.
+- Bei **Finden** läuft der Rocker nach jedem richtigen Ton so lange, wie der Ton dauert, und wartet dann am
+  Rand auf dich.
+- **Im Takt** (oder unten **Mitspielen**) läuft er nach einem Takt Einzähler von selbst und landet genau auf
+  dem Schlag. Spiel jeden Ton in dem Moment, in dem er landet: mit der Gitarre, mit einem Tipp ins Bild oder
+  der Leertaste.
   Das Tempo wählst du daneben.
 
 Es gibt drei Level: **Canyon**, **Vulkan** und **Festival**. Im Wechsel liegt jedes Stück in einer
 anderen Welt; in den Einstellungen legst du eine fest. Kommt ein Gerät mit der 3D-Grafik nicht mit,
 lässt das Spiel von selbst erst das Leuchten und dann die Schatten weg.
+
+**Doppelgriffe** zählen mit der Gitarre, wenn beide Saiten klingen, beim Antippen genügt eine davon.
+Mit **Stück … bis …** läuft der Rocker einen ganzen Bereich durch und fängt dann wieder vorn an.
 
 Am Ende steht der Rocker auf der Bühne. Die Pfeile neben **Stück** springen zu einem anderen Stück;
 Proberaum23 merkt sich auf diesem Gerät, wo du warst. Antippen oder Gitarre, eigene Gitarre hören, Begleitung, Stimmung, Länge der Stücke,

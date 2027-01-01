@@ -1,7 +1,7 @@
 {
   "productName": "Proberaum23",
   "identifier": "local.loopstudio.ios",
-  "version": "0.9.15",
+  "version": "0.9.16",
   "bundle": {
     "active": false,
     "iOS": {

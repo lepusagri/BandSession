@@ -130,9 +130,10 @@ import {
   saveAudioSettings,
   type AudioSettings,
 } from './nativeAudio';
-import { NativeEngine } from './nativeEngine';
+import { closeLeftEngine, NativeEngine } from './nativeEngine';
 import { EarGames } from './EarGames';
 import type { Song } from './earBand';
+import type { EngineProblem } from './EarSoundSettings';
 import { earSource } from './earPrefs';
 import { useTakes } from './takes';
 import { TakeBar } from './TakeBar';
@@ -256,9 +257,12 @@ import { useMidiInput } from './useMidiInput';
 import {
   actionFor,
   bind,
+  comesFrom,
   loadMidiPrefs,
   saveMidiPrefs,
   type MidiAction,
+  sameTrigger,
+  SOUND_ACTIONS,
   soundMessage,
   type MidiPrefs,
   type MidiTrigger,
@@ -438,6 +442,8 @@ function App() {
   /** Counts up to open the Sound page in the tools. */
   /** Capo fret for the chord shapes; stored with the song. */
   const [capo, setCapo] = useState(0);
+  /** Whose tuning the solo games sound in; none: the song's. */
+  const [earVoice, setEarVoice] = useState<Session['earVoice']>();
   function changeEngineEnabled(enabled: boolean) {
     setEngineEnabled(enabled);
     writeEngineSetting(enabled);
@@ -740,6 +746,18 @@ function App() {
         ? mediaTimeAt(scoreDocument.recordingSync, scoreTime)
         : scoreTime;
   }
+  /** Why a game cannot hear the guitar, and what may help. */
+  function engineProblem(): EngineProblem | null {
+    if (nativeEngine) return null;
+    if (!nativeAudio) return { text: t('The audio engine is not running, so the guitar cannot be heard.') };
+    const status = player.engineStatus;
+    if (status.state === 'loading') return { text: t('The audio engine is starting …') };
+    return {
+      text: t('The audio engine is not running, so the guitar cannot be heard.'),
+      reason: status.state === 'error' ? status.message : '',
+      restart: player.restartEngine,
+    };
+  }
   /** The recording as the band of a game that teaches a solo. */
   function songForGame(own: number): Song {
     const result = songStems ?? analysis;
@@ -1004,6 +1022,7 @@ function App() {
     setLyrics(session?.lyrics ?? '');
     setCents(clampCents(session?.cents ?? 0));
     setCapo(Math.round(Math.min(11, Math.max(0, session?.capo ?? 0))) || 0);
+    setEarVoice(session?.earVoice === 'guitar' ? 'guitar' : undefined);
     setProjectSound(normalizeLoopSound(session?.sound));
     setMidiSong(normalizeMidiSong(session?.midi));
     setNotes([]);
@@ -1100,6 +1119,7 @@ function App() {
       lyrics: lyrics || undefined,
       cents: cents || undefined,
       capo: capo || undefined,
+      earVoice,
       sound: projectSound,
       midi: midiSong ?? undefined,
     };
@@ -1121,6 +1141,7 @@ function App() {
     lyrics,
     cents,
     capo,
+    earVoice,
     projectSound,
     midiSong,
     project?.path,
@@ -1242,24 +1263,38 @@ function App() {
   const expression = useExpressionPedal(midiPrefs, changeMidiPrefs);
   /** The last message moved the expression pedal: it is no press of a control. */
   const pedalMoved = useRef(false);
+  /** In the ear games: the switch that plays the piece is being assigned, and what it does. */
+  const [gameLearn, setGameLearn] = useState(false);
+  const gameListen = useRef<(() => void) | null>(null);
   const midi = useMidiInput(
     midiPrefs.enabled,
     (trigger) => {
       if (pedalMoved.current) return;
       setMidiLast(trigger);
+      if (gameLearn && earGame !== null) {
+        changeMidiPrefs({ ...midiPrefs, listen: trigger });
+        setGameLearn(false);
+        return;
+      }
+      if (earGame !== null && sameTrigger(midiPrefs.listen ?? undefined, trigger)) {
+        gameListen.current?.();
+        return;
+      }
       if (midiLearn) {
         changeMidiPrefs({ ...midiPrefs, bindings: bind(midiPrefs.bindings, midiLearn, trigger) });
         setMidiLearn(null);
         return;
       }
       const action = actionFor(midiPrefs.bindings, trigger);
+      if (earGame !== null && action && !SOUND_ACTIONS.includes(action)) return;
       if (action && area === 'studio' && !help && !projectBusy) runMidiAction(action);
     },
     (data) => {
       pedalMoved.current = expression.onMessage(data, midi.backend === 'web');
       if (pedalMoved.current) return;
       // Guitar presets by program change, scenes by a controller's value.
-      if (midiLearn || area !== 'studio' || help || projectBusy) return;
+      if (midiLearn || gameLearn || area !== 'studio' || help || projectBusy) return;
+      if (earGame !== null && comesFrom(midiPrefs.listen, data)) return;
       const called = soundMessage(midiPrefs, data);
       if (!called) return;
       if ('preset' in called) sound.pickNumber(called.preset);
@@ -1998,6 +2033,7 @@ function App() {
           lyrics: lyrics || undefined,
           cents: cents || undefined,
           capo: capo || undefined,
+          earVoice,
           sound: projectSound,
           midi: midiSong ?? undefined,
         };
@@ -2161,6 +2197,7 @@ function App() {
       lyrics: lyrics || undefined,
       cents: cents || undefined,
       capo: capo || undefined,
+      earVoice,
       sound: projectSound,
       midi: midiSong ?? undefined,
       loops,
@@ -2187,6 +2224,7 @@ function App() {
     lyrics,
     cents,
     capo,
+    earVoice,
     projectSound,
     midiSong,
     offset,
@@ -4052,12 +4090,30 @@ function App() {
           doc={scoreDocument}
           track={earGame}
           engine={nativeEngine}
+          problem={engineProblem()}
           guitar={tunerAvailable}
           guitarInput={sound.inputs.guitar}
           recording={songForGame(earGame)}
           onRelease={player.reclaim}
           onHearMyself={setGameHears}
-          onClose={closeEarGame}
+          voice={earVoice ?? 'song'}
+          onVoice={(voice) => setEarVoice(voice === 'guitar' ? voice : undefined)}
+          onClose={() => {
+            setGameLearn(false);
+            closeEarGame();
+          }}
+          midi={{
+            trigger: midiPrefs.listen,
+            available: !webClient && midi.status !== 'unsupported',
+            devices: midi.devices,
+            learning: gameLearn,
+            onLearn: (on) => {
+              if (on && !midiPrefs.enabled) changeMidiPrefs({ ...midiPrefs, enabled: true });
+              setGameLearn(on);
+            },
+            onRemove: () => changeMidiPrefs({ ...midiPrefs, listen: null }),
+            press: gameListen,
+          }}
         />
       )}
       {unlockAsked && project && (
@@ -4087,6 +4143,7 @@ function WebRoot() {
 }
 if (webClient) installWebPolyfills();
 else {
+  if (isTauri()) closeLeftEngine();
   restoreWebAccess();
   restoreHomeService();
 }

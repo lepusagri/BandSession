@@ -23,6 +23,7 @@ import {
   Sprite,
   SpriteMaterial,
   Vector2,
+  Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
   HalfFloatType,
@@ -34,18 +35,19 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { stringColors } from './laneData';
-import { noteName } from './music';
-import { bendMark, chance, clamp, createActor, onBend, standing, type Point } from './rockerActor';
+import { bendMark, chance, createActor, onBend, type Point } from './rockerActor';
 import {
-  AMP_HIGH,
+  AMP_DEEP,
   ampMaker,
   makeBendArrow,
-  makeFlag,
   makeMonster,
   makeRing,
   makeRocker,
   makeStage,
 } from './rockerModels';
+import { createStands } from './rockerStands';
+import { makeBeats } from './rockerBeats';
+import { createNames, createNameSheet } from './rockerNames';
 import type { RockerScene } from './rockerScene';
 import type { RockerGame } from './rockerState';
 import { makeWorld, WORLDS, type World, type WorldName } from './rockerWorlds';
@@ -217,20 +219,8 @@ export function createRockerScene3d(
 
   // ---- What stands along the way
 
-  const makeAmp = ampMaker();
-  const amps = platforms.map((platform, i) => {
-    const w = platform.w / STEPS,
-      made = makeAmp(w);
-    made.group.position.set(X(platform.x) + w / 2, Y(platform.y), 0);
-    scene.add(made.group);
-    const last = i > 0 && i < game.notes.length && game.cuts.includes(i);
-    const flag = last ? makeFlag() : null;
-    if (flag) {
-      flag.group.position.set(w / 2 - 0.28, 0, -0.45);
-      made.group.add(flag.group);
-    }
-    return { ...made, platform, w, flag, pillars: {} as Partial<Record<WorldName, Group>> };
-  });
+  const stands = createStands(game, actor, ampMaker(), STEPS);
+  scene.add(stands.group);
   const beasts = monsters.map((one) => {
     const holder = new Group();
     holder.position.set(X(one.x), Y(one.y + 20), 0);
@@ -250,6 +240,15 @@ export function createRockerScene3d(
   const stage = makeStage(colors);
   stage.group.position.set(X(stageX), Y(end.y + 6), 0);
   scene.add(stage.group);
+  const beats = makeBeats(actor.track, STEPS, AMP_DEEP);
+  scene.add(beats.group);
+  const names = createNames(game, actor),
+    sheet = createNameSheet(),
+    place = new Vector3();
+  const spotOf = ({ x, y }: Point): Point => {
+    place.set(X(x), Y(y), 0.3).project(camera);
+    return { x: ((place.x + 1) / 2) * W, y: ((1 - place.y) / 2) * H };
+  };
   const rocker = makeRocker();
   rocker.figure.scale.setScalar(SIZE);
   const turned = new Group();
@@ -356,8 +355,6 @@ export function createRockerScene3d(
     sky.intensity = look.sky[2];
     scene.environmentIntensity = look.shine;
     [bloom.strength, bloom.radius, bloom.threshold] = look.bloom;
-    for (const amp of amps)
-      for (const [key, pillar] of Object.entries(amp.pillars)) pillar.visible = key === name;
     for (const beast of beasts)
       for (const [key, one] of Object.entries(beast.looks))
         one.group.visible = one.pillar.visible = key === name;
@@ -393,6 +390,10 @@ export function createRockerScene3d(
     H = 0,
     far = 13,
     zoom = 1;
+  const cover = { top: 0, bottom: 0 };
+  /** How high the whole picture is, so that enough shows where the controls leave it free. */
+  const highest = () =>
+    Math.max((5.9 * H) / Math.max(200, H - cover.top - cover.bottom), 7.8 / camera.aspect);
   function resize() {
     const { clientWidth, clientHeight } = canvas;
     if (!clientWidth || !clientHeight) return;
@@ -419,8 +420,10 @@ export function createRockerScene3d(
     }
     camera.aspect = W / H;
     // As much as the flat picture shows: so high, or at least so wide.
-    const high = Math.max(5.9, 7.8 / camera.aspect);
+    const high = highest();
     far = high / 2 / Math.tan(((camera.fov / 2) * Math.PI) / 180);
+    // The middle of what stays free is the middle of the picture.
+    camera.setViewOffset(W, H, 0, (cover.bottom - cover.top) / 2, W, H);
     camera.updateProjectionMatrix();
     cloud.material.uniforms.scale.value = (H * sharp) / 2 / Math.tan(((camera.fov / 2) * Math.PI) / 180);
   }
@@ -428,40 +431,6 @@ export function createRockerScene3d(
   const view = { x: X(hero.x) + 1.8, y: Y(hero.y) };
   const before = { x: hero.x, y: hero.y };
 
-  function showAmps(time: number, ease: number, from: number, to: number) {
-    amps.forEach((amp, i) => {
-      const { platform, w, group, flag, pillars } = amp,
-        middle = group.position.x;
-      group.visible = middle + w / 2 > from && middle - w / 2 < to;
-      if (!group.visible) return;
-      if (!pillars[world.name]) {
-        const pillar = world.made.pillar(w, i);
-        pillar.position.y = -AMP_HIGH + 0.02;
-        group.add(pillar);
-        pillars[world.name] = pillar;
-      }
-      const { note } = platform,
-        own = game.notes[note];
-      const sounds = note >= 0 && game.sounding === note,
-        lit = (note >= 0 && i <= game.at && game.phase !== 'demo') || sounds,
-        known = game.known.has(note),
-        next = i === game.at + 1 && !!game.wanted;
-      const here = i === game.at && !hero.flies;
-      amp.show(
-        own ? (known ? noteName(own.midi + (own.bend ?? 0)) : '?') : null,
-        lit ? (sounds ? '#ffe9ad' : colors[own.string]) : null,
-        sounds ? 1.5 : here ? 0.35 + beat * 0.8 : 0.1,
-        next,
-        ease,
-      );
-      // The amplifier gives way a little under the rocker and trembles while it sounds.
-      const press = here ? hero.squash * 0.09 : 0,
-        hum = sounds && !still ? Math.sin(time * 70) * 0.012 : 0;
-      group.position.y = Y(platform.y) - press + hum;
-      flag?.update(time, game.at >= i && game.phase !== 'demo', ease);
-    });
-    amps[0].halo.color.set('#fff2cf').multiplyScalar(1.3 + Math.sin(time * 6) * 0.7);
-  }
   function showThings(time: number, from: number, to: number) {
     for (const { one, holder, looks } of beasts) {
       holder.visible = holder.position.x > from - 1 && holder.position.x < to + 1;
@@ -518,6 +487,7 @@ export function createRockerScene3d(
       actor.move(move);
     },
     resize,
+    cover,
     render(at) {
       const time = at / 1000,
         passed = actor.update(time),
@@ -538,26 +508,22 @@ export function createRockerScene3d(
       } else dark = Math.max(0, dark - passed / FADE);
       renderer.toneMappingExposure = world.made.exposure * (1 - dark);
 
-      const { ahead } = game;
-      const seen = ahead.length
-        ? standing(
-            platforms[(ahead.filter((stop) => stop.at / 1000 <= time + 0.2).pop() ?? ahead[0]).note + 1],
-          )
-        : hero;
-      const high = Math.max(5.9, 7.8 / camera.aspect);
+      const { seen } = actor;
+      const high = highest();
       const party = actor.party > 0;
-      const goal = platforms[ahead.length ? 0 : game.at + 1];
-      // Further away for a leap that would not fit in.
-      const needed = goal && !party && !ahead.length ? Math.abs(goal.y - seen.y) / STEPS + 4.2 : 0;
-      zoom += (Math.max(1, needed / high) - zoom) * Math.min(1, passed * 3);
+      const front = W < 600 ? 0.28 : 0.34;
+      const aim = actor.look(
+        passed,
+        ((high * Math.max(200, H - cover.top - cover.bottom)) / H) * STEPS,
+        ((high * camera.aspect * (1 + front)) / 2) * STEPS,
+      );
+      zoom = aim.zoom;
       const away = far * zoom,
         wide = (high * zoom * camera.aspect) / 2;
-      view.x +=
-        (X(seen.x) + (party ? 0.3 : wide * (W < 600 ? 0.28 : 0.34)) - view.x) * Math.min(1, passed * 4.5);
-      // Between here and the next platform, so that a wide leap is seen as a whole.
-      const middle =
-        goal && !party && !ahead.length ? seen.y + clamp(goal.y - seen.y, -130, 130) * 0.45 : seen.y;
-      view.y += (Y(middle) - view.y) * Math.min(1, passed * 3);
+      // Along with the clock, so that the picture runs evenly.
+      view.x += actor.rolled / STEPS;
+      view.x += (X(seen.x) + (party ? 0.3 : wide * front) - view.x) * Math.min(1, passed * 4.5);
+      view.y = Y(aim.y) - 0.55;
       const shake = still ? 0 : Math.sin(time * 70) * actor.shake * 0.1;
       // A little from behind and above: deep, and yet the heights of the notes stay clear to see.
       camera.position.set(view.x - away * 0.16 + shake, view.y + 0.55 + away * 0.1, away * 0.98);
@@ -572,8 +538,11 @@ export function createRockerScene3d(
       rim.target.position.copy(sun.target.position);
       rim.position.set(...back[2]).add(rim.target.position);
 
-      showAmps(time, ease, from, to);
+      stands.update(time, ease, from, to, beat, still);
+      // The world of what has come into the picture.
+      stands.enter(world.name, world.made.pillar, false);
       showThings(time, from, to);
+      beats.update(view.y + 0.55, actor.head, zoom);
 
       const vx = (hero.x - before.x) / STEPS / Math.max(passed, 0.001),
         vy = -(hero.y - before.y) / STEPS / Math.max(passed, 0.001);
@@ -615,7 +584,7 @@ export function createRockerScene3d(
           { vy: 0, vx: (Math.random() - 0.5) * 0.8, vz: 0, fall: 1.1, life: 2.4, size: 0.2 },
         );
 
-      const light = actor.firefly(time);
+      const light = actor.firefly;
       fly.visible = !!light;
       if (light) {
         fly.position.set(X(light.x), Y(light.y) + 0.45, 0.15);
@@ -660,6 +629,7 @@ export function createRockerScene3d(
       drawBehind();
       if (quality === 3) composer.render(passed);
       else renderer.render(scene, camera);
+      sheet.render(renderer, names(spotOf, W, H, passed), W, H, 1 - dark);
       quick = actor.busy || sparks.length > 0 || dark > 0 || wanted !== world.name;
       return { busy: quick };
     },
@@ -675,6 +645,7 @@ export function createRockerScene3d(
       for (const sheet of sheets) sheet.dispose();
       blur.material.dispose();
       blur.dispose();
+      sheet.dispose();
       composer.dispose();
       bloom.dispose();
       room.dispose();

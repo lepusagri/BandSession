@@ -1,26 +1,37 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, SlidersHorizontal, X } from 'lucide-react';
 import { createEarSound } from './earAudio';
 import type { SongKind } from './earBand';
-import { Accompaniment, HearMyself } from './EarSoundSettings';
+import {
+  Accompaniment,
+  HearMyself,
+  Listening,
+  NoEngine,
+  useShift,
+  VoiceChoice,
+  type ListenSwitch,
+} from './EarSoundSettings';
 import { Choice, SoloPicker, useEarSolo, type EarGameProps } from './EarGame';
-import { loadEarPrefs, saveEarPrefs, type EarPrefs } from './earPrefs';
+import { loadEarPrefs, needsNeck, saveEarPrefs, songShift, type EarPrefs } from './earPrefs';
+import { Difficulty, NeckSwitch } from './Difficulty';
+import { PieceRange } from './PieceRange';
+import { voicesOf } from './soloEar';
+import { stringColors } from './laneData';
 import { t } from './i18n';
 import { loadInstrumentSettings } from './InstrumentView';
 import { useKeepAwake } from './keepAwake';
 import { noteName } from './music';
-import { highPossible, strongGraphics } from './rockerGraphics';
+import { GraphicsChoice, GraphicsNote } from './GraphicsChoice';
+import { highPossible, painted, useHighGraphics, type HighGraphics } from './rockerGraphics';
 import {
   loadReached,
   loadRockerPrefs,
   saveReached,
   saveRockerPrefs,
   TEMPOS,
-  type Graphics,
   type RockerPrefs,
 } from './rockerPrefs';
 import { createRockerScene, type RockerScene } from './rockerScene';
-import type { HdScene } from './rockerHd/scene';
 import type { Quality } from './rockerScene3d';
 import { RockerGame, type Move, type RockerOptions } from './rockerState';
 import { loadFretboardPrefs } from './SoloFretboard';
@@ -33,6 +44,9 @@ const spotAt = (key: string): Spot => {
 };
 
 const optionsOf = (ear: EarPrefs, own: RockerPrefs): RockerOptions => ({
+  help: ear.help,
+  autoListen: ear.autoListen,
+  reveal: ear.reveal,
   length: ear.length,
   level: ear.level,
   answer: ear.answer,
@@ -46,20 +60,22 @@ const optionsOf = (ear: EarPrefs, own: RockerPrefs): RockerOptions => ({
   land: own.land,
 });
 
-/** The high graphics did not work out here; until one chooses them again or the app starts anew. */
-let highFailed = false;
-
 /** Over the whole window: a rocker jumps from note to note of a solo. */
 export function RockerView({
   doc,
   track,
   engine,
+  problem,
   guitar,
   guitarInput,
   band,
   song,
+  pitch,
+  voice,
+  onVoice,
   onHearMyself,
   onClose,
+  midi,
   chosen,
   onChoose,
   games,
@@ -73,10 +89,11 @@ export function RockerView({
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [settings, setSettings] = useState(false);
   const { source, section, solo, retuned, hint } = useEarSolo(doc, track, chosen, ear.tuning);
+  const away = songShift(retuned, ear.tuning, pitch);
+  const shift = useShift(voice === 'song' ? away : 0);
   const game = made?.solo === solo ? made : null;
-  const [failed, setFailed] = useState(highFailed);
-  const high = highPossible && !failed && (own.graphics ?? (strongGraphics() ? 'high' : 'simple')) === 'high';
-  const noHigh = useCallback(() => setFailed((highFailed = true)), []);
+  const graphics = useHighGraphics('jump'),
+    { high } = graphics;
   const scene = useRef<RockerScene | null>(null);
   const current = useRef({ ear, own, game, settings, onClose });
   useEffect(() => {
@@ -93,7 +110,7 @@ export function RockerView({
     const next: RockerGame = new RockerGame(
       solo,
       optionsOf(ear, own),
-      createEarSound(),
+      createEarSound(() => shift.current),
       redraw,
       (move: Move) => scene.current?.move(move),
       0,
@@ -104,20 +121,18 @@ export function RockerView({
     if (reached > 0 && reached < solo.notes.length) next.goTo(next.pieceOf(reached));
     setGame(next);
     return () => next.dispose();
-  }, [solo, docId, sectionId, band]);
+  }, [solo, docId, sectionId, band, shift]);
 
   const change = useCallback((part: Partial<EarPrefs & RockerPrefs>) => {
-    const { mode, back, tempo, land, graphics, ...shared } = part;
+    const { mode, back, tempo, land, ...shared } = part;
     const before = current.current;
     const own = {
       mode: mode ?? before.own.mode,
       back: back ?? before.own.back,
       tempo: tempo ?? before.own.tempo,
       land: land ?? before.own.land,
-      graphics: graphics ?? before.own.graphics,
     };
     const ear = { ...before.ear, ...shared };
-    if (graphics) setFailed((highFailed = false));
     saveRockerPrefs(own);
     saveEarPrefs(ear);
     setOwn(own);
@@ -175,6 +190,22 @@ export function RockerView({
     };
   }, []);
 
+  useEffect(() => {
+    game?.pause(settings);
+  }, [game, settings]);
+  const { press } = midi;
+  useEffect(() => {
+    press.current = () => {
+      const { game, settings } = current.current;
+      if (!game || settings || game.phase === 'fall' || game.phase === 'clear') return;
+      if (game.phase === 'done') game.restart();
+      else game.listen();
+    };
+    return () => {
+      press.current = null;
+    };
+  }, [press]);
+
   const listening = ear.answer === 'guitar' && !!engine;
   const hears = listening && ear.monitor;
   useEffect(() => {
@@ -182,15 +213,18 @@ export function RockerView({
     return () => onHearMyself(false);
   }, [hears, onHearMyself]);
   const guitarError = useGuitarNotes(listening, guitarInput, {
+    wanted: () => current.current.game?.chordsNow() ?? [],
+    dead: () => !!current.current.game?.deadNow(),
     watch: (midi) => current.current.game?.watch(midi),
     hear: (note) => current.current.game?.hear(note),
   });
 
   const piece = game?.piece ?? 0;
   const calm = own.mode === 'calm';
+  const neckNeeded = needsNeck(ear, calm);
   return (
     <div
-      className={`ear-view rocker${high ? ' rocker-high' : ''}${game?.running ? ' ear-run' : ''}`}
+      className={`ear-view rocker${highPossible ? ' rocker-wide' : ''}${game?.running ? ' ear-run' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={t('Jump game')}
@@ -224,7 +258,7 @@ export function RockerView({
             label={t('Way to play')}
             value={own.mode}
             options={[
-              ['calm', t('At my pace')],
+              ['calm', t('Find')],
               ['beat', t('In time')],
             ]}
             onChange={(mode) => change({ mode })}
@@ -243,28 +277,16 @@ export function RockerView({
               ))}
             </select>
           )}
+          <Difficulty value={ear.help} onChange={(help) => change({ help })} />
+          <NeckSwitch on={ear.neck} needed={neckNeeded} onChange={(neck) => change({ neck })} />
           {game && (
-            <div className="rocker-piece" role="group" aria-label={t('Piece')}>
-              <button
-                type="button"
-                className="ear-icon"
-                aria-label={t('Previous piece')}
-                disabled={piece === 0}
-                onClick={() => game.goTo(piece - 1)}
-              >
-                <ChevronLeft size={20} aria-hidden="true" />
-              </button>
-              <span>{t('Piece {n} of {count}', { n: piece + 1, count: game.pieces })}</span>
-              <button
-                type="button"
-                className="ear-icon"
-                aria-label={t('Next piece')}
-                disabled={piece === game.pieces - 1}
-                onClick={() => game.goTo(piece + 1)}
-              >
-                <ChevronRight size={20} aria-hidden="true" />
-              </button>
-            </div>
+            <PieceRange
+              steps
+              pieces={game.pieces}
+              from={game.span?.from ?? piece}
+              to={game.span?.to ?? piece + 1}
+              onChoose={(from, to) => game.choose(from, to)}
+            />
           )}
         </div>
         <div
@@ -277,30 +299,28 @@ export function RockerView({
         >
           {game && (
             <Picture
-              key={`${docId}|${sectionId}|${game.cuts.join()}|${high}`}
+              key={`${docId}|${sectionId}|${game.cuts.join()}|${high}|${graphics.attempt}`}
               game={game}
               sceneRef={scene}
               high={high}
-              onFail={noHigh}
+              onFail={graphics.fail}
             />
           )}
           {!!game?.count && <strong className="rocker-count">{game.count}</strong>}
         </div>
         <p className={`ear-say ${game?.message.tone ?? ''}`} role="status">
-          {hint ||
-            (listening || ear.answer === 'tap'
-              ? game?.message.text
-              : t('The audio engine is not running, so the guitar cannot be heard.'))}
+          {hint || (listening || ear.answer === 'tap' ? game?.message.text : problem?.text)}
         </p>
+        {!listening && ear.answer === 'guitar' && <NoEngine problem={problem} />}
         {guitarError && <p className="ear-error">{guitarError}</p>}
       </div>
-      <div className="rocker-neck">{game && <Neck game={game} />}</div>
+      {(ear.neck || neckNeeded) && <div className="rocker-neck">{game && <Neck game={game} />}</div>}
       {game && (
         <div className="ear-play">
           {calm ? (
             <button
               type="button"
-              disabled={game.phase !== 'turn' || game.hint}
+              disabled={game.phase !== 'turn' || game.shown}
               onClick={() => game.showHint()}
             >
               {t('Show note')}
@@ -330,20 +350,36 @@ export function RockerView({
                 ? t('From the start')
                 : calm
                   ? t('Listen')
-                  : t('Off you go')}
+                  : t('Play along')}
           </button>
+          {calm && (
+            <button
+              type="button"
+              disabled={game.playing || game.phase === 'fall' || game.phase === 'clear'}
+              title={t('In time')}
+              onClick={(event) => {
+                event.currentTarget.blur();
+                change({ mode: 'beat' });
+                game.play();
+              }}
+            >
+              {t('Play along')}
+            </button>
+          )}
         </div>
       )}
+      <GraphicsNote {...graphics} />
       {settings && (
         <Settings
           ear={ear}
           own={own}
-          graphics={high ? 'high' : 'simple'}
-          failed={failed}
+          graphics={graphics}
           guitar={guitar}
           byHand={!!solo?.cuts}
-          retuned={retuned}
+          retuned={retuned !== 0}
+          voice={<VoiceChoice away={away} voice={voice} onVoice={onVoice} />}
           song={song}
+          midi={midi}
           change={change}
           onClose={() => setSettings(false)}
         />
@@ -365,10 +401,6 @@ function goOn(game: RockerGame) {
 let fineness: Quality = 3;
 let highStep = 0;
 
-/** Lets the browser show what was changed before something takes long. */
-const painted = () =>
-  new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-
 function Picture({
   game,
   sceneRef,
@@ -378,8 +410,8 @@ function Picture({
   game: RockerGame;
   sceneRef: { current: RockerScene | null };
   high: boolean;
-  /** The high graphics do not work on this computer, or not fast enough. */
-  onFail: () => void;
+  /** The high graphics do not work, or not fast enough: then with the pictures a second. */
+  onFail: (pictures: number | null) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -388,19 +420,15 @@ function Picture({
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let live = true,
       end = () => {};
-    const show = (
-      canvas: HTMLCanvasElement,
-      made: RockerScene,
-      dispose = () => {},
-      cover?: HdScene['cover'],
-    ) => {
+    const show = (canvas: HTMLCanvasElement, made: RockerScene, dispose = () => {}) => {
+      const { cover } = made;
       box.replaceChildren(canvas);
       sceneRef.current = made;
       const view = box.closest('.rocker'),
         above = view?.querySelector('.rocker-bar'),
         below = view?.querySelector('.ear-say');
       const sized = new ResizeObserver(() => {
-        if (cover && above && below) {
+        if (above && below) {
           // The controls may lie over the picture: what matters is shown between them.
           const { top, bottom } = canvas.getBoundingClientRect();
           cover.top = Math.max(0, above.getBoundingClientRect().bottom - top);
@@ -410,7 +438,7 @@ function Picture({
         made.render(performance.now());
       });
       sized.observe(canvas);
-      if (cover) for (const part of [above, below]) if (part) sized.observe(part);
+      for (const part of [above, below]) if (part) sized.observe(part);
       let frame = 0,
         busy = true,
         skipped = 0;
@@ -439,10 +467,10 @@ function Picture({
       note.className = 'rocker-wait';
       note.textContent = t('Preparing the graphics …');
       box.replaceChildren(note);
-      const give = (error: unknown) => {
+      const give = (error: unknown, pictures: number | null = null) => {
         if (!live) return;
-        console.warn('The jump game keeps its simple graphics', error);
-        onFail();
+        console.warn('The high graphics of the jump game:', error);
+        onFail(pictures);
       };
       void Promise.all([import('./rockerHd/scene'), import('./rockerHd/rocker')])
         .then(async ([{ createRockerSceneHd }, { loadParts }]) => {
@@ -455,12 +483,12 @@ function Picture({
             parts,
             step: highStep,
             onStep: (to) => (highStep = to),
-            onSlow: () => give('too slow'),
+            onSlow: (pictures) => give('too slow', pictures),
           });
           canvas.addEventListener('webglcontextlost', () => give('context lost'));
-          show(canvas, made, made.dispose, made.cover);
+          show(canvas, made, made.dispose);
         })
-        .catch(give);
+        .catch((error: unknown) => give(error));
       return () => {
         live = false;
         end();
@@ -523,7 +551,14 @@ function Neck({ game }: { game: RockerGame }) {
   const x = (fret: number) => LEFT + ((leftHanded ? to - fret : fret - from) + 0.5) * wide;
   const y = (string: number) => (string + 0.5) * gap;
   const middle = (count - 1) / 2;
-  const hint = game.hint && wanted ? `${wanted.string}-${wanted.fret}` : '';
+  const dead = new Set(
+    game.own
+      .filter((note) => note.dead)
+      .flatMap((note) => voicesOf(note).map((v) => `${v.string}-${v.fret}`)),
+  );
+  const hint = new Set(
+    game.shown && wanted ? voicesOf(wanted).map((voice) => `${voice.string}-${voice.fret}`) : [],
+  );
   return (
     <div ref={box}>
       <svg
@@ -578,7 +613,7 @@ function Neck({ game }: { game: RockerGame }) {
           return (
             <g
               key={key}
-              className={`ear-spot${key === hint ? ' rocker-next' : ''}`}
+              className={`ear-spot${hint.has(key) ? ' rocker-next' : ''}`}
               data-spot={key}
               tabIndex={0}
               role="button"
@@ -595,8 +630,19 @@ function Neck({ game }: { game: RockerGame }) {
                 fill="transparent"
               />
               <circle className="ear-dot" cx={x(spot.fret)} cy={y(spot.string)} r={radius} />
-              {game.isRoot(spot) && (
-                <circle className="ear-root" cx={x(spot.fret)} cy={y(spot.string)} r={4} />
+              {dead.has(key) ? (
+                <text
+                  className="ear-dead"
+                  x={x(spot.fret)}
+                  y={y(spot.string) + 6}
+                  fill={hint.has(key) ? '#1b1203' : stringColors(count)[spot.string]}
+                >
+                  x
+                </text>
+              ) : (
+                game.isRoot(spot) && (
+                  <circle className="ear-root" cx={x(spot.fret)} cy={y(spot.string)} r={4} />
+                )
               )}
             </g>
           );
@@ -610,22 +656,24 @@ function Settings({
   ear,
   own,
   graphics,
-  failed,
   guitar,
   byHand,
   retuned,
+  voice,
   song,
+  midi,
   change,
   onClose,
 }: {
   ear: EarPrefs;
   own: RockerPrefs;
-  graphics: Graphics;
-  failed: boolean;
+  graphics: HighGraphics;
   guitar: boolean;
   byHand: boolean;
   retuned: boolean;
+  voice: ReactNode;
   song: SongKind;
+  midi: ListenSwitch;
   change: (part: Partial<EarPrefs & RockerPrefs>) => void;
   onClose: () => void;
 }) {
@@ -665,6 +713,7 @@ function Settings({
               : t('In time only the moment counts: tap anywhere on the neck or press the space bar.')}
         </p>
         {guitar && ear.answer === 'guitar' && <HearMyself prefs={ear} change={change} />}
+        <Listening prefs={ear} change={change} midi={midi} />
         <Accompaniment prefs={ear} song={song} change={change} />
         {row(
           t('After a wrong note'),
@@ -672,6 +721,7 @@ function Settings({
             label={t('After a wrong note')}
             value={own.back}
             options={[
+              ['none', t('Keep going')],
               ['one', t('One jump back')],
               ['piece', t('Piece')],
               ['solo', t('Solo')],
@@ -679,7 +729,11 @@ function Settings({
             onChange={(back) => change({ back })}
           />,
         )}
-        <p>{t('The rocker tumbles back by one jump, to the start of the piece or of the whole solo.')}</p>
+        <p>
+          {t(
+            'Keep going: the rocker only stumbles. Else he tumbles back by one jump, to the start of the piece or of the whole solo.',
+          )}
+        </p>
         {row(
           t('Game level'),
           <Choice
@@ -695,28 +749,9 @@ function Settings({
           />,
         )}
         <p>{t('In turn, every piece of the solo lies in another world.')}</p>
-        {highPossible && (
-          <>
-            {row(
-              t('Graphics'),
-              <Choice
-                label={t('Graphics')}
-                value={graphics}
-                options={[
-                  ['high', t('High')],
-                  ['simple', t('Simple')],
-                ]}
-                onChange={(graphics) => change({ graphics })}
-              />,
-            )}
-            <p>
-              {failed
-                ? t('The high graphics were too slow for this computer or did not start.')
-                : t('High is made for computers with a graphics card.')}
-            </p>
-          </>
-        )}
+        <GraphicsChoice {...graphics} />
         <h4>{t('The same as in Solo by ear')}</h4>
+        {voice}
         {retuned &&
           row(
             t('Tuning of the guitar'),

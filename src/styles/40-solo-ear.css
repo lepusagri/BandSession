@@ -130,6 +130,38 @@
   box-shadow: inset 0 0 0 1px #f5a524;
   color: #eef1f6;
 }
+/* Which pieces to practise in one go. */
+.piece-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: #c3cad5;
+  white-space: nowrap;
+}
+.ear-view .ear-difficulty,
+.ear-view .ear-neck-switch,
+.ear-view .piece-range select,
+.ear-view .piece-range .piece-all {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #29313d;
+  border-radius: 10px;
+  background: #131920;
+  color: #e8edf4;
+  font: inherit;
+}
+.ear-view .ear-neck-switch[aria-pressed='true'],
+.ear-view .piece-range .piece-all[aria-pressed='true'] {
+  border-color: #f5a524;
+  color: #f5a524;
+}
+.ear-neck-switch:disabled {
+  opacity: 0.6;
+}
+.piece-range button:disabled {
+  opacity: 0.4;
+}
 .ear-phase {
   display: flex;
   flex-wrap: wrap;
@@ -208,7 +240,22 @@
   width: 100%;
 }
 .ear-run .ear-strip,
-.ear-run .ear-neck {
+.ear-run .ear-error > p {
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: #0d121b;
+}
+.ear-view .ear-restart {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #f5a524;
+  border-radius: 12px;
+  background: #1b2130;
+  color: #fff;
+}
+.ear-neck {
   touch-action: manipulation;
   cursor: pointer;
   user-select: none;
@@ -318,6 +365,18 @@
   color: #98a2b2;
   font-size: 14px;
 }
+.ear-break {
+  display: block;
+}
+@media (min-width: 900px) {
+  .ear-neck:has(.ear-signal) .ear-break {
+    display: inline;
+  }
+  .ear-neck:has(.ear-signal) .ear-break::before {
+    content: ' · ';
+    font-style: normal;
+  }
+}
 .ear-place b {
   color: #eef1f6;
 }
@@ -354,11 +413,35 @@
   fill: #ff6b6b;
   stroke: #ff6b6b;
 }
-.ear-spot text {
+.ear-spot text:not(.ear-dead) {
   fill: #1b1203;
+}
+.ear-spot text {
   font-weight: 700;
   text-anchor: middle;
   pointer-events: none;
+}
+.ear-spot .ear-dead {
+  font-size: 19px;
+}
+.ear-spot.up .ear-dot {
+  fill: #ffc55c;
+  stroke: #fff;
+  stroke-width: 4;
+  animation: ear-up 0.5s ease-in-out infinite alternate;
+}
+.ear-spot.rest {
+  opacity: 0.4;
+}
+@keyframes ear-up {
+  to {
+    stroke-width: 8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ear-spot.up .ear-dot {
+    animation: none;
+  }
 }
 .ear-lit {
   stroke-width: 9;
@@ -472,7 +555,7 @@
 .ear-shade {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   max-width: none;
   display: flex;
   justify-content: flex-end;
@@ -514,6 +597,22 @@
   gap: 6px 12px;
   margin-top: 12px;
 }
+.ear-learn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ear-view .ear-learn button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #465266;
+  border-radius: 10px;
+  background: #1c222b;
+}
+.ear-view .ear-learn [aria-pressed='true'] {
+  border-color: #f5a524;
+  color: #f5a524;
+}
 .ear-stepper {
   display: flex;
   align-items: center;
@@ -554,6 +653,12 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas: 'side neck' 'play neck';
+  }
+  .ear-view:has(.ear-signal) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .ear-signal:has(+ .ear-board) {
+    min-height: 120px;
   }
   .ear-side {
     grid-area: side;
@@ -664,10 +769,52 @@
 }
 .ear-signal {
   flex: 1;
-  min-height: 320px;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+/* The fretboard under the flight. */
+.ear-signal + .ear-board {
+  width: 100%;
+  max-width: 1092px;
+  margin: 0 auto;
+}
+@media (min-height: 521px), (max-width: 599px) {
+  .ear-view:has(.ear-signal) {
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
+  }
+}
+/* Then the picture gets all of the room that is left. */
+.ear-signal:has(+ .ear-board) {
+  position: relative;
+  min-height: 150px;
+}
+@media (max-width: 599px) {
+  .ear-view:has(.ear-signal + .ear-board) .ear-say {
+    min-height: 40px;
+    padding-block: 2px 6px;
+    font-size: 15px;
+  }
+  /* The line above says it, too. */
+  .ear-neck:has(.ear-signal + .ear-board) .ear-break:has(+ .ear-bend),
+  .ear-neck:has(.ear-signal + .ear-board) .ear-bend {
+    display: none;
+  }
+}
+.ear-signal:has(+ .ear-board) .ear-signal-foot {
+  position: absolute;
+  inset: auto 8px 8px;
+  width: auto;
+  pointer-events: none;
+}
+.ear-signal:has(+ .ear-board) .ear-signal-foot > span {
+  background: #0d121bcc;
+  border-radius: 9px;
+  pointer-events: auto;
+}
+.ear-signal:has(+ .ear-board) .ear-signal-foot > small {
+  display: none;
 }
 /* The flight takes the whole window; what is read stays in the middle. */
 .ear-view > .ear-neck:has(.ear-signal) {
@@ -680,14 +827,18 @@
   margin-inline: auto;
 }
 .ear-signal-box {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto hidden;
   border-radius: 10px;
   background: #0a0722;
 }
+/* Out of the flow: else its own height would keep the page from getting smaller. */
 .ear-signal-box canvas {
-  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 .ear-signal-box.deep {
   position: relative;
@@ -731,4 +882,118 @@
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+}
+@media (max-width: 430px) {
+  /* With arrows it still fits in one row. */
+  .piece-range:has(.ear-icon) {
+    gap: 6px 4px;
+  }
+  .piece-range .ear-icon + span {
+    display: none;
+  }
+}
+/* The flight in a large window: the picture fills all of it, and the controls and the neck lie in it. */
+@media (min-width: 900px) and (min-height: 760px) {
+  .ear-view:has(.ear-signal-box.deep) {
+    background: #07040f;
+  }
+  .ear-view .ear-signal:has(.deep) {
+    position: static;
+  }
+  .ear-signal-box.deep {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: 0;
+  }
+  .ear-signal-box.deep::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(#05030bc0, #05030b70 240px, #05030b00 380px),
+      linear-gradient(#05030b00 calc(100% - 380px), #05030bd0 calc(100% - 120px));
+    pointer-events: none;
+  }
+  .ear-view:has(.deep) .ear-side,
+  .ear-view:has(.deep) .ear-neck-head,
+  .ear-view:has(.deep) .ear-board,
+  .ear-view:has(.deep) .ear-signal-foot,
+  .ear-view:has(.deep) .ear-play {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+  }
+  .ear-view:has(.deep) .ear-signal {
+    justify-content: flex-end;
+    min-height: 90px;
+  }
+  /* What is read stands between the flight and the neck. */
+  .ear-view:has(.deep) .ear-neck {
+    padding-top: 0;
+  }
+  .ear-view:has(.deep) .ear-neck-head {
+    order: 1;
+  }
+  .ear-view:has(.deep) .ear-board {
+    order: 2;
+  }
+  .ear-view:has(.deep) .ear-signal:has(+ .ear-board) .ear-signal-foot {
+    z-index: 2;
+    justify-content: flex-end;
+    width: 100%;
+    margin: 0 auto -54px;
+    padding-right: 224px;
+  }
+  .ear-view:has(.deep) .ear-say {
+    width: fit-content;
+    min-height: 40px;
+    margin: 0 auto 6px;
+    padding-block: 4px;
+  }
+  .ear-view:has(.deep) .ear-place {
+    padding: 4px 10px;
+  }
+  .ear-view:has(.deep) :is(.ear-say, .ear-place) {
+    border-radius: 9px;
+    background: #0b0814b8;
+  }
+  .ear-view:has(.deep) .ear-strip,
+  .ear-view:has(.deep) .ear-neck,
+  .ear-view:has(.deep) .ear-play {
+    border: 0;
+    background: none;
+  }
+  .ear-view:has(.deep) .ear-way button,
+  .ear-view:has(.deep) .ear-choice,
+  .ear-view:has(.deep) .ear-icon {
+    background-color: #0b0814b8;
+  }
+  .ear-view:has(.deep) .ear-way .done {
+    background-color: #4a3512;
+  }
+  .ear-view:has(.deep) .ear-title,
+  .ear-view:has(.deep) .ear-say,
+  .ear-view:has(.deep) .ear-place,
+  .ear-view:has(.deep) .ear-signal-foot {
+    color: #dcd8e8;
+    text-shadow:
+      0 1px 6px #000,
+      0 0 2px #000;
+  }
+  .ear-view:has(.deep) .ear-say.good {
+    color: #f5a524;
+  }
+  .ear-view:has(.deep) .ear-say.bad {
+    color: #ff8080;
+  }
+  .ear-view:has(.deep) .ear-note rect {
+    fill-opacity: 0.85;
+  }
+  .ear-view:has(.deep) .ear-wood {
+    fill-opacity: 0.78;
+  }
+  .ear-view:has(.deep) :is(.ear-fret, .ear-string) {
+    fill: #dcd8e8;
+  }
 }

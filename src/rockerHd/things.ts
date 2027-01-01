@@ -30,7 +30,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { chance } from '../rockerActor';
-import { AMP_DEEP, AMP_HIGH, makeMonster } from '../rockerModels';
+import { AMP_DEEP, AMP_HIGH, LEAST_AMP, makeMonster, speakersIn } from '../rockerModels';
 import { grained, NOISE } from './surfaces';
 
 const mesh = (geometry: BufferGeometry, material: Material, into: Object3D, at = [0, 0, 0]) => {
@@ -57,10 +57,11 @@ function painted(w: number, h: number, paint: (g: CanvasRenderingContext2D) => v
 // ---- Amplifiers
 
 /** What shines through the cloth: the cones of the speakers with their frames. */
+const speakerWidth = (w: number) => Math.min(4096, 512 * speakersIn(w));
 const speakers = (w: number) =>
-  painted(768, Math.round((768 * (AMP_HIGH - 0.54)) / (w - 0.24)), (g) => {
+  painted(speakerWidth(w), Math.round((speakerWidth(w) * (AMP_HIGH - 0.54)) / (w - 0.24)), (g) => {
     const { width, height } = g.canvas,
-      many = w > 2 ? 2 : 1,
+      many = speakersIn(w),
       r = Math.min(height * 0.46, (width / many) * 0.46);
     g.fillStyle = '#8c8c8c';
     g.fillRect(0, 0, width, height);
@@ -109,6 +110,9 @@ const weave = () => {
   made.wrapS = made.wrapT = RepeatWrapping;
   return made;
 };
+
+/** At least one, also on the narrowest. */
+export const knobsOn = (w: number) => Math.max(1, Math.min(7, Math.floor((w - 0.75) / 0.155)));
 
 export function ampMakerHd() {
   const tolex = grained(
@@ -168,7 +172,7 @@ export function ampMakerHd() {
       0.014,
       Z + 0.006,
     );
-    const knobs = Math.min(7, Math.floor((w - 0.75) / 0.155));
+    const knobs = knobsOn(w);
     for (let i = 0; i < knobs; i++) {
       const x = -w / 2 + 0.3 + i * 0.155,
         turn = -2.2 + chance(i * 3.3 + w) * 4.4;
@@ -201,14 +205,15 @@ export function ampMakerHd() {
         Z + 0.035,
       ),
     );
-    shiny.push(
-      moved(
-        new CylinderGeometry(0.052, 0.052, 0.02, 20).rotateX(Math.PI / 2),
-        w / 2 - 0.31,
-        -0.245,
-        Z + 0.018,
-      ),
-    );
+    if (w > 0.9)
+      shiny.push(
+        moved(
+          new CylinderGeometry(0.052, 0.052, 0.02, 20).rotateX(Math.PI / 2),
+          w / 2 - 0.31,
+          -0.245,
+          Z + 0.018,
+        ),
+      );
     // The handle lies on the back edge of the top, feet below.
     const half = Math.min(0.36, w * 0.28),
       grip = new CatmullRomCurve3(
@@ -256,33 +261,14 @@ export function ampMakerHd() {
     };
   };
   const known = new Map<string, ReturnType<typeof build>>();
-  const words = new Map<string, MeshBasicMaterial>();
-  const word = (text: string) => {
-    let found = words.get(text);
-    if (!found) {
-      const map = painted(384, 256, (g) => {
-        g.font = "700 188px 'Space Grotesk', sans-serif";
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.lineJoin = 'round';
-        g.lineWidth = 34;
-        g.strokeStyle = '#0c0a0e';
-        g.strokeText(text, 192, 136);
-        g.fillStyle = '#fff';
-        g.fillText(text, 192, 136);
-      });
-      words.set(text, (found = new MeshBasicMaterial({ map, transparent: true, depthWrite: false })));
-      found.color.setScalar(1.25);
-    }
-    return found;
-  };
-  const label = new PlaneGeometry(0.93, 0.62),
-    light = new SphereGeometry(0.04, 18, 12);
-  return (w: number) => {
-    const amp = new Group(),
+  const light = new SphereGeometry(0.04, 18, 12);
+  return (wide: number) => {
+    const w = Math.max(LEAST_AMP, wide),
+      amp = new Group(),
       key = w.toFixed(2);
     let own = known.get(key);
     if (!own) known.set(key, (own = build(w)));
+    amp.scale.setScalar(wide / w);
     const bump = cloth.clone();
     bump.repeat.set(w * 20, 13);
     const front = new MeshStandardMaterial({
@@ -303,15 +289,12 @@ export function ampMakerHd() {
     const jewel = new MeshBasicMaterial({ color: '#5a1a1a' });
     mesh(light, jewel, amp, [w / 2 - 0.31, -0.245, Z + 0.035]).castShadow = false;
     const rim = mesh(own.rim, halo, amp);
-    const text = mesh(label, word('?'), amp, [0, -AMP_HIGH / 2 - 0.14, Z + 0.04]);
-    rim.castShadow = text.castShadow = false;
+    rim.castShadow = false;
     const goal = new Color();
     return {
       group: amp,
       halo,
-      show(name: string | null, color: string | null, loud: number, next: boolean, ease: number) {
-        text.visible = name !== null;
-        if (name !== null) text.material = word(name);
+      show(color: string | null, loud: number, next: boolean, ease: number) {
         rim.visible = next;
         front.emissive.lerp(
           color ? goal.set(color).multiplyScalar(0.95 + loud * 1.3) : goal.set('#000'),

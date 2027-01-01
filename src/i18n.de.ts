@@ -2618,6 +2618,48 @@ export const de: Record<string, string> = {
   Step: 'Schritt',
   Find: 'Finden',
   'In time': 'Im Takt',
+  'The audio engine is starting …': 'Die Audio-Engine startet …',
+  'Right. A second string sounds with it: find that one, too.':
+    'Richtig. Dazu klingt noch eine zweite Saite: Such auch die.',
+  'Right, but two strings sound together here. Play both.':
+    'Richtig, aber hier klingen zwei Saiten zusammen. Spiel beide.',
+  'Pieces to practise': 'Stücke zum Üben',
+  'From piece': 'Von Stück',
+  'To piece': 'Bis Stück',
+  'Whole solo': 'Ganzes Solo',
+  'Note {n}: only one of the two strings heard': 'Note {n}: nur eine der beiden Saiten gehört',
+  'Double stop: two strings': 'Doppelgriff: zwei Saiten',
+  'Pieces {from} to {to}: listen, the firefly jumps ahead.':
+    'Stücke {from} bis {to}: Hör zu, das Glühwürmchen springt vor.',
+  'Pieces {from} to {to} done! Once more.': 'Stücke {from} bis {to} geschafft! Noch einmal.',
+  Difficulty: 'Schwierigkeit',
+  'Tell the note after': 'Lösung zeigen nach',
+  '{n} s': '{n} s',
+  Never: 'Nie',
+  'While you search without a beat: its name, and its place on the fretboard.':
+    'Wenn du ohne Takt suchst: der Name der Note und ihre Stelle am Griffbrett.',
+  'Play the piece by itself': 'Von selbst vorspielen',
+  'Once for every new piece, and again after so many failures, as soon as your guitar is still. Then it goes on without a click.':
+    'Jedes neue Stück einmal und nach so vielen Fehlversuchen noch einmal, sobald deine Gitarre still ist. Danach geht es ohne Klick weiter.',
+  'Listen with a foot switch': 'Anhören per Fußschalter',
+  'In the games this MIDI switch only plays the piece. Elsewhere it does what it did before.':
+    'In den Spielen spielt dieser MIDI-Schalter nur das Stück vor. Sonst macht er, was er vorher gemacht hat.',
+  'Here the fretboard is needed to find or tap the notes.':
+    'Hier wird das Griffbrett gebraucht, um die Töne zu finden oder anzutippen.',
+  'Shows the fretboard under the game.': 'Zeigt das Griffbrett unter dem Spiel.',
+  'Easy shows the next note on the fretboard, medium its name, hard nothing.':
+    'Leicht zeigt den nächsten Ton auf dem Griffbrett, Mittel nur seinen Namen, Schwer gar nichts.',
+  Easy: 'Leicht',
+  Hard: 'Schwer',
+  'Next:': 'Als Nächstes:',
+  'Jump to the note that is shown.': 'Spring zu dem Ton, der gezeigt wird.',
+  'Note {n} is a dead note: damp the string marked x and strike it.':
+    'Note {n} ist eine Deadnote: Dämpf die Saite mit dem x ab und schlag sie an.',
+  'A dead note: damp the string marked x and strike it.':
+    'Eine Deadnote: Dämpf die Saite mit dem x ab und schlag sie an.',
+  'Note {n}: the dead note (x) was not heard': 'Note {n}: die Deadnote (x) war nicht zu hören',
+  'Dead note: damp the string': 'Deadnote: Saite abdämpfen',
+  'Start the audio engine again': 'Audio-Engine neu starten',
   'The audio engine is not running, so the guitar cannot be heard.':
     'Die Audio-Engine läuft nicht, deshalb ist die Gitarre nicht zu hören.',
   View: 'Ansicht',
@@ -2738,11 +2780,16 @@ export const de: Record<string, string> = {
   'Show the string': 'Saite zeigen',
   'As a hint': 'Als Tipp',
   Always: 'Immer',
+  'The game sounds like': 'Vorspielen klingt wie',
+  'The song': 'Song',
+  'My guitar': 'Meine Gitarre',
+  'The song: in the tuning of the score and at the pitch you set for practising. This changes only what you hear; the names, the frets and what the game expects from your guitar stay. Kept with this song.':
+    'Song: in der Stimmung der Noten und mit der Tonhöhe, die du zum Üben eingestellt hast. Das ändert nur, was du hörst. Notennamen, Bünde und das, was das Spiel von deiner Gitarre erwartet, bleiben gleich. Gilt für diesen Song.',
   'Tuning of the guitar': 'Stimmung der Gitarre',
   'E standard': 'E-Standard',
   'As in the notes': 'Wie in den Noten',
-  'This song is written for a guitar tuned differently. With E standard, the whole game sounds so that your guitar fits as it is; the frets stay the same.':
-    'Dieser Song ist für eine anders gestimmte Gitarre notiert. Mit E-Standard klingt das ganze Spiel so, dass deine normal gestimmte Gitarre passt. Die Bünde bleiben gleich.',
+  'This song is written for a guitar tuned differently. With E standard, the game expects your guitar as it is; the frets stay the same.':
+    'Dieser Song ist für eine anders gestimmte Gitarre notiert. Mit E-Standard erwartet das Spiel deine normal gestimmte Gitarre. Die Bünde bleiben gleich.',
   Accuracy: 'Genauigkeit',
   Loose: 'Locker',
   Normal: 'Normal',
@@ -2763,16 +2810,16 @@ export const de: Record<string, string> = {
   Wanted: 'Soll',
   'Your guitar': 'Deine Gitarre',
   'For your signal, set Answer with to Guitar.': 'Für dein Signal stell „Antworten mit“ auf „Gitarre“.',
-  'The rings show about how high the next note lies. Your pitch is the line: once it is in, they turn green.':
-    'Die Ringe zeigen, wie hoch die nächste Note ungefähr liegt. Dein Ton ist die Linie: Trifft er, werden sie grün.',
+  'The rings show about how high the next note lies. Your pitch is the line: once it is in, they light up.':
+    'Die Ringe zeigen, wie hoch die nächste Note ungefähr liegt. Dein Ton ist die Linie: Trifft er, leuchten sie auf.',
   'Only the start of a note counts: the closer to its light, the better.':
     'Es zählt nur der Anfang der Note: je näher am Licht, desto besser.',
   'Your signal is very quiet: turn up the input if you can.':
     'Dein Signal ist sehr leise: Dreh den Eingang lauter, wenn es geht.',
   'Every gate is the start of a note: your ship should pass it in time.':
     'Jedes Tor ist der Anfang einer Note: Dein Schiff soll es im richtigen Moment durchfliegen.',
-  'The rings show about how high the next note lies. Your pitch is the ship: once it is in, they turn green.':
-    'Die Ringe zeigen, wie hoch die nächste Note ungefähr liegt. Dein Ton ist das Schiff: Trifft er, werden sie grün.',
+  'The rings show about how high the next note lies. Your pitch is the ship: once it is in, they light up.':
+    'Die Ringe zeigen, wie hoch die nächste Note ungefähr liegt. Dein Ton ist das Schiff: Trifft er, leuchten sie auf.',
   World: 'Welt',
   'In turn': 'Im Wechsel',
   'Outer space': 'Weltraum',
@@ -2795,16 +2842,16 @@ export const de: Record<string, string> = {
   High: 'Hoch',
   Simple: 'Einfach',
   'Preparing the graphics …': 'Die Grafik wird vorbereitet …',
-  'The high graphics were too slow for this computer or did not start.':
-    'Die hohe Grafik war für diesen Computer zu langsam oder ist nicht gestartet.',
+  'The high graphics did not start.': 'Die hohe Grafik ist nicht gestartet.',
+  'The high graphics were too slow: {n} pictures a second.':
+    'Die hohe Grafik war zu langsam: {n} Bilder pro Sekunde.',
+  'Now it is the simple ones.': 'Jetzt läuft die einfache.',
+  'In use: {card}': 'In Benutzung: {card}',
   'High is made for computers with a graphics card.': 'Hoch ist für Computer mit Grafikkarte gedacht.',
   'Way to play': 'Spielart',
-  'At my pace': 'In Ruhe',
   'Previous piece': 'Voriges Stück',
   'Next piece': 'Nächstes Stück',
   Piece: 'Stück',
-  'Piece {n} of {count}': 'Stück {n} von {count}',
-  'Off you go': 'Los',
   'A rocker with an electric guitar jumps between amplifiers':
     'Ein Rocker mit E-Gitarre springt von Verstärker zu Verstärker',
   'Hear my guitar': 'Eigene Gitarre hören',
@@ -2823,12 +2870,16 @@ export const de: Record<string, string> = {
     'Proberaum23 hört am Gitarreneingang mit. Mit einem Mikrofon brauchst du Kopfhörer.',
   'After a wrong note': 'Nach einem falschen Ton',
   'One jump back': 'Ein Sprung',
-  'The rocker tumbles back by one jump, to the start of the piece or of the whole solo.':
-    'Der Rocker purzelt einen Sprung zurück, an den Anfang des Stücks oder des ganzen Solos.',
+  'Keep going: the rocker only stumbles. Else he tumbles back by one jump, to the start of the piece or of the whole solo.':
+    'Weitermachen: Der Rocker stolpert nur. Sonst purzelt er einen Sprung zurück, an den Anfang des Stücks oder des ganzen Solos.',
+  'Keep going': 'Weitermachen',
+  'Missed! Keep going.': 'Verpasst! Lauf weiter.',
+  'Missing: note {list}. Once more.': 'Gefehlt hat: Ton {list}. Gleich noch mal.',
   'The same as in Solo by ear': 'Gilt auch für „Solo nach Gehör“',
   'When loose, one note in four may be missed in time, and a bend need not get all the way up. The delay of the strokes is measured in Solo by ear.':
     'Bei „Locker“ darf im Takt eine von vier Noten fehlen, und ein Bending muss nicht ganz oben ankommen. Die Verzögerung der Anschläge misst du in „Solo nach Gehör“.',
-  'The rocker walks by himself. You jump in time.': 'Der Rocker läuft von selbst. Du springst im Takt.',
+  'The rocker runs by himself and lands on the beat. Play each note as he lands.':
+    'Der Rocker läuft von selbst und landet im Takt. Spiel jeden Ton, wenn er landet.',
   'Press this note and bend it up.': 'Drück diesen Ton und zieh ihn hoch.',
   'A monster! Play the note and bend it up {how}.': 'Ein Monster! Spiel den Ton und zieh ihn {how} hoch.',
   'A monster! Press the note and pull it up.': 'Ein Monster! Drück den Ton und zieh ihn hoch.',

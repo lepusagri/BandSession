@@ -54,12 +54,15 @@ const solo: EarSolo = {
   cuts: [0, 4],
 };
 const options: RockerOptions = {
+  help: 'ear',
   length: 'medium',
   level: 'medium',
   answer: 'tap',
   accuracy: 'normal',
   guitar: 'crunch',
   backing: 'song',
+  autoListen: 0,
+  reveal: 0,
   delay: { tap: 0, guitar: 0 },
   mode: 'calm',
   back: 'piece',
@@ -71,6 +74,7 @@ function start(change: Partial<RockerOptions> = {}, piece = 0) {
     resume() {},
     setTone() {},
     hold: () => null,
+    thud() {},
     loading: () => null,
     now: () => performance.now() / 1000,
     latency: () => 0,
@@ -323,5 +327,209 @@ describe('the picture', () => {
     expect(arc(0, -40, -90, 0)).toBeCloseTo(0);
     expect(arc(0, -40, -90, 1)).toBeCloseTo(-40);
     expect(Math.min(...[0.3, 0.4, 0.5, 0.6, 0.7].map((part) => arc(0, -40, -90, part)))).toBeLessThan(-80);
+  });
+});
+
+describe('a range of pieces', () => {
+  it('runs through without a stop and starts over', () => {
+    const { game, moves, reached } = start();
+    game.cuts = [0, 2, 4, 6];
+    game.choose(1, 3);
+    expect([game.at, game.span]).toEqual([2, { from: 1, to: 3 }]);
+    for (const i of [2, 3, 4]) press(game, i);
+    expect([game.at, game.phase]).toEqual([5, 'turn']);
+    press(game, 0);
+    pass(3000);
+    // A wrong note leads back to the start of the range, not of the piece.
+    expect(game.at).toBe(2);
+    for (const i of [2, 3, 4, 5]) press(game, i);
+    pass(400);
+    expect(game.phase).toBe('clear');
+    pass(1600);
+    expect([game.at, game.phase, reached]).toEqual([2, 'turn', []]);
+    expect(moves[moves.length - 1].kind).toBe('home');
+    game.goTo(0);
+    expect(game.span).toBeNull();
+  });
+  it('can be the whole solo, up to the stage', () => {
+    const { game } = start();
+    game.choose(0, 2);
+    for (const i of [0, 1, 2, 3, 4, 5]) press(game, i);
+    game.press(notes[6], 100);
+    game.pull(200);
+    game.release();
+    press(game, 7);
+    pass(400);
+    expect(game.phase).toBe('done');
+  });
+});
+
+describe('double stops', () => {
+  const both = notes.map((note, i) =>
+    i === 1 ? { ...note, along: [{ midi: tuning[1] + 5, string: 1, fret: 5 }] } : note,
+  );
+  const jump = (change: Partial<RockerOptions>) => {
+    const { game } = start(change);
+    (game as { solo: EarSolo }).solo = { ...solo, notes: both };
+    return game;
+  };
+  it('take either string as a tap', () => {
+    const game = jump({});
+    press(game, 0);
+    game.press({ string: 1, fret: 5 }, 100);
+    expect(game.at).toBe(2);
+  });
+  it('want both strings of the guitar; one alone is no fall', () => {
+    const game = jump({ answer: 'guitar' });
+    heard(game, notes[0].midi);
+    pass(400);
+    expect(game.chordsNow()).toHaveLength(1);
+    heard(game, notes[1].midi);
+    expect([game.at, game.phase]).toEqual([1, 'turn']);
+    pass(400);
+    game.hear({ midi: notes[1].midi, time: performance.now(), legato: false, chord: true });
+    expect(game.at).toBe(2);
+  });
+});
+
+describe('the difficulty', () => {
+  it('easy shows each next note, medium its name, hard nothing', () => {
+    const seen = (['place', 'names', 'ear'] as const).map((help) => {
+      const { game } = start({ help });
+      press(game, 0);
+      return [game.shown, game.labelOf(1), game.labelOf(6)];
+    });
+    expect(seen).toEqual([
+      [true, 'D', 'D↑'],
+      [false, 'D', 'D↑'],
+      [false, '?', '?'],
+    ]);
+  });
+});
+
+describe('dead notes and playing by itself', () => {
+  const guitar = { answer: 'guitar', land: 'canyon' } as const;
+  beforeEach(() => void vi.advanceTimersByTime(50));
+  const dull = () => ({ midi: -1, time: performance.now(), legato: false, dead: true });
+  it('jumps on with a dull stroke, and does not fall for a note that sounds', () => {
+    const { game } = start(guitar);
+    const before = solo.notes;
+    solo.notes = notes.map((note, i) => (i ? note : { ...note, dead: true }));
+    expect([game.shown, game.deadNow()]).toEqual([true, true]);
+    game.hear({ midi: 70, time: performance.now(), legato: false });
+    expect([game.at, game.phase]).toEqual([0, 'turn']);
+    game.hear(dull());
+    expect(game.at).toBe(1);
+    solo.notes = before;
+  });
+  it('plays a new piece once and again after so many falls', () => {
+    const { game } = start({ autoListen: 2 });
+    vi.advanceTimersByTime(1200);
+    expect(game.phase).toBe('demo');
+    vi.advanceTimersByTime(3500);
+    expect(game.phase).toBe('turn');
+    for (const phase of ['turn', 'demo']) {
+      press(game, 0);
+      vi.advanceTimersByTime(1000);
+      press(game, 3);
+      vi.advanceTimersByTime(3000);
+      expect(game.phase).toBe(phase);
+    }
+  });
+  it('goes on where it was when one only falls back one jump', () => {
+    const { game } = start({ autoListen: 1, back: 'one' });
+    vi.advanceTimersByTime(5000);
+    press(game, 0);
+    vi.advanceTimersByTime(500);
+    press(game, 1);
+    vi.advanceTimersByTime(500);
+    press(game, 0);
+    vi.advanceTimersByTime(6500);
+    expect([game.phase, game.at]).toEqual(['turn', 1]);
+  });
+});
+
+it('tells the next note after some seconds at one’s own pace', () => {
+  const { game } = start({ reveal: 2 });
+  press(game, 0);
+  vi.advanceTimersByTime(1500);
+  expect([game.labelOf(1), game.shown]).toEqual(['?', false]);
+  vi.advanceTimersByTime(600);
+  expect([game.labelOf(1), game.labelOf(2), game.shown]).toEqual(['D', '?', true]);
+});
+
+describe('going on after a mistake', () => {
+  const on = { back: 'none' } as const;
+  it('stays at the same note when searching, and plays it after some tries', () => {
+    const { game, moves } = start({ ...on, autoListen: 3 });
+    press(game, 0);
+    press(game, 3);
+    expect([game.at, game.phase]).toEqual([1, 'turn']);
+    expect(moves[moves.length - 1]).toEqual({ kind: 'stumble', monster: null });
+    press(game, 3);
+    press(game, 1);
+    // Found: the tries begin anew.
+    press(game, 0);
+    press(game, 0);
+    pass(3000);
+    expect([game.at, game.phase]).toEqual([2, 'turn']);
+    press(game, 0);
+    pass(2600);
+    expect(game.phase).toBe('demo');
+    pass(6000);
+    expect([game.at, game.phase]).toEqual([2, 'turn']);
+  });
+  it('can try a bend again at once', () => {
+    const { game } = start({ ...on, answer: 'guitar' }, 1);
+    for (const i of [4, 5, 6]) heard(game, notes[i].midi);
+    pass(2800);
+    expect([game.at, game.phase]).toEqual([6, 'turn']);
+    heard(game, notes[6].midi);
+    game.watch(notes[6].midi + 2);
+    expect(game.at).toBe(7);
+  });
+  it('runs to the end in time, tells what was missing and starts over', () => {
+    const { game } = start({ ...on, mode: 'beat' });
+    const begin = performance.now();
+    game.play();
+    for (const i of [0, 2, 3]) {
+      until(begin, i);
+      game.press(null);
+      expect(game.at).toBe(i + 1);
+    }
+    expect([...game.missed]).toEqual([1]);
+    expect(game.labelOf(1)).toMatch(/!$/);
+    pass(600);
+    expect([game.phase, game.message.text]).toEqual(['clear', 'Missing: note 2. Once more.']);
+    pass(1800);
+    expect([game.at, game.running, game.missed.has(1)]).toEqual([0, true, true]);
+  });
+  it('goes on over a bend that did not come', () => {
+    const { game } = start({ ...on, mode: 'beat' }, 1);
+    const begin = performance.now();
+    game.play();
+    for (const i of [4, 5, 6]) {
+      until(begin, i, 1);
+      game.press(null, 100);
+      if (i < 6) game.release();
+    }
+    until(begin, 7, 1);
+    game.press(null);
+    expect([game.at, game.phase, [...game.missed]]).toEqual([8, 'clear', [6]]);
+  });
+  it('listens after passes that failed, and lets one in four go when loose', () => {
+    const { game } = start({ ...on, mode: 'beat', autoListen: 1 });
+    game.play();
+    pass(7500);
+    expect(game.phase).toBe('demo');
+    const other = start({ ...on, mode: 'beat', accuracy: 'loose' }).game;
+    const begin = performance.now();
+    other.play();
+    for (const i of [0, 1, 2]) {
+      until(begin, i);
+      other.press(null);
+    }
+    pass(1500);
+    expect(other.message.text).toBe('Piece 1 done!');
   });
 });

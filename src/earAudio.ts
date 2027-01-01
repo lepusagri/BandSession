@@ -22,10 +22,12 @@ export type EarSound = {
     glide?: [number, number][],
     legato?: boolean,
   ): void;
+  /** A string struck while it is damped: a short, dull stroke. */
+  thud(midi: number, at: number, volume: number): void;
   /** A string that sounds until it is let go and can be bent meanwhile; null without sound. */
   hold(midi: number, volume: number): Held | null;
   setTone(tone: Tone): void;
-  /** Until the recordings of the guitar are there; null once they are, or cannot be had. */
+  /** Until the guitar and the device are ready; null once they are, or cannot be had. */
   loading(): Promise<void> | null;
   chord(midis: number[], at: number, length: number): void;
   /** `soft`: between the beats. */
@@ -42,6 +44,9 @@ export type Tone = 'lead' | 'crunch' | 'clean';
 
 /** `<tone>/<pitch>-<take>.mp3`: each pitch was struck twice, since no two strokes are alike. */
 const FILES = import.meta.glob<string>('./guitar/*/*.mp3', { query: '?url', import: 'default', eager: true });
+
+/** So long a device may take until it sounds (ms). */
+const WAKE = 700;
 
 type Recording = { midi: number; take: number; buffer: AudioBuffer; stroke: number };
 
@@ -111,11 +116,14 @@ function room(context: BaseAudioContext, level: number, wetness: number, fizz?: 
   return into;
 }
 
-export function createEarSound(): EarSound {
+/** `shift`: how much higher than asked everything with a pitch sounds right now (semitones). */
+export function createEarSound(shift: () => number = () => 0): EarSound {
   let context: AudioContext | null = null;
   let tone: Tone = 'lead';
   let rooms: Record<Tone | 'chords', GainNode> | null = null;
   let turn = 0;
+  /** Waiting for the device to wake up still makes sense. */
+  let patient = true;
   const guitars = new Map<Tone, Recording[]>();
   const coming = new Map<Tone, Promise<void>>();
   const load = (wanted: Tone) => {
@@ -150,7 +158,8 @@ export function createEarSound(): EarSound {
       gain.disconnect();
     };
   };
-  const stringOf = (midi: number, wanted: Tone) => {
+  const stringOf = (asked: number, wanted: Tone) => {
+    const midi = asked + shift();
     const recording = recordingFor(guitars.get(wanted) ?? [], midi, turn++);
     if (!recording) return null;
     const source = context!.createBufferSource(),
@@ -178,6 +187,15 @@ export function createEarSound(): EarSound {
     latency: () => context?.outputLatency || context?.baseLatency || 0,
     loading() {
       const waiting = [...coming.values()];
+      // A sound begins late where the device has to wake up first; but not every one lets itself be woken.
+      if (context?.state === 'running') patient = true;
+      else if (context && patient)
+        waiting.push(
+          Promise.race([
+            context.resume().catch(() => {}),
+            new Promise<void>((done) => setTimeout(done, WAKE)),
+          ]).then(() => void (patient = false)),
+        );
       return waiting.length ? Promise.all(waiting).then(() => {}) : null;
     },
     setTone(next) {
@@ -207,6 +225,21 @@ export function createEarSound(): EarSound {
       gain.gain.setValueAtTime(loud, from + Math.max(0.02, length * 0.96));
       gain.gain.linearRampToValueAtTime(0, from + Math.max(0.02, length * 0.96) + 0.07);
       play(source, gain, from, from + length + 0.15, rooms[tone], stroke + (legato ? 0.06 : 0));
+    },
+    thud(midi, at, volume) {
+      const string = context && rooms ? stringOf(midi, tone) : null;
+      if (!context || !rooms || !string) return;
+      const { source, stroke } = string,
+        gain = context.createGain(),
+        dull = context.createBiquadFilter(),
+        from = Math.max(at, context.currentTime);
+      dull.type = 'lowpass';
+      dull.frequency.value = 1100;
+      dull.connect(rooms[tone]);
+      gain.gain.setValueAtTime(volume * 1.5, from);
+      // Gone before its pitch can be told.
+      gain.gain.setTargetAtTime(0, from + 0.012, 0.016);
+      play(source, gain, from, from + 0.12, dull, stroke);
     },
     hold(midi, volume) {
       const string = context && rooms ? stringOf(midi, tone) : null;

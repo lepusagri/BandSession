@@ -24,7 +24,8 @@ import type { WorldName } from './earWorlds';
 import { t } from './i18n';
 import { stringColors } from './laneData';
 import { noteName } from './music';
-import { windowOf } from './soloEar';
+import { painted, type HighGraphics } from './rockerGraphics';
+import { deadName, struckNames, voicesOf, windowOf } from './soloEar';
 
 const WANTED = '#f5a524',
   GUITAR = '#7df3ff',
@@ -39,11 +40,15 @@ const HEARD_TO = 0.55;
 /** How long a fresh stroke sends out a ring (s). */
 const WAVE = 0.6;
 
+/** How finely this computer can draw the high graphics (rockerHd/ladder.ts). */
+let highStep = 0;
+
 export function EarSignal({
   game,
   guitar,
   deep: deepWanted,
   world,
+  graphics,
   onDeep,
 }: {
   game: EarGameState;
@@ -52,9 +57,12 @@ export function EarSignal({
   deep: boolean;
   /** The level it flies through. */
   world: WorldName;
+  graphics: Pick<HighGraphics, 'high' | 'attempt' | 'fail'>;
   onDeep: (deep: boolean) => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(false),
+    [ready, setReady] = useState(false);
+  const { high, attempt, fail } = graphics;
   const box = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   /** The pass looked at; null follows the newest. */
@@ -96,31 +104,71 @@ export function EarSignal({
     if (!deep) return;
     let live = true,
       end = () => {};
+    const give = (reason: unknown, pictures: number | null = null) => {
+      if (!live) return;
+      console.warn('The high graphics of the flight:', reason);
+      fail(pictures);
+    };
     void (async () => {
-      const [{ createSignalScene }] = await Promise.all([
+      const [{ createSignalScene }, , parts] = await Promise.all([
         import('./earSignalScene'),
         document.fonts?.load("700 64px 'Space Grotesk'").catch(() => []),
+        high ? import('./earHd') : null,
       ]);
+      if (parts) await painted();
       const sheet = canvas.current;
       if (!live || !sheet) return;
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const scene = createSignalScene(sheet, game, still, world);
+      const scene = createSignalScene(
+        sheet,
+        game,
+        still,
+        world,
+        parts
+          ? {
+              parts,
+              step: highStep,
+              onStep: (to) => (highStep = to),
+              onSlow: (pictures) => give('too slow', pictures),
+            }
+          : undefined,
+      );
+      const lost = () => give('context lost');
+      if (parts) sheet.addEventListener('webglcontextlost', lost);
       let frame = 0;
       const draw = (now: number) => {
         frame = requestAnimationFrame(draw);
         scene.render(pictureOf(game, shown.current), now);
+        setReady(true);
       };
-      const sized = new ResizeObserver(() => scene.resize());
+      const free = box.current?.parentElement;
+      const sized = new ResizeObserver(() => {
+        if (free) {
+          // In a large window the picture lies under everything: what is free of it is in the middle.
+          const whole = sheet.getBoundingClientRect(),
+            seen = free.getBoundingClientRect();
+          const notes = free.closest('.ear-view')?.querySelector('.ear-strip')?.getBoundingClientRect();
+          // In a low window the flight also takes the room beside the line that is read.
+          const top = notes && seen.height < 260 ? Math.min(seen.top, notes.bottom) : seen.top;
+          scene.cover.top = Math.max(0, top - whole.top);
+          scene.cover.bottom = Math.max(0, whole.bottom - seen.bottom);
+        }
+        scene.resize();
+      });
       sized.observe(sheet);
+      if (free) sized.observe(free);
       drag.current.move = scene.drag;
       frame = requestAnimationFrame(draw);
       end = () => {
         cancelAnimationFrame(frame);
         sized.disconnect();
+        sheet.removeEventListener('webglcontextlost', lost);
+        setReady(false);
         drag.current.move = () => {};
         scene.dispose();
       };
     })().catch((reason) => {
+      if (high) return give(reason);
       console.error('Signal in 3D:', reason);
       if (live) setFailed(true);
     });
@@ -128,7 +176,7 @@ export function EarSignal({
       live = false;
       end();
     };
-  }, [game, deep, world]);
+  }, [game, deep, world, high, attempt, fail]);
   return (
     <div className="ear-signal">
       <div
@@ -145,11 +193,12 @@ export function EarSignal({
       >
         {/* A canvas keeps its first kind of picture, so each view has its own. */}
         <canvas
-          key={deep ? '3d' : '2d'}
+          key={deep ? (high ? `high${attempt}` : '3d') : '2d'}
           ref={canvas}
           role="img"
           aria-label={t('Your signal over the wanted notes')}
         />
+        {deep && high && !ready && <p className="rocker-wait">{t('Preparing the graphics …')}</p>}
       </div>
       <div className="ear-signal-foot">
         <span className="ear-deep" role="group" aria-label={t('Signal')}>
@@ -194,11 +243,11 @@ export function EarSignal({
           ) : finding ? (
             deep ? (
               t(
-                'The rings show about how high the next note lies. Your pitch is the ship: once it is in, they turn green.',
+                'The rings show about how high the next note lies. Your pitch is the ship: once it is in, they light up.',
               )
             ) : (
               t(
-                'The rings show about how high the next note lies. Your pitch is the line: once it is in, they turn green.',
+                'The rings show about how high the next note lies. Your pitch is the line: once it is in, they light up.',
               )
             )
           ) : (
@@ -342,26 +391,31 @@ function paint(
     const missed =
       !hit && (mine.length > 0 || now === null || now > note.time + note.duration + 0.25 * speed);
     const untouched = missed && !take.strokes.length && !take.levels.length;
-    g.beginPath();
-    for (let step = 0; step <= 24; step++)
-      g.lineTo(x(note.time + (step / 24) * note.duration * 0.95), y(wantedPitch(note, step / 24)));
-    glowing(
-      missed && !untouched ? '#8a4560' : colors[note.string],
-      thick,
-      hit ? 1 : missed && !untouched ? 0.6 : 0.5,
-    );
-    if (hit) {
-      g.strokeStyle = '#ffffff';
-      g.globalAlpha = 0.45;
-      g.lineWidth = thick * 0.35;
-      g.stroke();
+    // A rail keeps its colour; what has passed steps back. What was missed shows afterwards.
+    const lost = now === null && missed && !untouched;
+    const past = now === null ? 0 : Math.max(0, Math.min(1, (now - note.time - note.duration) / 0.4 / speed));
+    const sounds = now !== null && now >= note.time && !past;
+    for (const voice of voicesOf(note)) {
+      g.beginPath();
+      for (let step = 0; step <= 24; step++)
+        g.lineTo(x(note.time + (step / 24) * note.duration * 0.95), y(wantedPitch(voice, step / 24)));
+      glowing(
+        lost ? '#8a4560' : colors[voice.string],
+        thick,
+        (lost ? 0.6 : hit && (sounds || now === null) ? 1 : 0.55) * (1 - past * 0.75),
+      );
+      g.fillStyle = '#ffffff';
+      g.globalAlpha = 1 - past * 0.6;
+      g.font = font(14);
+      g.textAlign = 'left';
+      const top = Math.min(y(voice.midi), y(wantedPitch(voice, 0.3)));
+      g.fillText(
+        note.dead ? deadName([voice]) : noteName(voice.midi),
+        x(note.time),
+        Math.max(14, top - thick * 1.4 - 4),
+      );
       g.globalAlpha = 1;
     }
-    g.fillStyle = '#ffffff';
-    g.font = font(14);
-    g.textAlign = 'left';
-    const top = Math.min(y(note.midi), y(wantedPitch(note, 0.3)));
-    g.fillText(noteName(note.midi), x(note.time), Math.max(14, top - thick * 1.4 - 4));
   });
   if (finding) {
     // The way ahead: tunnels of rings, as high as the next notes, without their names.
@@ -395,23 +449,33 @@ function paint(
         const over = after ? Math.max(0, (go - long) / gap) : 0;
         guide = [start + go, end + over * ((after ? y(wantedPitch(after, 0)) : end) - end)];
       }
-      const color =
-        i < game.found
-          ? GOOD
-          : !next
-            ? '#9a7bff'
-            : inside
-              ? GOOD
-              : game.shownString === null
-                ? WANTED
-                : colors[note.string];
       const many = Math.max(2, Math.round(long / 15));
-      for (let k = 0; k < many; k++) {
-        const along = k / (many - 1);
-        g.beginPath();
-        g.ellipse(start + along * long, y(wantedPitch(note, along)), tall * 0.34, tall, 0, 0, 7);
-        const wave = Math.max(0, Math.sin(performance.now() / 230 - k * 1.1)) ** 3;
-        glowing(color, k ? 1.5 : 2.5, sounds ? 1 : !next ? 0.35 : 0.6 + 0.4 * wave);
+      for (const voice of voicesOf(note)) {
+        const color = note.dead
+          ? colors[voice.string]
+          : i > game.found
+            ? '#9a7bff'
+            : next && game.shownString !== null
+              ? colors[voice.string]
+              : WANTED;
+        for (let k = 0; k < many; k++) {
+          const along = k / (many - 1);
+          g.beginPath();
+          g.ellipse(start + along * long, y(wantedPitch(voice, along)), tall * 0.34, tall, 0, 0, 7);
+          const wave = Math.max(0, Math.sin(performance.now() / 230 - k * 1.1)) ** 3;
+          // Once the pitch is in, the rings light up as a whole.
+          const loud = sounds || (next && inside) ? 1 : !next ? 0.35 : 0.5 + 0.3 * wave;
+          glowing(color, (k ? 1.5 : 2.5) + (next && inside ? 1 : 0), loud);
+        }
+      }
+      if (game.namedAt(i) || note.dead) {
+        g.fillStyle = '#ffffff';
+        g.globalAlpha = next || sounds ? 1 : 0.7;
+        g.font = font(13);
+        g.textAlign = 'left';
+        const top = Math.min(...voicesOf(note).map((voice) => y(wantedPitch(voice, 0))));
+        g.fillText(struckNames(note), start - 6, Math.max(13, top - tall - 5));
+        g.globalAlpha = 1;
       }
       start += long + gap;
     });
@@ -507,8 +571,9 @@ function paint(
     g.fillStyle = spot;
     g.fillRect(at - 16, up - 16, 32, 32);
     const age = now === null ? 1 : (now - time) / speed / WAVE;
-    if (age < 1) {
-      g.strokeStyle = color;
+    // Only a hit sends out a ring, in the colour of its rail.
+    if (age < 1 && kind === 'hit') {
+      g.strokeStyle = colors[notes[stroke.note].string];
       g.globalAlpha = Math.max(0, 1 - age);
       g.lineWidth = 3;
       g.beginPath();
