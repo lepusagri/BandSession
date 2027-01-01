@@ -1,0 +1,1004 @@
+/**
+ * The game of learning a solo by ear, without its picture: what is asked, what was played, when a
+ * step is learned. EarGame.tsx shows it and passes on taps and the notes of the guitar.
+ */
+import { chordTones, type ChordEvent } from './chords';
+import type { Band } from './earBand';
+import type { EarSound, Tone } from './earAudio';
+import { language, t } from './i18n';
+import { addReading, forget, isHeard, newTake, type StrokeKind, type Take } from './earTake';
+import { noteName, tuning } from './music';
+import type { HeardNote } from './noteListener';
+import {
+  afterPass,
+  cutsAt,
+  isClean,
+  WIDE_SHARE,
+  windowAt,
+  type Accuracy,
+  learningPlan,
+  noteForStroke,
+  placeOf,
+  splitSolo,
+  startTempo,
+  type EarNote,
+  type Grid,
+  type Level,
+  type PieceLength,
+  type Place,
+  type Step,
+  type TempoRules,
+  type TempoState,
+} from './soloEar';
+import { pentatonicRoot, type SongKey, type Spot, type Strings } from './soloPosition';
+
+export type EarSolo = {
+  notes: EarNote[];
+  grid: Grid;
+  chords: ChordEvent[];
+  /** Open strings, highest first. */
+  strings: Strings;
+  key: SongKey | null;
+  /** Score times of the pieces' first notes where they were set by hand. */
+  cuts?: number[];
+  /** Semitones it sounds above the score. */
+  shift?: number;
+};
+/** Standard tunings by their number of strings, highest first: basses and guitars. */
+const STANDARD: Record<number, number[]> = {
+  4: [43, 38, 33, 28],
+  5: [43, 38, 33, 28, 23],
+  6: tuning,
+  7: [...tuning, 35],
+  8: [...tuning, 35, 30],
+};
+/**
+ * How far a guitar tuned down or up as a whole is from the standard tuning. A dropped lowest string
+ * may differ; an open tuning is a way of playing of its own and stays.
+ */
+export function fromStandard(open: number[]): number {
+  const standard = STANDARD[open.length];
+  if (!standard) return 0;
+  const shift = standard[0] - open[0];
+  const others = open.slice(0, -1).some((note, i) => standard[i] - note !== shift);
+  return others || Math.abs(shift) > 6 ? 0 : shift;
+}
+/** The same solo with the same frets, but sounding that many semitones higher. */
+export function shifted(solo: EarSolo, by: number): EarSolo {
+  if (!by) return solo;
+  const move = (note: number) => note + by;
+  return {
+    ...solo,
+    shift: (solo.shift ?? 0) + by,
+    notes: solo.notes.map((note) => ({ ...note, midi: move(note.midi), along: note.along.map(move) })),
+    chords: solo.chords.map((chord) => ({
+      ...chord,
+      root: mod12(move(chord.root)),
+      ...(chord.bass === undefined ? {} : { bass: mod12(move(chord.bass)) }),
+    })),
+    strings: solo.strings.map(move),
+    key: solo.key && { ...solo.key, root: mod12(move(solo.key.root)) },
+  };
+}
+export type EarOptions = {
+  length: PieceLength;
+  level: Level;
+  /** Tap the notes, or play them on the guitar. */
+  answer: 'tap' | 'guitar';
+  /** The string of the wanted note is always shown, not only as a hint. */
+  strings: boolean;
+  /** What plays along: the recording (without one only the clicks), just the clicks, or chords. */
+  backing: 'song' | 'clicks' | 'chords';
+  /** How the guitar of the game sounds. */
+  guitar: Tone;
+  /** How exactly one has to play in time. */
+  accuracy: Accuracy;
+  rules: TempoRules;
+  /** How much later than played a stroke arrives (ms), for each way to answer. */
+  delay: { tap: number; guitar: number };
+};
+
+/** One pass in time. */
+export type Pass = {
+  /** Notes hit, with the time (score seconds) of the stroke. */
+  hits: Map<number, number>;
+  /** Notes struck in time but with another pitch, and which. */
+  wrong: Map<number, number>;
+  /** Notes struck right but too early or too late, and by how much (s as heard). */
+  off: Map<number, number>;
+  extra: number;
+  /** What was heard, to look at. */
+  take: Take;
+};
+export type Phase = 'find' | 'time' | 'learned';
+export type Message = { text: string; tone: '' | 'good' | 'bad' };
+
+/** The pitches of a chord as the second guitar plays it. */
+const voicing = (chord: ChordEvent) => chordTones(chord).map((tone) => 45 + mod12(chord.root - 9) + tone);
+
+const mod12 = (value: number) => ((value % 12) + 12) % 12;
+/** A look ahead before the first note, so that the 3D view shows it coming. */
+const LEAD = 0.5;
+/** Pause between two passes. */
+const BREAK = 0.7;
+/** After a failed pass it is longer: the black hole needs its time (s). */
+export const FALL = 1.5;
+/** Beats further apart than this get soft clicks between them (s). */
+const SLOW_BEAT = 0.7;
+/** Passes kept to look at. */
+const KEPT_TAKES = 8;
+/** While searching, the signal of the last seconds is shown. */
+const RECENT = 5;
+/** Slow listening, as a share of the tempo. */
+const SLOW = 0.6;
+/** So much later than the last moment that counts, a note was missed (s). */
+const GONE = 0.02;
+/** Strokes of the right note this far off are told as too early or too late (s at full tempo). */
+const NEAR = 0.45;
+/** A guitar note is known only this long after its stroke (s). */
+const LISTEN = 0.25;
+/** On average this far off the beat is worth a word (s). */
+const DRAGGING = 0.05;
+/** Clicks when measuring the delay, and the first that count: before them one finds the beat. */
+export const MEASURE_CLICKS = 10;
+const MEASURE_SKIP = 2;
+const MEASURE_GAP = 0.6;
+
+export class EarGameState {
+  notes: EarNote[] = [];
+  cuts: number[] = [];
+  steps: Step[] = [];
+  index = 0;
+  phase: Phase = 'find';
+  /** Notes found so far, from the first of the step. */
+  found = 0;
+  learned = new Set<number>();
+  tempo: TempoState = { tempo: 60, clean: 0, failed: 0, learned: false };
+  message: Message = { text: '', tone: '' };
+  /** Something sounds: a replay or a pass. */
+  playing = false;
+  /** The note sounding in a replay, and the note a pass has reached. */
+  sounding = -1;
+  reached = 0;
+  /** Number of the count-in. */
+  count = 0;
+  pass: Pass | null = null;
+  slow = false;
+  /** Hints for the next note: 1 its string, 2 the note itself. */
+  hint = 0;
+  /** The spot last tried, if it was wrong. */
+  missed: Spot | null = null;
+  /** The last note heard from the guitar. */
+  heard: number | null = null;
+  flash: { spot: Spot; at: number } | null = null;
+  measuring: { taps: number[]; done: number | null } | null = null;
+
+  private readonly root: number;
+  private clock: { at: number; from: number; speed: number } | null = null;
+  /** When the last pass failed (ms), until the next one begins. */
+  fell: number | null = null;
+  /** Counts up whenever something begins or ends. */
+  private turn = 0;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  private deaf = 0;
+  /** The note just found on the guitar was bent or slid: its pitch may still move. */
+  private moved = false;
+  /** The last passes, newest last; those of another step are gone. */
+  takes: Take[] = [];
+  private passes = 0;
+  /** The last seconds while searching. */
+  recent = newTake([]);
+  /** How many of the found notes were just played again, from the first one on. */
+  private again = 0;
+
+  constructor(
+    readonly solo: EarSolo,
+    public options: EarOptions,
+    private readonly sound: EarSound,
+    private readonly onChange: () => void,
+    learned: number[] = [],
+    private readonly onLearned: (learned: number[]) => void = () => {},
+    private readonly band: Band | null = null,
+  ) {
+    sound.setTone(options.guitar);
+    this.root = solo.key ? pentatonicRoot(solo.key, asNotes(solo.notes)) : 0;
+    this.split();
+    this.resumeFrom(learned);
+  }
+  /** Goes on where one stopped the last time. */
+  resumeFrom(learned: number[]) {
+    this.learned = new Set(learned.filter((step) => step < this.steps.length));
+    const next = this.next(-1);
+    this.begin(next < 0 ? this.steps.length - 1 : next);
+  }
+
+  // ---- The solo and its pieces
+
+  private split() {
+    const { notes, grid, cuts } = this.solo;
+    this.cuts = cuts ? cutsAt(notes, cuts) : splitSolo(notes, this.options.length, grid);
+    this.steps = learningPlan(this.cuts.length);
+  }
+  get pieces() {
+    return this.cuts.length;
+  }
+  get step(): Step {
+    return this.steps[this.index];
+  }
+  get single() {
+    return this.step.to - this.step.from === 1;
+  }
+  get whole() {
+    return this.step.to - this.step.from === this.pieces;
+  }
+  /** The tempo at which this step is learned. */
+  get goal() {
+    return this.whole ? 100 : this.options.rules.goal;
+  }
+  /** Index of the first note of a piece in the solo. */
+  edge(piece: number) {
+    return this.cuts[piece] ?? this.solo.notes.length;
+  }
+  /** The piece a note of the step belongs to. */
+  pieceOf(note: number) {
+    let piece = this.step.from;
+    while (piece + 1 < this.step.to && this.edge(piece + 1) - this.edge(this.step.from) <= note) piece++;
+    return piece;
+  }
+  notesOf(piece: number) {
+    return this.solo.notes.slice(this.edge(piece), this.edge(piece + 1));
+  }
+  private places = new Map<string, Place>();
+  /** Where a piece lies on the neck and which notes it could be. */
+  placeOf(piece: number): Place {
+    const key = `${piece}|${this.options.level}`;
+    let place = this.places.get(key);
+    if (!place) {
+      const { strings, key: songKey } = this.solo;
+      place = placeOf(this.notesOf(piece), strings, songKey, this.root, this.options.level);
+      this.places.set(key, place);
+    }
+    return place;
+  }
+  /** The piece the player is in right now: the neck shows its place. */
+  get piece() {
+    const note = this.pass
+      ? this.reached
+      : this.sounding >= 0
+        ? this.sounding
+        : this.phase === 'find'
+          ? this.found
+          : 0;
+    return this.pieceOf(note);
+  }
+  /** Score seconds right now while something sounds. */
+  /** When loose, a right note may come nearly as late as the next one: its pitch tells it apart. */
+  private get share() {
+    const { answer, accuracy } = this.options;
+    return answer === 'guitar' && accuracy === 'loose' ? WIDE_SHARE : undefined;
+  }
+  /** How much later than played the guitar's signal arrives here (ms). */
+  get lag() {
+    return this.options.delay[this.options.answer] + this.sound.latency() * 1000;
+  }
+  timeAt(now: number): number | null {
+    return this.clock && this.clock.from + ((now - this.clock.at) / 1000) * this.clock.speed;
+  }
+  /** Score seconds per second as heard, while something plays. */
+  get clockSpeed() {
+    return this.clock?.speed ?? 1;
+  }
+  pitch(spot: Spot) {
+    return this.solo.strings[spot.string] + spot.fret;
+  }
+  /** The root of the pentatonic, marked on the neck. */
+  isRoot(spot: Spot) {
+    return this.solo.key !== null && mod12(this.pitch(spot)) === mod12(this.root);
+  }
+  title(step: Step): string {
+    const count = step.to - step.from;
+    return count === this.pieces && count > 1
+      ? t('The whole solo')
+      : count === 1
+        ? t('Piece {n}', { n: step.to })
+        : count === 2
+          ? t('Pieces {from} and {to} together', { from: step.from + 1, to: step.to })
+          : t('Pieces {from} to {to} together', { from: step.from + 1, to: step.to });
+  }
+  /** The next step not learned yet; -1 when all are. */
+  next(from = this.index): number {
+    for (let i = 1; i <= this.steps.length; i++) {
+      const step = (from + i) % this.steps.length;
+      if (!this.learned.has(step)) return step;
+    }
+    return -1;
+  }
+
+  // ---- Changes from outside
+
+  setOptions(options: EarOptions) {
+    const before = this.options;
+    this.options = options;
+    this.sound.setTone(options.guitar);
+    if (options.length !== before.length && !this.solo.cuts) {
+      this.halt();
+      this.split();
+      this.learned = new Set();
+      this.places.clear();
+      this.begin(0);
+    } else if (options.level !== before.level && this.phase === 'find') this.start(this.index);
+    else if (options.rules !== before.rules) {
+      this.halt();
+      const { start, goal } = options.rules;
+      // Rules changed on the way apply from here on.
+      this.tempo = {
+        ...this.tempo,
+        tempo: Math.min(this.goal, Math.max(Math.min(start, goal), this.tempo.tempo)),
+        clean: 0,
+        failed: 0,
+      };
+      if (start !== before.rules.start) this.tempo = startTempo(options.rules, this.single);
+    } else if (options.answer !== before.answer) this.halt();
+    this.onChange();
+  }
+  start(index: number) {
+    this.halt();
+    this.begin(index);
+    this.onChange();
+  }
+  private begin(index: number) {
+    this.index = index;
+    const { from, to } = this.step;
+    this.notes = this.solo.notes.slice(this.edge(from), this.edge(to));
+    this.tempo = startTempo(this.options.rules, this.single);
+    this.missed = null;
+    this.heard = null;
+    this.phase = this.single ? 'find' : 'time';
+    const given = this.single && this.options.level === 'easy' && this.notes.length > 1;
+    // Shown, but played by the learner all the same.
+    this.hint = given ? 2 : 0;
+    this.found = this.single ? 0 : this.notes.length;
+    this.again = 0;
+    this.takes = [];
+    this.passes = 0;
+    this.recent = newTake([]);
+    if (this.single)
+      this.say(given ? t('The first note is shown. Listen to the piece.') : t('Listen to the piece.'));
+    else
+      this.say(
+        this.whole
+          ? t('Now the whole solo in one go.')
+          : to - from === 2
+            ? t('Now both pieces together.')
+            : t('Now pieces {from} to {to} together.', { from: from + 1, to }),
+      );
+  }
+  find() {
+    if (this.single) this.start(this.index);
+  }
+  /** Straight to playing in time. */
+  inTime() {
+    this.halt();
+    this.phase = 'time';
+    this.found = this.notes.length;
+    this.missed = null;
+    this.hint = 0;
+    this.say(t('Play the notes in time.'));
+    this.onChange();
+  }
+  setTempo(tempo: number) {
+    this.halt();
+    this.phase = 'time';
+    this.tempo = { tempo, clean: 0, failed: 0, learned: false };
+    this.say(t('Tempo {n} %', { n: tempo }));
+    this.onChange();
+  }
+  setSlow(slow: boolean) {
+    this.slow = slow;
+    this.onChange();
+  }
+  /** Ends whatever sounds. */
+  stop() {
+    const was = this.pass;
+    this.halt();
+    if (was) this.say(t('Paused'));
+    this.onChange();
+  }
+  dispose() {
+    this.halt();
+    this.sound.close();
+  }
+
+  private say(text: string, tone: Message['tone'] = '') {
+    this.message = { text, tone };
+  }
+  private halt() {
+    this.turn++;
+    this.fell = null;
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    this.sound.stop();
+    this.band?.stop();
+    this.clock = null;
+    this.playing = false;
+    this.sounding = -1;
+    this.reached = 0;
+    this.count = 0;
+    this.pass = null;
+    this.measuring = null;
+  }
+  private later(run: () => void, seconds: number) {
+    const timer = setTimeout(
+      () => {
+        this.timers.delete(timer);
+        run();
+      },
+      Math.max(0, seconds * 1000),
+    );
+    this.timers.add(timer);
+  }
+
+  // ---- Listening
+
+  /** Score time at which the last note of the step ends. */
+  private get end() {
+    const last = this.notes[this.notes.length - 1];
+    return last.time + last.duration;
+  }
+  /** Goes on once the guitar can sound, unless something else was asked for by then. */
+  private waits(goOn: () => void): boolean {
+    const loading = this.sound.loading();
+    if (!loading) return false;
+    const turn = this.turn;
+    void loading.then(() => {
+      if (turn === this.turn) goOn();
+    });
+    return true;
+  }
+  private playChords(from: number, to: number, at: (time: number) => number, speed: number) {
+    if (this.options.backing !== 'chords') return;
+    const { chords } = this.solo;
+    chords.forEach((chord, i) => {
+      const start = Math.max(from, chord.time),
+        end = Math.min(to, chords[i + 1]?.time ?? Infinity);
+      if (end - start < 0.05) return;
+      this.sound.chord(voicing(chord), at(start), (end - start) / speed);
+    });
+  }
+  private strum(note: EarNote, at: number, length: number, volume: number, legato = false) {
+    const glide = glideOf(note, length);
+    for (const midi of [note.midi, ...note.along])
+      if (midi === note.midi) this.sound.pluck(midi, at, length, volume, glide, legato);
+      else this.sound.pluck(midi, at, length, volume * 0.7);
+  }
+  /** Plays the piece; while searching, the notes stay unnamed. */
+  listen() {
+    this.replay(() => {
+      if (this.phase !== 'find') return;
+      if (this.notes[this.found].bend) this.say(this.bendHint());
+      else
+        this.say(
+          this.found > 0
+            ? t('Go on with note {n}.', { n: this.found + 1 })
+            : this.options.answer === 'guitar'
+              ? t('Your turn: play the notes.')
+              : t('Your turn: which notes were they?'),
+        );
+    });
+  }
+  private replay(then?: () => void) {
+    this.halt();
+    this.sound.resume();
+    if (this.waits(() => this.replay(then))) return;
+    const speed = this.phase === 'find' ? (this.slow ? SLOW : 1) : this.tempo.tempo / 100;
+    const from = this.notes[0].time,
+      start = this.sound.now() + LEAD;
+    const at = (time: number) => start + (time - from) / speed;
+    this.playing = true;
+    this.clock = { at: performance.now() + LEAD * 1000, from, speed };
+    this.playChords(from, this.end, at, speed);
+    this.notes.forEach((note, i) => {
+      const before = this.notes[i - 1];
+      const legato = !!before?.tied && before.string === note.string;
+      this.strum(note, at(note.time), note.duration / speed, 0.5, legato);
+      this.later(
+        () => {
+          this.sounding = i;
+          this.onChange();
+        },
+        LEAD + (note.time - from) / speed,
+      );
+    });
+    this.later(
+      () => {
+        this.halt();
+        this.deaf = performance.now() + 300;
+        then?.();
+        this.onChange();
+      },
+      LEAD + 0.05 + (this.end - from) / speed,
+    );
+    this.onChange();
+  }
+
+  // ---- Finding the notes
+
+  /** Tries a spot on the neck; once all are found it only sounds. */
+  pick(spot: Spot) {
+    if (this.pass || this.measuring) return;
+    const midi = this.pitch(spot);
+    if (this.phase !== 'find') {
+      if (this.playing) return;
+      this.sound.resume();
+      this.sound.pluck(midi, this.sound.now(), 1, 0.6);
+      return;
+    }
+    this.halt();
+    this.sound.resume();
+    const wanted = this.notes[this.found];
+    // The right note sounds as the solo plays it, with its bend.
+    if (midi === wanted.midi && wanted.glide)
+      this.strum(wanted, this.sound.now(), Math.max(0.9, wanted.duration), 0.6);
+    else this.sound.pluck(midi, this.sound.now(), 1, 0.6);
+    this.judge(midi, spot);
+  }
+  /** What to do about a bent note: neither its end nor the way there is what is asked. */
+  private bendHint() {
+    const n = this.found + 1,
+      how = bendSize(this.notes[this.found].bend ?? 0);
+    return this.options.answer === 'guitar'
+      ? t('Note {n} is bent up {how}: play it with the bend.', { n, how })
+      : t('Note {n} is bent up {how}: tap the fret where the bend starts.', { n, how });
+  }
+  /** A note of the guitar while a bent note is wanted: found once the bend arrives. */
+  private judgeBend(note: HeardNote) {
+    const { midi, bend = 0 } = this.notes[this.found];
+    // Loose: a bend that nearly gets there, or a little too far, will do.
+    const spare = this.options.accuracy === 'loose' && bend >= 2 ? 1 : 0;
+    if (Math.abs(note.midi - midi - bend) <= spare) return this.judge(midi, null);
+    if (!note.legato && this.repeated(note.midi) >= 0) return this.judge(note.midi, null);
+    // On its way up.
+    if (note.legato || (note.midi > midi && note.midi < midi + bend)) return this.onChange();
+    if (note.midi !== midi) return this.judge(note.midi, null);
+    this.missed = null;
+    this.say(t('Right start. Now bend it up.'), 'good');
+    this.onChange();
+  }
+  /** Which found note this is in a run from the first one on; -1 when it is none. */
+  private repeated(midi: number): number {
+    const same = (i: number) =>
+      i < this.found &&
+      (midi === this.notes[i].midi || midi === this.notes[i].midi + (this.notes[i].bend ?? 0));
+    return same(this.again) ? this.again : same(0) ? 0 : -1;
+  }
+  private judge(midi: number, spot: Spot | null) {
+    const wanted = this.notes[this.found];
+    const repeated = this.repeated(midi);
+    this.again = repeated + 1;
+    if (midi === wanted.midi) {
+      this.hint = 0;
+      this.moved = !!wanted.glide;
+      this.missed = null;
+      // The same note on another string counts too, but shows where the solo plays it.
+      this.flash = { spot: wanted, at: performance.now() };
+      this.found++;
+      if (this.found === this.notes.length) return this.allFound();
+      const hint = this.notes[this.found].bend ? ` ${this.bendHint()}` : '';
+      this.say(hint ? `${t('Right')}.${hint}` : t('Right'), 'good');
+    } else if (repeated >= 0) {
+      // Starting over to get to the wanted note is no mistake. The first note may also be a try,
+      // so it still tells where to look.
+      this.missed = null;
+      const n = repeated + 1,
+        next = this.found + 1;
+      this.say(
+        n === this.found
+          ? midi < wanted.midi
+            ? t('Note {n} again. Note {next} is higher.', { n, next })
+            : t('Note {n} again. Note {next} is lower.', { n, next })
+          : t('Note {n} again. Play on up to note {next}.', { n, next }),
+      );
+    } else {
+      this.missed = spot;
+      // The first note stays shown when it was from the start.
+      if (this.found > 0 || this.options.level !== 'easy') this.hint = Math.min(1, this.hint);
+      const higher = midi < wanted.midi;
+      if (spot && wanted.bend && midi === wanted.midi + wanted.bend)
+        this.say(t('That is where the bend ends. Look for the fret where it starts.'), 'bad');
+      else if (mod12(midi) === mod12(wanted.midi))
+        this.say(
+          higher
+            ? t('Right note, but wanted an octave higher.')
+            : t('Right note, but wanted an octave lower.'),
+          'bad',
+        );
+      else this.say(higher ? t('The note is higher.') : t('The note is lower.'), 'bad');
+    }
+    this.onChange();
+  }
+  private allFound() {
+    this.phase = 'time';
+    this.say(t('Found! Now in time.'), 'good');
+    this.later(() => this.replay(), 0.8);
+    this.onChange();
+  }
+  /** The next hint: the string first, then the note itself. */
+  showHint() {
+    if (this.phase !== 'find') return;
+    this.halt();
+    this.hint = this.shownString === null ? 1 : 2;
+    this.missed = null;
+    this.say(
+      this.hint === 1 ? t('The note lies on the coloured string.') : t('This is where the next note lies.'),
+    );
+    this.onChange();
+  }
+  /** The next note is shown. */
+  get shown() {
+    return this.phase === 'find' && this.hint === 2;
+  }
+  /** The string of the next note, once it may be seen. */
+  get shownString(): number | null {
+    return this.phase === 'find' && (this.hint > 0 || this.options.strings)
+      ? this.notes[this.found].string
+      : null;
+  }
+
+  // ---- Playing in time
+
+  play() {
+    this.halt();
+    this.sound.resume();
+    if (this.waits(() => this.play())) return;
+    this.phase = 'time';
+    this.found = this.notes.length;
+    const { grid } = this.solo;
+    const speed = this.tempo.tempo / 100;
+    const first = this.notes[0],
+      LOOSE = 0.12;
+    // A bar of clicks up to the first note, on the beats of the score.
+    const beatFrom = Math.ceil((first.at - grid.bar - LOOSE) / grid.beat);
+    const from = grid.toTime(beatFrom * grid.beat);
+    const lead = 0.25,
+      start = this.sound.now() + lead;
+    const at = (time: number) => start + (time - from) / speed;
+    const wait = (time: number) => lead + (time - from) / speed;
+    this.passes++;
+    const take = newTake(this.notes, this.passes, speed, windowAt(this.options.accuracy, speed), this.share);
+    this.takes = [...this.takes.filter(isHeard), take].slice(-KEPT_TAKES);
+    const pass: Pass = { hits: new Map(), wrong: new Map(), off: new Map(), extra: 0, take };
+    this.pass = pass;
+    this.playing = true;
+    this.clock = { at: performance.now() + lead * 1000, from, speed };
+    // The recording plays from the count-in on; then its drums keep the time, not the clicks.
+    const band =
+      this.options.backing === 'song' &&
+      !!this.band?.start(
+        (now) => this.timeAt(now - this.sound.latency() * 1000),
+        from,
+        this.end,
+        speed,
+        this.solo.shift ?? 0,
+      );
+    for (let beat = beatFrom, n = 1; ; beat++) {
+      const units = beat * grid.beat,
+        time = grid.toTime(units);
+      if (time >= this.end - 0.02) break;
+      const before = units < first.at - LOOSE;
+      if (band && !before) break;
+      this.sound.click(at(time), before ? n === 1 : mod(units, grid.bar) < 0.01);
+      // Beats far apart are hard to keep: soft clicks between them.
+      const parts = grid.beat % 3 ? 2 : 3,
+        gap = grid.toTime(units + grid.beat) - time;
+      if (gap / speed > SLOW_BEAT)
+        for (let part = 1; part < parts; part++)
+          this.sound.click(at(time + (gap * part) / parts), false, true);
+      if (before) {
+        const number = n++;
+        this.later(() => {
+          this.count = number;
+          this.onChange();
+        }, wait(time));
+      }
+    }
+    this.later(
+      () => {
+        this.count = 0;
+        this.onChange();
+      },
+      wait(grid.toTime(first.at - 0.5)),
+    );
+    this.playChords(first.time, this.end, at, speed);
+    this.notes.forEach((note, i) => {
+      this.later(
+        () => {
+          this.reached = i;
+          this.onChange();
+        },
+        wait(grid.toTime(note.at - 1)),
+      );
+      // Then it is clear whether it was hit.
+      this.later(this.onChange, wait(note.time) + this.tolerance);
+    });
+    this.later(
+      () => this.finish(),
+      Math.max(wait(this.end), wait(this.notes[this.notes.length - 1].time) + this.tolerance),
+    );
+    this.onChange();
+  }
+  /** How long after a note a stroke for it may still arrive (s). */
+  private get tolerance() {
+    const { answer, delay, accuracy } = this.options;
+    return (
+      windowAt(accuracy, this.tempo.tempo / 100) +
+      GONE +
+      Math.max(0, delay[answer]) / 1000 +
+      (answer === 'guitar' ? LISTEN : 0)
+    );
+  }
+  /** Whether a note went by without being hit. */
+  isGone(note: number, now: number): boolean {
+    if (!this.pass || this.pass.hits.has(note)) return false;
+    const time = this.timeAt(now);
+    return time !== null && (time - this.notes[note].time) / this.clock!.speed > this.tolerance - 0.01;
+  }
+  /** Something was played at `now`: a tap (only its moment counts) or a note of the guitar. */
+  strike(now = performance.now(), note?: HeardNote) {
+    if (this.measuring) return this.measured(now);
+    const { pass, clock, notes } = this;
+    if (!pass || !clock) return;
+    const { accuracy } = this.options;
+    const time = this.timeAt(now - this.lag)!;
+    const right = (i: number) => !note || reaches(notes[i], note.midi);
+    const open = (i: number) => !pass.hits.has(i);
+    const find = (which: (i: number) => boolean, share?: number) =>
+      noteForStroke(notes, which, time, clock.speed, windowAt(accuracy, clock.speed), share);
+    const mark = (kind: StrokeKind, on: number) =>
+      pass.take.strokes.push({ time, midi: note?.midi ?? null, kind, note: on });
+    const hit = find((i) => open(i) && right(i), this.share);
+    if (hit >= 0) {
+      // Whatever sounded just before, the right note came in time after all.
+      if (pass.wrong.delete(hit) || pass.off.delete(hit)) pass.extra++;
+      pass.hits.set(hit, time);
+      mark('hit', hit);
+      this.flash = { spot: notes[hit], at: performance.now() };
+      if (!note) this.strum(notes[hit], this.sound.now(), notes[hit].duration / clock.speed, 0.6);
+    } else if (!note?.legato) {
+      // A hammer-on or bend on the way to a note is neither wrong nor too much.
+      const other = note ? find((i) => open(i) && !pass.wrong.has(i)) : -1;
+      // A string that rattles or is hit twice: the note itself was right.
+      const again = note ? find(right) : -1;
+      if (again >= 0 && pass.hits.has(again)) return;
+      const late = (i: number) => (time - notes[i].time) / clock.speed;
+      // The right note at the wrong moment, not another one played wrong.
+      const near = notes.reduce(
+        (best, _, i) =>
+          open(i) &&
+          right(i) &&
+          !pass.off.has(i) &&
+          Math.abs(late(i)) < NEAR / clock.speed &&
+          (best < 0 || Math.abs(late(i)) < Math.abs(late(best)))
+            ? i
+            : best,
+        -1,
+      );
+      if (near >= 0) {
+        pass.off.set(near, late(near));
+        mark('off', near);
+      } else if (other >= 0) {
+        pass.wrong.set(other, note!.midi);
+        mark('wrong', other);
+      } else if (time > notes[0].time - 0.3 * clock.speed) {
+        pass.extra++;
+        mark('extra', -1);
+        if (!note) this.sound.click(this.sound.now(), false);
+      }
+    }
+    this.onChange();
+  }
+  private finish() {
+    const pass = this.pass!,
+      speed = this.clock!.speed,
+      count = this.notes.length,
+      missed = count - pass.hits.size;
+    const early =
+      [...pass.hits].reduce((sum, [i, time]) => sum + (time - this.notes[i].time) / speed, 0) /
+      (pass.hits.size || 1);
+    this.halt();
+    if (!pass.hits.size && !pass.wrong.size && !pass.off.size && !pass.extra) {
+      this.say(t('Nothing heard. Press Play along when you are ready.'));
+      return this.onChange();
+    }
+    const clean = isClean(count, missed, pass.extra, this.options.accuracy);
+    const { change, ...state } = afterPass(this.tempo, clean, this.options.rules, this.goal);
+    this.tempo = state;
+    if (change === 'learned') {
+      this.finishStep(
+        this.whole
+          ? t('You can play the whole solo!')
+          : this.single
+            ? t('This piece is learned!')
+            : t('Learned together as well!'),
+      );
+      return;
+    }
+    const why = this.why(pass);
+    if (change === 'faster') this.say(t('Clean, now {n} %', { n: state.tempo }), 'good');
+    else if (clean) this.say(t('Clean! Once more.'), 'good');
+    else if (change === 'slower')
+      this.say(`${t('A little slower, now {n} %', { n: state.tempo })}${why}`, 'bad');
+    else {
+      const what = missed ? t('{n} of {count} notes missed', { n: missed, count }) : t('A stroke too many');
+      const how =
+        why || !pass.hits.size || Math.abs(early) < DRAGGING
+          ? ''
+          : `, ${early < 0 ? t('rather early') : t('rather late')}`;
+      this.say(what + how + why, 'bad');
+    }
+    // The next pass follows by itself: hands stay on the guitar.
+    this.playing = true;
+    if (!clean) this.fell = performance.now();
+    this.later(() => this.play(), clean ? BREAK : FALL);
+    this.onChange();
+  }
+  /** What was wrong with the first note missed. */
+  private why({ hits, wrong, off }: Pass): string {
+    const i = this.notes.findIndex((_, note) => !hits.has(note));
+    if (i < 0) return '';
+    const n = i + 1,
+      late = off.get(i),
+      heard = wrong.get(i);
+    const ms = Math.round(Math.abs(late ?? 0) * 100) * 10;
+    const reason =
+      late !== undefined
+        ? late < 0
+          ? t('Note {n}: {ms} ms too early', { n, ms })
+          : t('Note {n}: {ms} ms too late', { n, ms })
+        : heard !== undefined
+          ? t('Note {n}: heard {heard}, not {wanted}', {
+              n,
+              heard: noteName(heard),
+              wanted: noteName(this.notes[i].midi),
+            })
+          : t('Note {n}: not heard', { n });
+    return `. ${reason}`;
+  }
+  private finishStep(text: string) {
+    this.phase = 'learned';
+    this.learned.add(this.index);
+    this.onLearned([...this.learned]);
+    this.say(text, 'good');
+    this.onChange();
+  }
+  skip() {
+    this.halt();
+    this.finishStep(t('Skipped'));
+  }
+  /** On to the next step, or from the start again. */
+  goOn() {
+    let next = this.next();
+    if (next < 0) {
+      this.learned = new Set();
+      this.onLearned([]);
+      next = 0;
+    }
+    this.start(next);
+    if (this.phase === 'find') this.listen();
+  }
+
+  // ---- The guitar
+
+  /** The guitar's signal, kept to be shown: `midi` its pitch, `levels` since the last call. */
+  watch(midi: number | null, levels: number[], now = performance.now()) {
+    if (this.options.answer !== 'guitar') return;
+    if (this.pass) {
+      const time = this.timeAt(now - this.lag)!;
+      if (time > this.notes[0].time - 1) addReading(this.pass.take, time, midi, levels);
+    } else if (this.phase === 'find') {
+      addReading(this.recent, now / 1000, midi, levels);
+      forget(this.recent, now / 1000 - RECENT);
+    }
+  }
+  hear(note: HeardNote) {
+    if (this.options.answer !== 'guitar') return;
+    this.heard = note.midi;
+    if (this.phase === 'find')
+      this.recent.strokes.push({ time: note.time / 1000, midi: note.midi, kind: 'heard', note: -1 });
+    if (this.pass || this.measuring) {
+      if (this.pass || !note.legato) this.strike(note.time, note);
+    } else if (this.phase === 'find' && !this.playing && performance.now() > this.deaf) {
+      if (!note.legato) this.moved = false;
+      // Letting a bend down again is no new note.
+      if (note.legato && this.moved) return this.onChange();
+      if (this.notes[this.found].bend) return this.judgeBend(note);
+      // Sliding or bending up to a note passes others on the way.
+      if (note.legato && note.midi !== this.notes[this.found].midi) {
+        // A hammered note goes on with a run from the first note.
+        if (this.again && this.repeated(note.midi) === this.again) this.judge(note.midi, null);
+        return this.onChange();
+      }
+      this.judge(note.midi, null);
+    } else this.onChange();
+  }
+  get heardName() {
+    return this.heard === null ? '' : noteName(this.heard);
+  }
+
+  // ---- Measuring the delay
+
+  /** Clicks to play along with; how late the strokes arrive is the device's delay. */
+  measure(done: (delay: number | null) => void) {
+    this.halt();
+    this.sound.resume();
+    const lead = 0.4,
+      start = this.sound.now() + lead;
+    this.measuring = { taps: [], done: null };
+    this.playing = true;
+    this.clock = { at: performance.now() + lead * 1000, from: 0, speed: 1 };
+    for (let i = 0; i < MEASURE_CLICKS; i++) this.sound.click(start + i * MEASURE_GAP, i % 4 === 0);
+    this.later(
+      () => {
+        const delay = delayOf(this.measuring?.taps ?? []);
+        this.halt();
+        done(delay);
+        this.onChange();
+      },
+      lead + MEASURE_CLICKS * MEASURE_GAP + 0.3,
+    );
+    this.onChange();
+  }
+  private measured(now: number) {
+    const time = this.timeAt(now - this.sound.latency() * 1000);
+    if (time !== null) this.measuring?.taps.push(time);
+    this.onChange();
+  }
+}
+
+/** How far a bend goes, in words. */
+export const bendSize = (semitones: number) =>
+  semitones === 1
+    ? t('a half step')
+    : semitones === 2
+      ? t('a whole step')
+      : t('{n} whole steps', { n: String(semitones / 2).replace('.', language() === 'de' ? ',' : '.') });
+
+const mod = (value: number, by: number) => ((value % by) + by) % by;
+
+/** Whether a note may sound as `midi` while it is played, in any octave. */
+export function reaches(note: EarNote, midi: number) {
+  const steps = (note.glide ?? []).map((point) => point[1]);
+  const low = note.midi + Math.floor(Math.min(0, ...steps) + 0.25),
+    high = note.midi + Math.ceil(Math.max(0, ...steps) - 0.25);
+  return mod12(midi - low) <= high - low;
+}
+
+/** Vibrato: how often a second and how far (semitones). */
+const SHAKES = 5.5;
+const SHAKE = 0.3;
+/** How a note's pitch moves over `length` seconds. */
+export function glideOf({ glide, vibrato }: EarNote, length: number): [number, number][] | undefined {
+  if (glide) return glide.map(([part, semitones]) => [part * length, semitones]);
+  if (!vibrato) return undefined;
+  const points: [number, number][] = [
+    [0, 0],
+    [0.12, 0],
+  ];
+  for (let i = 0; 0.12 + (i + 0.5) / (2 * SHAKES) < length; i++)
+    points.push([0.12 + (i + 0.5) / (2 * SHAKES), i % 2 ? 0 : SHAKE]);
+  return points;
+}
+
+/** pentatonicRoot only looks at pitches and lengths. */
+const asNotes = (notes: EarNote[]) =>
+  notes.map(({ midi, time, duration }) => ({ midi, time, duration, velocity: 1, track: 0 }));
+
+/** The usual distance (ms) of strokes to the clicks; null without enough of them. */
+export function delayOf(taps: number[]): number | null {
+  const off = taps
+    .map((time) => ({ click: Math.round(time / MEASURE_GAP - 0.1), time }))
+    .filter(({ click }) => click >= MEASURE_SKIP && click < MEASURE_CLICKS)
+    .map(({ click, time }) => (time - click * MEASURE_GAP) * 1000)
+    .sort((a, b) => a - b);
+  if (off.length < 4) return null;
+  return Math.max(-100, Math.min(350, Math.round(off[off.length >> 1])));
+}

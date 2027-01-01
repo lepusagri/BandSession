@@ -1,6 +1,6 @@
 # Proberaum23 – Handbuch
 
-Version 0.9.13 · Stand 31. Dezember 2026
+Version 0.9.14 · Stand 1. Januar 2027
 
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.13-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.14-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
@@ -541,7 +541,7 @@ das Instrument und die Darstellung:
   ein Tipp springt dorthin.
 
 Dazu Größe von Noten und Text und die **Songtextzeile** ein- oder ausblenden. Ein Tipp auf die
-Noten blendet die Wiedergabe (±5 s, Play, Loop) und rechts das Panel Üben & Mix (**P**) für zwei
+Noten blendet die Wiedergabe (Songanfang, ±5 s, Play, Loop) und rechts das Panel Üben & Mix (**P**) für zwei
 Sekunden ein.
 
 ### Griffbrett
@@ -567,6 +567,130 @@ stellst du sie beim Vorbereiten unter **Soloabschnitte → Tonart** um. Formen u
 die übliche Gitarrenstimmung, auch tiefer gestimmt oder mit Drop D, nicht für offene Stimmungen.
 Am quer gehaltenen Handy steht das Griffbrett anstelle der Noten.
 
+### Solo nach Gehör
+
+Der Knopf **Nach Gehör** (Ohr-Symbol) über den Noten macht aus einem Solo eine Übung. Du lernst es
+Stück für Stück, ohne Noten zu lesen. Er erscheint, wenn Soloabschnitte markiert sind oder deine Spur
+einzelne Töne spielt. Oben wählst du zwischen zwei Spielen: **Gitarrenflug** (hier beschrieben) und
+**Hüpfspiel**. Beide nehmen dasselbe Solo.
+
+1. **Finden:** Hör dir das Stück an und such die Töne, ohne Zeitdruck. Die Kästchen oben stehen wie
+   Stufen: je höher der Ton, desto höher das Kästchen. Unten steht die Lage mit
+   den möglichen Tönen. Liegst du daneben, erfährst du nur, ob der Ton höher oder tiefer liegt.
+   Bei wenigen Tönen zur Auswahl wird die erste Note gezeigt; spielen musst du sie trotzdem. Du
+   darfst jederzeit wieder bei der ersten Note anfangen und dich bis zur gesuchten vorspielen.
+   **Langsam** spielt langsamer vor. **Saite zeigen** färbt die richtige Saite, danach verrät
+   **Ton zeigen** den Bund. Ein Pfeil (↑) heißt Bending: Gesucht ist der Bund, in dem es anfängt.
+   Bendings, Slides und Vibrato kommen aus der Guitar-Pro-Datei.
+2. **Im Takt:** Nach einem Takt Einzähler spielst du mit. Der weiße Strich an jeder Note zeigt, wann
+   dein Anschlag kam. Ein Durchgang folgt auf den anderen, bis du stoppst oder das Stück sitzt.
+   Zwei saubere Durchgänge machen es schneller, zwei verpatzte langsamer, aber
+   nie langsamer als dein Anfangstempo. Ging etwas daneben,
+   steht der Grund da, z. B. „Note 3: 180 ms zu spät“.
+3. **Zusammen:** Sitzen zwei Stücke, spielst du sie am Stück, und so weiter bis zum ganzen Solo. Die
+   Reihe oben zeigt, was sitzt; ein Tipp springt dorthin. Proberaum23 merkt sich den Stand auf
+   diesem Gerät.
+
+**Griffbrett** und **3D** zeigen dasselbe. In 3D kommen gesuchte Töne als Tore, die nur zeigen, wann
+der Ton kommt, gefundene als farbige Blöcke.
+
+**Signal** zeigt, was Proberaum23 von deiner Gitarre hört. In **3D** fliegst du mit einem Raumschiff in
+Form einer Gitarre durch drei Welten: Weltraum, Neonstadt und Inseln. Mit jedem Stück wechselt
+das Level. Auf langsamen Geräten vereinfacht sich die Grafik von selbst.
+
+- **Beim Finden** stehen die Röhren so hoch wie die nächsten Noten, ohne ihren Namen zu verraten; ein
+  Bending biegt sich nach oben. Die Punktlinie zeigt die gesuchte Höhe, der Pfeil am Schiff die
+  Richtung. Passt dein Ton, wird die Röhre grün und das Schiff fliegt hindurch. Ein falscher Ton lässt es
+  nur kurz trudeln. Beim **Anhören** fliegt das Schiff vor.
+- **Im Takt** ist jedes Tor der Anfang einer Note und die Röhre dahinter ihre Länge. Deine Lautstärke
+  wächst als Landschaft mit. Ging der Durchgang daneben, verschluckt ein schwarzes Loch das Schiff und
+  spuckt es am Anfang des Stücks wieder aus.
+
+In **2D** liegen Tonhöhe und Lautstärke genau über dem Soll. Jeder erkannte Anschlag bekommt seinen
+Abstand in Millisekunden (+ heißt zu spät) oder den falschen Ton. Es zählt nur der Anfang einer Note.
+Nach **Stopp** blätterst du durch die letzten Durchgänge; lange Stücke schiebst du zur Seite.
+
+Das Regler-Symbol öffnet die Einstellungen:
+
+- **Antworten mit:** *Antippen* geht überall; im Takt zählt dabei nur der Zeitpunkt (irgendwo aufs
+  Griffbrett tippen oder Leertaste). Mit *Gitarre* hört Proberaum23 am Gitarreneingang mit, im Takt
+  zählen dann Ton und Zeitpunkt. Das geht in der installierten App, nicht im Browser. Mit einem
+  Mikrofon brauchst du Kopfhörer.
+- **Eigene Gitarre hören:** Beim Antworten mit der Gitarre hörst du dich mit der Effektkette, die für
+  den Loop oder Song eingestellt ist. Schalte es aus, wenn du dich schon über das Interface oder einen
+  Verstärker hörst. Auf Handy und Tablet ist es zuerst aus, weil es ohne Kopfhörer pfeifen kann.
+- **Begleitung im Takt:** *Aufnahme* (Vorgabe) lässt ab dem Einzähler den echten Song mitlaufen, im
+  Tempo des Spiels und passend zur Stimmung deiner Gitarre. Sind die Spuren getrennt, ist seine Gitarre
+  sehr leise, sonst spielt sie mit. Die Aufnahme muss mit den Noten abgeglichen sein; ohne sie hörst
+  du nur den Klick. *Nur Klick* und *Akkorde* gibt es auch.
+- **Stimmung der Gitarre:** erscheint, wenn der Song tiefer oder höher gestimmt notiert ist. Mit
+  *E-Standard* klingt das ganze Spiel passend zur normal gestimmten Gitarre, die Bünde bleiben
+  gleich. *Wie in den Noten* nimmt die Stimmung der Datei.
+- **Länge der Stücke** und **Töne zur Auswahl** (wenige, die Pentatonik-Box, jeder Bund).
+- **Welt:** das Level der Signalansicht in 3D, im Wechsel oder immer dasselbe.
+- **Klang der Gitarre:** *Crunch* (Vorgabe), *Verzerrt* oder *Clean*. Zu hören sind Aufnahmen einer
+  echten E-Gitarre.
+- **Saite zeigen:** nur als Tipp oder immer.
+- **Genauigkeit:** wie pünktlich du im Takt spielen musst. *Locker* lässt 280 ms Abstand zu und
+  überhört Nebengeräusche; von vier Noten darf eine fehlen. Ein Bending um einen Ganzton oder mehr
+  zählt auch, wenn es einen Halbton danebenliegt. *Normal* lässt 140 ms zu, *Streng* 80 ms; dort
+  ist je zehn Noten ein Patzer erlaubt, auch ein Anschlag zu viel ist einer. Die Werte gelten
+  im Originaltempo; spielst du langsamer, darfst du entsprechend weiter danebenliegen.
+- **Tempo:** womit du anfängst, um wie viel es schneller oder langsamer wird, nach wie vielen
+  Durchgängen, und ab wann ein Stück sitzt.
+- **Verzögerung der Anschläge:** Heißt es immer zu spät, obwohl du im Takt spielst, drück
+  **Messen** und spiel oder tippe auf jeden Klick.
+
+Geteilt wird nach dem Rhythmus: nach Pausen und langen Noten, sonst auf Taktgrenze oder Zählzeit.
+Passt dir das nicht, öffne beim Vorbereiten unter **Soloabschnitte** beim Solo die **Aufteilung** und
+tippe zwischen zwei Noten, um eine Grenze zu setzen oder zu löschen.
+
+### Hüpfspiel
+
+**Hüpfspiel** wählst du oben unter **Nach Gehör**. Es nimmt dasselbe Solo. Ein
+Rocker mit E-Gitarre springt von Verstärker zu Verstärker, und jeder richtige Ton ist ein Sprung.
+
+- **Anhören:** Ein Glühwürmchen springt das Stück vor. Die Verstärker stehen so hoch wie ihre Töne,
+  ein Halbton ist überall gleich hoch.
+- **Falscher Ton:** Der Rocker purzelt zurück, und du erfährst, ob der gesuchte Ton höher oder tiefer
+  liegt. Wie weit es zurückgeht, stellst du ein: ein Sprung, der Anfang des Stücks oder des Solos.
+- **Monster:** Es sitzt vor jedem Bending. Spiel den Ton und zieh ihn hoch, dann fliegst du darüber.
+  Ein Pfeil wie in der Tabulatur zeigt, wie weit du ziehen musst (1 = ein Ganzton), und füllt sich
+  dabei. Beim Antippen hältst du den Ton gedrückt und ziehst nach oben oder unten. Bendings kommen aus der Guitar-Pro-Datei.
+- **Ringe:** Sie hängen bei Hammer-ons, Pull-offs, Slides und großen Tonsprüngen. Du springst
+  hindurch, ohne etwas Besonderes zu tun.
+- **In Ruhe** wartet der Rocker auf dich. **Im Takt** läuft er nach einem Takt Einzähler von selbst,
+  und du musst rechtzeitig abspringen: mit der Gitarre, mit einem Tipp ins Bild oder der Leertaste.
+  Das Tempo wählst du daneben.
+
+Es gibt drei Level: **Canyon**, **Vulkan** und **Festival**. Im Wechsel liegt jedes Stück in einer
+anderen Welt; in den Einstellungen legst du eine fest. Kommt ein Gerät mit der 3D-Grafik nicht mit,
+lässt das Spiel von selbst erst das Leuchten und dann die Schatten weg.
+
+Am Ende steht der Rocker auf der Bühne. Die Pfeile neben **Stück** springen zu einem anderen Stück;
+Proberaum23 merkt sich auf diesem Gerät, wo du warst. Antippen oder Gitarre, eigene Gitarre hören, Begleitung, Stimmung, Länge der Stücke,
+Töne zur Auswahl, Klang und Genauigkeit gelten für **Solo nach Gehör** und das Hüpfspiel gemeinsam.
+
+### Song-Analyse
+
+Oben im Griffbrett schaltest du zwischen **Takt** und **Song-Analyse** um. Die Analyse zeigt,
+woraus der Song besteht, und läuft beim Spielen mit. Sie rechnet nur mit den Noten, ohne KI und
+ohne Internet.
+
+- **Tonart** des Abschnitts. Die Abschnitte kommen aus der Guitar-Pro-Datei („Strophe“,
+  „Refrain“); stehen dort keine, teilt Proberaum23 den Song an Tonartwechseln. Liegen zwei Tonarten
+  dicht beieinander, stehen beide da.
+- **Akkorde** mit ihrer Stufe, kleine Stufen sind Moll-Akkorde. Unterstrichelte Stufen gehören zu
+  Akkorden mit Tönen außerhalb der Tonart.
+- **Skala des Solos**, z. B. „A-Mixolydisch“, mit den Tönen auf dem Griffbrett: gefüllt sind die
+  gespielten, umrandet die übrigen Töne der Skala. Vor einem Solo steht schon die Skala des nächsten
+  da. Passen mehrere Skalen, werden sie genannt. Bendings zählen mit dem Ton, den sie erreichen (nur
+  aus Guitar-Pro-Dateien).
+
+Ein Tipp auf einen Abschnitt, Takt oder Teil des Solos springt dorthin. Das Info-Symbol zeigt die
+Begründungen, wie lange jeder Ton klingt, und die Wahl der **Tonart** für den Abschnitt, falls die
+Schätzung nicht stimmt (nicht im Vollbild und nicht bei verriegelten Projekten).
+
 ### Solo übernehmen
 
 Sind in den Noten Soloabschnitte markiert, steht in der Übungsansicht und im Noten-Vollbild der
@@ -591,7 +715,9 @@ Die Wahl gilt für dieses Gerät; in der Probe wählt jeder Musiker an seinem Ta
 ### Karaoke-Vollbild
 
 Der Text bildschirmfüllend für den Gesang, Wort für Wort eingefärbt, mit Countdown vor jedem
-Einsatz. Größer/kleiner und heller/dunkler Hintergrund unten rechts.
+Einsatz. Unten liegt die Wiedergabe (Songanfang, ±5 s, Play, Loop), daneben größer/kleiner und
+heller/dunkler Hintergrund. Die Leiste verschwindet beim Abspielen und kommt mit einem Tipp zurück;
+bei Pause bleibt sie stehen.
 
 ![Karaoke-Vollbild](docs/manual/img/10-karaoke.jpg)
 
@@ -600,8 +726,8 @@ Einsatz. Größer/kleiner und heller/dunkler Hintergrund unten rechts.
 Der ganze Text, über jeder Zeile die Akkorde; die aktuelle Zeile ist hervorgehoben und scrollt mit.
 Unter **Anzeigen als** wechselst du zwischen **Songtext** und **Takte** (die Akkorde in Takten,
 Wiederholungen als %, Taktnummer am Zeilenanfang). **Akkorde an/aus**, **Text an/aus** und die
-Textgröße stellst du oben ein; ein Tipp auf eine Zeile oder einen Takt spielt ab dort. Ideal für
-Gesang und Begleitung in der Probe.
+Textgröße stellst du oben ein; ein Tipp auf eine Zeile oder einen Takt spielt ab dort. Die Wiedergabe
+unten (Songanfang, ±5 s, Play, Loop) bleibt bei Pause stehen.
 
 ![Songtext-Vollbild mit Akkorden](docs/manual/img/18-songtext-vollbild.jpg)
 
@@ -630,6 +756,14 @@ Wiedergabe zurück auf den Player und meldet das.
 werden zusammengemischt und kommen auf beiden Ausgängen gleich heraus, Song und Gitarre. Der
 Schalter gilt für dieses Gerät und ändert keine Presets. Ping-Pong im Delay spielt so lange als
 normales Delay, damit kein Echo leiser wird. Im Bereich Klang steht dann **Mono** am Ende der Kette.
+
+**Echte Gitarrenbox** (bei Nativ, ASIO und USB direkt) ist für ein Audio-Interface, das über eine
+Endstufe an einer Gitarrenbox hängt: Alle Boxen in den Effektketten werden umgangen, auch nach einem
+Preset- oder Szenenwechsel und beim Abhören von Takes. Der Schalter gilt für dieses Gerät und ändert
+keine Presets. Impulsantworten, die in der Bibliothek als Pedal einsortiert sind, klingen weiter.
+Steckt die Box schon im Amp-Modell (Rubrik **Amp + Cab**), lässt sie sich nicht abschalten; die App
+weist darauf hin und öffnet auf Wunsch deine Amp-Heads. Eine Box in einem fremden Plugin schaltest du
+im Plugin selbst aus. Der Song läuft über denselben Ausgang und klingt über die Gitarrenbox dumpf.
 
 ### Takes aufnehmen
 

@@ -131,6 +131,7 @@ pub struct Engine {
 struct TunerSetting {
     input: u16,
     mute: bool,
+    listen: super::tuner::Listen,
 }
 
 /// The monitored and recorded inputs' rings for a duplex callback.
@@ -154,6 +155,10 @@ pub struct InputChain {
 
 /// The chains by input, for every engine opened from now on.
 static FX: Mutex<Vec<InputChain>> = Mutex::new(Vec::new());
+
+/// Whether a real guitar cabinet hangs on the output, as the audio settings say: then the chains
+/// run without their cabinets. `FX` keeps them as the presets have them.
+static REAL_CAB: AtomicBool = AtomicBool::new(false);
 
 impl Engine {
     /// What the take's tracks should run through, as `FX` says now.
@@ -243,6 +248,7 @@ impl Engine {
                 slot,
                 self.monitoring.contains(&setting.input),
                 setting.mute,
+                setting.listen,
                 move |reading| {
                     let _ = events.emit("native-tuner", reading);
                 },
@@ -311,9 +317,12 @@ fn wanted_for(fx: &[InputChain], inputs: &[u16]) -> Vec<Option<ChainSpec>> {
     inputs
         .iter()
         .map(|input| {
-            let spec = &fx.iter().find(|c| c.input == *input)?.chain;
+            let mut spec = fx.iter().find(|c| c.input == *input)?.chain.clone();
+            if REAL_CAB.load(Ordering::SeqCst) {
+                spec.skip_cabinets(super::fx::store::is_pedal);
+            }
             let silent = spec.links.iter().all(|link| link.bypass) && spec.level_db == 0.0;
-            (!silent).then(|| spec.clone())
+            (!silent).then_some(spec)
         })
         .collect()
 }
@@ -915,6 +924,31 @@ pub fn apply_mono(app: &tauri::AppHandle) {
     }
 }
 
+/// Passes over the chains' cabinets, or lets them sound again, as the saved settings say. Fades
+/// while it plays.
+pub fn apply_real_cab(app: &tauri::AppHandle) {
+    let skip = devices::load(app).skips_cabinets();
+    if REAL_CAB.swap(skip, Ordering::SeqCst) != skip {
+        renew_soon(app);
+    }
+}
+
+/// Looks at the chains again after a library file was sorted elsewhere: an impulse response that
+/// is a pedal sounds also with a real cabinet.
+pub fn refresh_fx(app: &tauri::AppHandle) {
+    if REAL_CAB.load(Ordering::SeqCst) {
+        renew_soon(app);
+    }
+}
+
+fn renew_soon(app: &tauri::AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let generation = FX_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+        let _ = renew_fx(&app, generation).await;
+    });
+}
+
 /// The rate of the silence an engine without a song plays (one second, stereo).
 const SILENCE_RATE: u32 = 48_000;
 
@@ -932,6 +966,7 @@ pub async fn native_engine_open(
         }
     }
     let settings = devices::load(&app);
+    REAL_CAB.store(settings.skips_cabinets(), Ordering::SeqCst);
     let stream_settings = settings.clone();
     if settings.mode == devices::Mode::Usb {
         // One driver for one device: the previous engine lets go of it first.
@@ -1390,20 +1425,28 @@ pub async fn native_monitor(app: tauri::AppHandle, inputs: Vec<u16>) -> Result<(
 }
 
 /// Opens the tuner on `input` (device channel, 0 = input 1), muting the output or not; none:
-/// closes it. The input is heard only if it is monitored anyway.
+/// closes it. The input is heard only if it is monitored anyway. `notes`: listens for played notes
+/// and their strokes instead of the exact pitch.
 #[tauri::command]
 pub async fn native_tuner(
     app: tauri::AppHandle,
     input: Option<u16>,
     mute: bool,
+    notes: Option<bool>,
 ) -> Result<(), String> {
     let restart = {
         let state = app.state::<NativeEngineState>();
         let mut engine = state.0.lock().map_err(|e| e.to_string())?;
         let engine = engine.as_mut().ok_or("no engine")?;
-        let setting = input
-            .filter(|input| *input < 64)
-            .map(|input| TunerSetting { input, mute });
+        let setting = input.filter(|input| *input < 64).map(|input| TunerSetting {
+            input,
+            mute,
+            listen: if notes == Some(true) {
+                super::tuner::Listen::Notes
+            } else {
+                super::tuner::Listen::Tuning
+            },
+        });
         if let Some(setting) = setting {
             if engine.recorder.is_some() && !engine.fed.contains(&setting.input) {
                 return Err(crate::tr!(
@@ -1501,6 +1544,12 @@ pub async fn native_engine_fx(
         *fx = chains;
         FX_GENERATION.fetch_add(1, Ordering::SeqCst) + 1
     };
+    renew_fx(&app, generation).await
+}
+
+/// Brings the open engine's chains to what `FX` says now, unless a newer call than `generation`
+/// does it.
+async fn renew_fx(app: &tauri::AppHandle, generation: u64) -> Result<(), String> {
     let switching = {
         let state = app.state::<NativeEngineState>();
         let engine = state.0.lock().map_err(|e| e.to_string())?;

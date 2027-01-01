@@ -112,7 +112,7 @@ import {
 } from './music';
 import { loadSessions, saveSessions } from './storage';
 import { parseGuitarPro } from './guitarPro';
-import { AnalysisPanel } from './AnalysisPanel';
+import { AnalysisPanel, streamDescription, type StreamDescription } from './AnalysisPanel';
 import {
   hasDetectedNotes,
   isSongStems,
@@ -131,6 +131,9 @@ import {
   type AudioSettings,
 } from './nativeAudio';
 import { NativeEngine } from './nativeEngine';
+import { EarGames } from './EarGames';
+import type { Song } from './earBand';
+import { earSource } from './earPrefs';
 import { useTakes } from './takes';
 import { TakeBar } from './TakeBar';
 import { TakeMixer } from './TakeMixer';
@@ -237,7 +240,15 @@ import {
 import { StemMixer } from './StemMixer';
 import { SoundPanel } from './SoundPanel';
 import { LoopSoundTable } from './LoopSoundTable';
-import { normalizeLoopSound, useSound, withRole, withScene, type LoopSound, type Role } from './sound';
+import {
+  audioSettingsSaved,
+  normalizeLoopSound,
+  useSound,
+  withRole,
+  withScene,
+  type LoopSound,
+  type Role,
+} from './sound';
 import { useStemMix } from './useStemMix';
 import { loadMyTrack, preferredTrack } from './myTrack';
 import { useExpressionPedal } from './expressionPedal';
@@ -258,6 +269,8 @@ import { MEDIA_EXTENSIONS, SCORE_EXTENSIONS } from './mediaTypes';
 import { TunerPage, TuningForkIcon } from './TunerPage';
 
 const AUTOSAVE_DELAY_MS = 600;
+/** Tells one opening of the wizard from the next. */
+const freshId = () => Date.now();
 const ENGINE_SETTING = 'loopstudio.audioEngine';
 function readEngineSetting() {
   try {
@@ -449,6 +462,10 @@ function App() {
       cancelled = true;
     };
   }, []);
+  const changeAudioSettings = (next: AudioSettings) => {
+    setAudioSettings(next);
+    void saveAudioSettings(next).then(audioSettingsSaved, (e: unknown) => setMessage(String(e)));
+  };
   const nativeAudio = audioSettings.mode !== 'browser' && isTauri() && !!media?.nativePath;
   /** The tuner needs a song open in the app (it listens through the native engine). */
   const tunerAvailable = isTauri() && !webClient && !!media;
@@ -636,6 +653,11 @@ function App() {
   const [karaoke, setKaraoke] = useState(false);
   const [tunerOpen, setTunerOpen] = useState(false);
   const closeTuner = useCallback(() => setTunerOpen(false), []);
+  /** Learning a solo by ear: the track it was opened from. */
+  const [earGame, setEarGame] = useState<number | null>(null);
+  const closeEarGame = useCallback(() => setEarGame(null), []);
+  /** It wants one's own guitar heard. */
+  const [gameHears, setGameHears] = useState(false);
   const closeKaraoke = useCallback(() => setKaraoke(false), []);
   const [lyricsView, setLyricsView] = useState(false);
   const closeLyricsView = useCallback(() => setLyricsView(false), []);
@@ -703,17 +725,44 @@ function App() {
   }
   /** A time in the score as the recording's time; the reverse of scoreTimeOf. */
   function mediaTimeOf(scoreTime: number) {
+    const position = recordingTimeOf(scoreTime);
+    return scoreDocument ? Math.max(0, duration > 0 ? Math.min(duration, position) : position) : position;
+  }
+  /** The same without an end: before the recording starts it is below zero. */
+  function recordingTimeOf(scoreTime: number) {
     if (!scoreDocument) return scoreTime;
     const link = scoreLink;
-    const position =
-      link && validAlignment(link)
-        ? link.mediaStart +
+    return link && validAlignment(link)
+      ? link.mediaStart +
           ((scoreTime - link.scoreStart) * (link.mediaEnd - link.mediaStart)) /
             (link.scoreEnd - link.scoreStart)
-        : scoreDocument.recordingSync
-          ? mediaTimeAt(scoreDocument.recordingSync, scoreTime)
-          : scoreTime;
-    return Math.max(0, duration > 0 ? Math.min(duration, position) : position);
+      : scoreDocument.recordingSync
+        ? mediaTimeAt(scoreDocument.recordingSync, scoreTime)
+        : scoreTime;
+  }
+  /** The recording as the band of a game that teaches a solo. */
+  function songForGame(own: number): Song {
+    const auto = scoreDocument?.recordingSync?.auto;
+    const transpose = auto ? ((((auto.transpose + 6) % 12) + 12) % 12) - 6 : 0;
+    const result = songStems ?? analysis;
+    const text = result?.stems.length && isTauri() ? streamDescription(result) : '';
+    const tracks = text ? (JSON.parse(text) as StreamDescription) : null;
+    const solo = scoreDocument && (earSource(scoreDocument, own)?.track ?? own);
+    const stem = scoreDocument && result ? stemForScoreTrack(scoreDocument, result, solo!) : null;
+    const guitar = tracks && stem !== null ? tracks.ids.indexOf(stem) : -1;
+    return {
+      engine: player.engine,
+      synced:
+        !!scoreDocument && ((!!scoreLink && validAlignment(scoreLink)) || !!scoreDocument.recordingSync),
+      mediaTime: recordingTimeOf,
+      // The fine tuning set by hand counts more than what was measured.
+      semitones: (cents ? cents : -(auto?.tuningCents ?? 0)) / 100 - transpose,
+      volume,
+      stems:
+        tracks && guitar >= 0
+          ? { source: tracks.source, start: tracks.start, end: tracks.end, guitar }
+          : null,
+    };
   }
   /** The solo sections as passages of the recording, for the waveform. */
   const soloMarks =
@@ -773,6 +822,7 @@ function App() {
     songKey: project?.path,
     loopKey: selectedLoop?.id,
     keepAcrossLoops: midiPrefs.sound.keepAcrossLoops,
+    hearGuitar: gameHears,
     onError: setMessage,
   });
   useSceneMarks({
@@ -1679,6 +1729,12 @@ function App() {
     flushSync(() => setScoreDocument({ ...scoreDocument, solo }));
     await storageFlushRef.current();
   }
+  /** Keys set by hand belong to the score, like the solo sections. */
+  async function changeKeys(keys: ScoreDocument['keys']) {
+    if (!scoreDocument) return;
+    flushSync(() => setScoreDocument({ ...scoreDocument, keys }));
+    await storageFlushRef.current();
+  }
   async function changeRecordingSync(sync: ScoreSync | undefined) {
     if (!scoreDocument) return;
     flushSync(() => setScoreDocument({ ...scoreDocument, recordingSync: sync }));
@@ -1803,7 +1859,7 @@ function App() {
   function openWizard(start: Omit<WizardOpen, 'id'>) {
     setProjectError('');
     wizardWork.reset();
-    setWizard({ ...start, id: Date.now() });
+    setWizard({ ...start, id: freshId() });
   }
   async function applyProject(loaded: OpenProject) {
     clearStarts();
@@ -2418,9 +2474,15 @@ function App() {
       songDuration={duration}
       songBpm={songTempo.bpm}
       onSyncChange={(sync) => void changeRecordingSync(sync)}
+      onSeekScore={(scoreTime) => seek(mediaTimeOf(scoreTime))}
+      onKeysChange={webClient || band.role === 'slave' ? undefined : (keys) => void changeKeys(keys)}
       autoSyncSource={scoreAutoSource}
       onSeparateSong={separateSong}
       wizardNext={wizardNext}
+      onEarGame={(own) => {
+        player.pause();
+        setEarGame(own);
+      }}
     />
   ) : (
     <section className="instrument-card score-empty">
@@ -2744,6 +2806,7 @@ function App() {
           onSeek={seek}
           playing={playing}
           onPlayPause={() => void playPause()}
+          onSongStart={toSongStart}
           onSkip={(delta) => seek(clock.get() + delta)}
           looping={looping}
           onLoop={loopValid ? () => !masterControls() && setLooping(!looping) : undefined}
@@ -2759,6 +2822,12 @@ function App() {
           title={media.name}
           bpm={songTempo.bpm}
           loop={a !== null && b !== null ? { a, b } : null}
+          onPlayPause={() => void playPause()}
+          playing={playing}
+          onSongStart={toSongStart}
+          onSkip={(delta) => seek(clock.get() + delta)}
+          looping={looping}
+          onLoop={loopValid ? () => !masterControls() && setLooping(!looping) : undefined}
           onClose={closeKaraoke}
         />
       )}
@@ -2779,6 +2848,7 @@ function App() {
           onTrack={setTrack}
           playing={playing}
           onPlayPause={() => void playPause()}
+          onSongStart={toSongStart}
           onSeek={(delta) => seek(clock.get() + delta)}
           looping={looping}
           onLoop={loopValid ? () => !masterControls() && setLooping(!looping) : undefined}
@@ -2921,10 +2991,7 @@ function App() {
                 engineEnabled={engineEnabled}
                 onEngineEnabled={changeEngineEnabled}
                 settings={audioSettings}
-                onChange={(next) => {
-                  setAudioSettings(next);
-                  void saveAudioSettings(next).catch((e: unknown) => setMessage(String(e)));
-                }}
+                onChange={changeAudioSettings}
               />
             )}
             onSave={async (settings) => {
@@ -3413,6 +3480,7 @@ function App() {
               onChooseLoop={(loop) => void chooseLoop(loop)}
               marks={soloMarks}
               onSeek={seek}
+              onSongStart={toSongStart}
               rhythm={rhythm}
               snap={songTempo.snap}
               onRange={changeRange}
@@ -3453,7 +3521,22 @@ function App() {
                 onRecord={() => void toggleRecording()}
                 onMix={() => openSheet(null)}
                 compact={landscape && !phonePrepare}
-                lead={landscape ? <PlaybackTime clock={clock} duration={duration} /> : undefined}
+                lead={
+                  landscape ? (
+                    <>
+                      <button
+                        className="phone-icon song-start"
+                        title={t('To the song start (Home)')}
+                        aria-label={t('To the song start (Home)')}
+                        disabled={!duration}
+                        onClick={toSongStart}
+                      >
+                        <ChevronFirst size={20} />
+                      </button>
+                      <PlaybackTime clock={clock} duration={duration} />
+                    </>
+                  ) : undefined
+                }
               />
             )}
             <div className="transport" hidden={phonePractice || phonePrepare}>
@@ -3822,7 +3905,7 @@ function App() {
               end={b}
               valid={loopValid}
               duration={duration}
-              silent={bandSilent || band.stemsLoading}
+              silent={bandSilent || band.stemsLoading || (earGame !== null && area === 'studio')}
               onWholeSong={() => {
                 changeRange({ a: 0, b: duration }, 'both');
                 setLooping(false);
@@ -3922,6 +4005,7 @@ function App() {
             settingsOpenAt('recording');
             showSettings();
           }}
+          onCabinets={() => changeAudioSettings({ ...audioSettings, realCab: false })}
           song={
             media
               ? {
@@ -3964,6 +4048,19 @@ function App() {
           settings={sound.settings}
           guitarInput={sound.inputs.guitar}
           onClose={closeTuner}
+        />
+      )}
+      {earGame !== null && scoreDocument && area === 'studio' && (
+        <EarGames
+          doc={scoreDocument}
+          track={earGame}
+          engine={nativeEngine}
+          guitar={tunerAvailable}
+          guitarInput={sound.inputs.guitar}
+          recording={songForGame(earGame)}
+          onRelease={player.reclaim}
+          onHearMyself={setGameHears}
+          onClose={closeEarGame}
         />
       )}
       {unlockAsked && project && (

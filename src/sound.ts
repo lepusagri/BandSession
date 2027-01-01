@@ -370,6 +370,8 @@ export function chainsToPrepare(presets: Preset[], sounds: LoopSound[], inputs: 
   return list;
 }
 
+/** The same when nothing was on: else the failed input would be tried over and over. */
+const allOff = (old: Partial<Record<Role, boolean>>) => (ROLES.some((role) => old[role]) ? {} : old);
 /** The inputs to hear live: those of the roles switched on, each once. */
 export function monitorInputs(monitor: Partial<Record<Role, boolean>>, inputs: RoleInputs): number[] {
   const list: number[] = [];
@@ -528,6 +530,9 @@ export function saveRoleInputs(inputs: RoleInputs) {
   emit(INPUTS_CHANGED);
 }
 
+/** Tells the app that the audio settings were saved (they hold the inputs, mono, the cabinet). */
+export const audioSettingsSaved = () => emit(INPUTS_CHANGED);
+
 /** Presets, built-in plugins, the library and the role inputs, kept current across the app. */
 export function useFx() {
   const [presets, setPresets] = useState<Preset[]>([]);
@@ -589,6 +594,7 @@ export function useSound({
   songKey,
   loopKey,
   keepAcrossLoops,
+  hearGuitar = false,
   onError,
 }: {
   /** The open song's native engine. */
@@ -604,6 +610,8 @@ export function useSound({
   loopKey: string | undefined;
   /** A preset or scene called up by MIDI holds over loop changes, until the song changes. */
   keepAcrossLoops: boolean;
+  /** A game wants the guitar heard, whatever the switch says; afterwards the switch counts again. */
+  hearGuitar?: boolean;
   onError: (message: string) => void;
 }) {
   const fx = useFx();
@@ -731,15 +739,18 @@ export function useSound({
     engine?.prepareFx(ready).catch(() => undefined);
   }, [engine, ready]);
   const toggleBypass = useCallback((role: Role) => setBypass((old) => ({ ...old, [role]: !old[role] })), []);
-  const monitored = useMemo(() => monitorInputs(monitor, fx.inputs), [monitor, fx.inputs]);
+  const monitored = useMemo(
+    () => monitorInputs(hearGuitar ? { ...monitor, guitar: true } : monitor, fx.inputs),
+    [monitor, hearGuitar, fx.inputs],
+  );
   useEffect(() => {
     if (!engine) return;
     engine.setMonitorErrorHandler((message) => {
-      setMonitor({});
+      setMonitor(allOff);
       onError(message);
     });
     engine.setMonitor(monitored).catch((error: unknown) => {
-      setMonitor({});
+      setMonitor(allOff);
       onError(String(error));
     });
   }, [engine, monitored, onError]);
