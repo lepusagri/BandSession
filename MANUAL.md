@@ -1,6 +1,6 @@
 # Proberaum23 – Handbuch
 
-Version 0.9.14 · Stand 1. Januar 2027
+Version 0.9.15 · Stand 1. Januar 2027
 
 **Üben. Proben. Zusammenspielen.** Proberaum23 ist das Studio für die ganze Band, für drei
 Situationen:
@@ -56,7 +56,7 @@ herunterladen / prüfen** (etwa 450 MB), danach Proberaum23 neu starten.
 
 ### Linux
 
-- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.14-Linux-x64-Light.deb`. apt richtet
+- **DEB** (Ubuntu 24.04): `sudo apt install ./Proberaum23-0.9.15-Linux-x64-Light.deb`. apt richtet
   die nötigen Systempakete mit ein.
 - **AppImage**: `chmod +x Proberaum23*.AppImage` und starten. Ohne FUSE 2 mit
   `--appimage-extract-and-run`.
